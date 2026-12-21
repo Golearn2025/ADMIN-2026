@@ -3,7 +3,7 @@ import { CANONICAL_VEHICLE_CATEGORIES } from "@/lib/chauffeur-profile/questionna
 import { createAdminClient } from "@/lib/supabase/admin";
 
 function withCanonicalExamples(
-  categories: Array<{ id: string; name: string; examples?: string[] }>
+  categories: Array<{ id: string; name: string; examples?: readonly string[] }>
 ) {
   return categories.map((category) => {
     const canonical = CANONICAL_VEHICLE_CATEGORIES.find((item) => item.id === category.id);
@@ -54,6 +54,12 @@ export async function GET() {
   }
 
   return NextResponse.json({
-    categories: withCanonicalExamples([...CANONICAL_VEHICLE_CATEGORIES]),
+    categories: withCanonicalExamples(
+      CANONICAL_VEHICLE_CATEGORIES.map((item) => ({
+        id: item.id,
+        name: item.name,
+        examples: [...item.examples],
+      }))
+    ),
   });
 }

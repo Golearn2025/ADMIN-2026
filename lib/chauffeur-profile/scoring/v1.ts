@@ -85,7 +85,7 @@ function asAnswers(raw: unknown): QuestionnaireAnswers {
 }
 
 function valuesOf(answers: QuestionnaireAnswers, questionId: string): string[] {
-  const raw = (answers as Record<string, { values?: string[] } | undefined>)[questionId];
+  const raw = (answers as unknown as Record<string, { values?: string[] } | undefined>)[questionId];
   return Array.isArray(raw?.values) ? raw.values : [];
 }
 

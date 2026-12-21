@@ -324,7 +324,9 @@ export function createMemoryStore(seed: DriverRecord[] = []): ProfileStore & {
             : undefined;
           const submissions = state.submissions.filter((row) => row.driverId === driver.id);
           const latest = [...submissions].sort((a, b) => b.submittedAt.localeCompare(a.submittedAt))[0];
-          const completionPct = latest ? 100 : completionPercent(validateDraft(latest?.answers ?? {}).answers);
+          const completionPct = latest
+            ? 100
+            : completionPercent(validateDraft({}).answers);
           const intelligence = buildAdminIntelligenceFields(latest?.answers ?? {}, completionPct);
           return {
             driverId: driver.id,
