@@ -24,6 +24,7 @@ import {
     BarChart3,
     Wallet,
     Zap,
+    Sparkles,
     type LucideIcon
 } from "lucide-react";
 
@@ -138,6 +139,11 @@ export const navConfig: NavGroup[] = [
         title: "Documents",
         href: "/documents",
         icon: FileText,
+      },
+      {
+        title: "Chauffeur Intelligence",
+        href: "/chauffeur-intelligence",
+        icon: Sparkles,
       },
     ],
   },

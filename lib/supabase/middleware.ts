@@ -1,6 +1,10 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
+function isPublicDriverProfilePath(pathname: string) {
+  return pathname === "/driver-profile" || pathname.startsWith("/driver-profile/");
+}
+
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({
     request,
@@ -33,11 +37,13 @@ export async function updateSession(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const isLoginPage = request.nextUrl.pathname === "/login";
-  const isAccessDenied = request.nextUrl.pathname === "/access-denied";
-  const isProtectedRoute = request.nextUrl.pathname.startsWith("/");
+  const pathname = request.nextUrl.pathname;
+  const isLoginPage = pathname === "/login";
+  const isAccessDenied = pathname === "/access-denied";
+  const isPublicProfile = isPublicDriverProfilePath(pathname);
+  const isProtectedRoute = pathname.startsWith("/");
 
-  if (!user && !isLoginPage && !isAccessDenied && isProtectedRoute) {
+  if (!user && !isLoginPage && !isAccessDenied && !isPublicProfile && isProtectedRoute) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     return NextResponse.redirect(url);

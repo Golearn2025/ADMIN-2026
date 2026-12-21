@@ -10,6 +10,7 @@ import { DriverVehiclesTab } from "./tabs/DriverVehiclesTab";
 import { DriverActivityTab } from "./tabs/DriverActivityTab";
 import { DriverComplianceTab } from "./tabs/DriverComplianceTab";
 import { DriverReviewsTab } from "./tabs/DriverReviewsTab";
+import { DriverIntelligenceTab } from "./tabs/DriverIntelligenceTab";
 import { DriverDetailHeader } from "./DriverDetailHeader";
 import { DriverHeaderActions } from "./DriverHeaderActions";
 import { CompactDocumentsSummary } from "./CompactDocumentsSummary";
@@ -193,6 +194,7 @@ export function DriverWorkspace({
             <TabsTrigger value="vehicles" className="data-[state=active]:font-bold">Vehicles</TabsTrigger>
             <TabsTrigger value="activity" className="data-[state=active]:font-bold">Activity</TabsTrigger>
             <TabsTrigger value="reviews" className="data-[state=active]:font-bold">Reviews</TabsTrigger>
+            <TabsTrigger value="intelligence" className="data-[state=active]:font-bold">Intelligence</TabsTrigger>
             <TabsTrigger value="notes" className="data-[state=active]:font-bold">Notes</TabsTrigger>
           </TabsList>
 
@@ -238,6 +240,10 @@ export function DriverWorkspace({
 
         <TabsContent value="reviews">
           <DriverReviewsTab driverId={driver.id} />
+        </TabsContent>
+
+        <TabsContent value="intelligence">
+          <DriverIntelligenceTab driverId={driver.id} />
         </TabsContent>
 
         <TabsContent value="notes">

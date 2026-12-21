@@ -1,0 +1,170 @@
+.driver-profile-root {
+  min-height: 100dvh;
+  overflow-x: hidden;
+  color: #f7f5f0;
+  background: #090909;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.driver-profile-root button,
+.driver-profile-root a,
+.driver-profile-root input,
+.driver-profile-root select,
+.driver-profile-root textarea {
+  touch-action: manipulation;
+}
+
+.driver-profile-root ::selection {
+  background: rgba(201, 173, 127, 0.35);
+  color: #f7f5f0;
+}
+
+.driver-profile-root .gold-line {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(201, 173, 127, 0.7), transparent);
+}
+
+.driver-profile-root .luxury-card {
+  background: #141414;
+  border: 1px solid rgba(201, 173, 127, 0.18);
+}
+
+.driver-profile-root .luxury-input,
+.driver-profile-root .luxury-textarea,
+.driver-profile-root .luxury-select {
+  width: 100%;
+  min-height: 48px;
+  background: #1c1c1c;
+  border: 1px solid rgba(201, 173, 127, 0.22);
+  color: #f7f5f0;
+  font-size: 16px;
+  transition: border-color 220ms ease, box-shadow 220ms ease;
+}
+
+.driver-profile-root .luxury-textarea {
+  min-height: 180px;
+  resize: vertical;
+}
+
+.driver-profile-root .luxury-input:focus,
+.driver-profile-root .luxury-textarea:focus,
+.driver-profile-root .luxury-select:focus,
+.driver-profile-root .choice-card:focus-visible,
+.driver-profile-root .rating-btn:focus-visible,
+.driver-profile-root .luxury-button:focus-visible,
+.driver-profile-root .ghost-button:focus-visible {
+  outline: none;
+  border-color: rgba(201, 173, 127, 0.8);
+  box-shadow: 0 0 0 3px rgba(201, 173, 127, 0.16);
+}
+
+.driver-profile-root .luxury-button {
+  min-height: 48px;
+  background: #c9ad7f;
+  color: #14110b;
+  letter-spacing: 0.16em;
+  transition: transform 220ms ease, filter 220ms ease, opacity 220ms ease;
+}
+
+.driver-profile-root .luxury-button:hover:not(:disabled) {
+  filter: brightness(1.04);
+}
+
+.driver-profile-root .luxury-button:disabled {
+  opacity: 0.5;
+}
+
+.driver-profile-root .ghost-button {
+  min-height: 48px;
+  border: 1px solid rgba(201, 173, 127, 0.28);
+  color: #f7f5f0;
+  letter-spacing: 0.14em;
+  transition: border-color 220ms ease, background 220ms ease;
+}
+
+.driver-profile-root .ghost-button:hover {
+  border-color: rgba(201, 173, 127, 0.6);
+  background: rgba(201, 173, 127, 0.06);
+}
+
+.driver-profile-root .choice-card {
+  min-height: 52px;
+  width: 100%;
+  text-align: left;
+  border: 1px solid rgba(201, 173, 127, 0.16);
+  background: #1c1c1c;
+  color: #f7f5f0;
+  transition: border-color 220ms ease, background 220ms ease;
+}
+
+.driver-profile-root .choice-card[data-selected="true"] {
+  border-color: #c9ad7f;
+  background: rgba(201, 173, 127, 0.1);
+}
+
+.driver-profile-root .rating-btn {
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid rgba(201, 173, 127, 0.22);
+  color: #f7f5f0;
+  background: #1c1c1c;
+}
+
+.driver-profile-root .rating-btn[data-selected="true"] {
+  background: #c9ad7f;
+  color: #14110b;
+  border-color: #c9ad7f;
+}
+
+.driver-profile-root .progress-track {
+  height: 4px;
+  background: #1c1c1c;
+  overflow: hidden;
+}
+
+.driver-profile-root .progress-fill {
+  height: 100%;
+  background: #c9ad7f;
+  transition: width 280ms ease;
+}
+
+.driver-profile-root .sticky-nav {
+  padding-bottom: calc(0.75rem + env(safe-area-inset-bottom));
+}
+
+@media (max-width: 640px) {
+  .driver-profile-root .luxury-button,
+  .driver-profile-root .ghost-button {
+    letter-spacing: 0.08em;
+  }
+}
+
+.driver-profile-root .selected-mark {
+  color: #c9ad7f;
+  opacity: 0;
+  transform: scale(0.7);
+  transition: opacity 220ms ease, transform 220ms ease;
+}
+
+.driver-profile-root .choice-card[data-selected="true"] .selected-mark {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.driver-profile-root .check-pop {
+  animation: check-pop 280ms ease;
+}
+
+@keyframes check-pop {
+  from { transform: scale(0.7); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .driver-profile-root *,
+  .driver-profile-root *::before,
+  .driver-profile-root *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
