@@ -4,6 +4,13 @@ import Link from "next/link";
 import { PageHeader } from "@/components/common/page-header";
 import { DataTableShell } from "@/components/table";
 import { Button } from "@/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Calendar, Plus } from "lucide-react";
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { BookingExpandedRow } from "./booking-expanded-row";
@@ -17,6 +24,10 @@ export default function BookingsPage() {
   const [searchValue, setSearchValue] = useState("");
   // Debounce search to reduce API calls by ~80%
   const debouncedSearch = useDeferredValue(searchValue);
+  const [bookingStatus, setBookingStatus] = useState("all");
+  const [tripStatus, setTripStatus] = useState("all");
+  const [paymentStatus, setPaymentStatus] = useState("all");
+  const [cancelledBy, setCancelledBy] = useState("all");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
   const [bookings, setBookings] = useState<Booking[]>([]);
@@ -39,6 +50,10 @@ export default function BookingsPage() {
           page: page.toString(),
           pageSize: pageSize.toString(),
           search: debouncedSearch,
+          status: bookingStatus,
+          tripStatus,
+          paymentStatus,
+          cancelledBy,
         });
 
         const response = await apiFetch(`/api/admin/bookings?${params}`);
@@ -59,7 +74,7 @@ export default function BookingsPage() {
     };
 
     fetchBookings();
-  }, [page, pageSize, debouncedSearch, refreshTick]);
+  }, [page, pageSize, debouncedSearch, bookingStatus, tripStatus, paymentStatus, cancelledBy, refreshTick]);
 
   const soonestUpcomingId = useMemo(
     () => getSoonestUpcomingBookingId(nextUp),
@@ -85,7 +100,7 @@ export default function BookingsPage() {
       <div className="shrink-0">
         <PageHeader
           title="Bookings"
-          subtitle="Manage all transportation bookings"
+          subtitle="Live jobs first, then cancelled, then completed history"
           actions={
             <Button asChild>
               <Link href="/jobs/new">
@@ -117,13 +132,102 @@ export default function BookingsPage() {
               setPage(1);
             }}
             searchPlaceholder="Search reference, customer, driver, email, phone, address or plate..."
+            filters={
+              <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap">
+                <Select
+                  value={bookingStatus}
+                  onValueChange={(value) => {
+                    setBookingStatus(value);
+                    setPage(1);
+                  }}
+                >
+                  <SelectTrigger className="w-full sm:w-[170px]">
+                    <SelectValue placeholder="Booking status" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All booking status</SelectItem>
+                    <SelectItem value="NEW">New</SelectItem>
+                    <SelectItem value="PENDING_PAYMENT">Pending payment</SelectItem>
+                    <SelectItem value="PAYMENT_FAILED">Payment failed</SelectItem>
+                    <SelectItem value="AWAITING_INVOICE_PAYMENT">Awaiting invoice payment</SelectItem>
+                    <SelectItem value="AWAITING_INVOICE_CONFIRM">Awaiting invoice confirm</SelectItem>
+                    <SelectItem value="CONFIRMED">Confirmed</SelectItem>
+                    <SelectItem value="IN_PROGRESS">In progress</SelectItem>
+                    <SelectItem value="COMPLETED">Completed</SelectItem>
+                    <SelectItem value="CANCELLED">Cancelled</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Select
+                  value={tripStatus}
+                  onValueChange={(value) => {
+                    setTripStatus(value);
+                    setPage(1);
+                  }}
+                >
+                  <SelectTrigger className="w-full sm:w-[150px]">
+                    <SelectValue placeholder="Trip status" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All trip status</SelectItem>
+                    <SelectItem value="PENDING">Pending</SelectItem>
+                    <SelectItem value="ASSIGNED">Assigned</SelectItem>
+                    <SelectItem value="ACCEPTED">Accepted</SelectItem>
+                    <SelectItem value="EN_ROUTE">En route</SelectItem>
+                    <SelectItem value="ARRIVED">Arrived</SelectItem>
+                    <SelectItem value="STARTED">Started</SelectItem>
+                    <SelectItem value="ONBOARD">Onboard</SelectItem>
+                    <SelectItem value="IN_PROGRESS">In progress</SelectItem>
+                    <SelectItem value="COMPLETED">Completed</SelectItem>
+                    <SelectItem value="CANCELLED">Cancelled</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Select
+                  value={paymentStatus}
+                  onValueChange={(value) => {
+                    setPaymentStatus(value);
+                    setPage(1);
+                  }}
+                >
+                  <SelectTrigger className="w-full sm:w-[150px]">
+                    <SelectValue placeholder="Payment" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All payments</SelectItem>
+                    <SelectItem value="unpaid">Unpaid</SelectItem>
+                    <SelectItem value="pending">Pending</SelectItem>
+                    <SelectItem value="succeeded">Succeeded</SelectItem>
+                    <SelectItem value="failed">Failed</SelectItem>
+                    <SelectItem value="canceled">Canceled</SelectItem>
+                    <SelectItem value="refunded">Refunded</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Select
+                  value={cancelledBy}
+                  onValueChange={(value) => {
+                    setCancelledBy(value);
+                    setPage(1);
+                  }}
+                >
+                  <SelectTrigger className="w-full sm:w-[170px]">
+                    <SelectValue placeholder="Cancelled by" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Cancelled by anyone</SelectItem>
+                    <SelectItem value="customer">Customer</SelectItem>
+                    <SelectItem value="driver">Driver</SelectItem>
+                    <SelectItem value="admin">Admin</SelectItem>
+                    <SelectItem value="unknown">Unknown</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            }
             page={page}
             pageSize={pageSize}
             onPageChange={setPage}
             onPageSizeChange={setPageSize}
             emptyIcon={Calendar}
             emptyTitle="No bookings found"
-            emptyDescription="No bookings match your search criteria."
+            emptyDescription="No bookings match your search or filters."
             getRowCanExpand={() => true}
             renderExpandedRow={(row) => <BookingExpandedRow booking={row} />}
             getRowLeadingBarClassName={(row) => {

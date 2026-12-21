@@ -9,9 +9,12 @@ interface DriversPageHeaderProps {
   totalCount: number;
   pendingCount: number;
   approvedCount: number;
+  readyCount: number;
+  cannotWorkCount: number;
   suspendedCount: number;
   inactiveCount: number;
   missingDocsCount: number;
+  expiredCount: number;
   noDocsCount: number;
   expiringCount: number;
   activeFilter: DriverFilterTab;
@@ -24,9 +27,12 @@ export function DriversPageHeader({
   totalCount,
   pendingCount,
   approvedCount,
+  readyCount,
+  cannotWorkCount,
   suspendedCount,
   inactiveCount,
   missingDocsCount,
+  expiredCount,
   noDocsCount,
   expiringCount,
   activeFilter,
@@ -101,6 +107,38 @@ export function DriversPageHeader({
           </button>
 
           <button
+            onClick={() => onFilterChange('ready')}
+            className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-all whitespace-nowrap ${
+              activeFilter === 'ready'
+                ? 'bg-emerald-600/20 text-emerald-400 border border-emerald-500/30'
+                : 'bg-muted/50 text-muted-foreground hover:bg-muted'
+            }`}
+          >
+            Ready
+            <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
+              activeFilter === 'ready' ? 'bg-white/20' : 'bg-background'
+            }`}>
+              {readyCount}
+            </span>
+          </button>
+
+          <button
+            onClick={() => onFilterChange('cannot_work')}
+            className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-all whitespace-nowrap ${
+              activeFilter === 'cannot_work'
+                ? 'bg-red-600/20 text-red-400 border border-red-500/30'
+                : 'bg-muted/50 text-muted-foreground hover:bg-muted'
+            }`}
+          >
+            Cannot work
+            <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
+              activeFilter === 'cannot_work' ? 'bg-white/20' : 'bg-background'
+            }`}>
+              {cannotWorkCount}
+            </span>
+          </button>
+
+          <button
             onClick={() => onFilterChange('suspended')}
             className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-all whitespace-nowrap ${
               activeFilter === 'suspended'
@@ -145,6 +183,22 @@ export function DriversPageHeader({
               activeFilter === 'missing_docs' ? 'bg-white/20' : 'bg-background'
             }`}>
               {missingDocsCount}
+            </span>
+          </button>
+
+          <button
+            onClick={() => onFilterChange('expired')}
+            className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-all whitespace-nowrap ${
+              activeFilter === 'expired'
+                ? 'bg-red-600/20 text-red-400 border border-red-500/30'
+                : 'bg-muted/50 text-muted-foreground hover:bg-muted'
+            }`}
+          >
+            Expired
+            <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
+              activeFilter === 'expired' ? 'bg-white/20' : 'bg-background'
+            }`}>
+              {expiredCount}
             </span>
           </button>
 

@@ -188,7 +188,12 @@ export const getTripStatusBadgeVariant = (tripStatus?: string) => {
     assigned: "info",
     en_route: "warning",
     arrived_at_pickup: "warning",
+    accepted: "info",
+    arrived: "warning",
+    started: "info",
+    onboard: "info",
     passenger_onboard: "info",
+    in_progress: "primary",
     completed: "success",
     cancelled: "error",
   };
@@ -203,7 +208,10 @@ export const getPaymentBadgeVariant = (status?: string) => {
     pending: "warning",
     processing: "warning",
     failed: "error",
+    canceled: "error",
+    cancelled: "error",
     refunded: "neutral",
+    unpaid: "warning",
   };
   return statusMap[status.toLowerCase()] || "neutral";
 };
@@ -266,6 +274,23 @@ export const formatBookingType = (type?: string) => {
     .split("_")
     .map(word => word.charAt(0).toUpperCase() + word.slice(1))
     .join(" ");
+};
+
+export const formatCancelledBy = (cancelledBy?: string | null) => {
+  const value = (cancelledBy || "").toLowerCase();
+  if (value === "customer") return "Cancelled by customer";
+  if (value === "driver") return "Cancelled by driver";
+  if (value === "admin") return "Cancelled by admin";
+  return "Cancelled by unknown";
+};
+
+export const isCancelledBooking = (booking: {
+  status?: string | null;
+  trip_status?: string | null;
+}) => {
+  const status = (booking.status || "").toLowerCase();
+  const trip = (booking.trip_status || "").toLowerCase();
+  return status === "cancelled" || status === "canceled" || trip === "cancelled" || trip === "canceled";
 };
 
 export const formatText = (text?: string) => {

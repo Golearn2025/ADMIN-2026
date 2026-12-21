@@ -12,6 +12,8 @@ interface CompactDocumentsSummaryProps {
   driverRequired: number;
   vehiclePaperRequired: number;
   vehiclePhotoRequired: number;
+  vehiclePhotosUploaded: number;
+  vehiclePhotosMissing: number;
   vehicles: number;
   readyToReview?: boolean;
   readyToApprove?: boolean;
@@ -55,6 +57,8 @@ export function CompactDocumentsSummary({
   driverRequired,
   vehiclePaperRequired,
   vehiclePhotoRequired,
+  vehiclePhotosUploaded,
+  vehiclePhotosMissing,
   vehicles,
   readyToReview = false,
   readyToApprove = false,
@@ -88,12 +92,11 @@ export function CompactDocumentsSummary({
         )}
       </div>
 
-      <p className="mb-4 text-center text-xs text-muted-foreground sm:text-left">
+      <p className="mb-1 text-center text-xs text-muted-foreground sm:text-left">
         Activation package:{" "}
         <span className="font-medium text-foreground">{totalRequired} required</span>
         {" = "}
-        {driverRequired} driver docs + {vehiclePaperRequired} car docs +{" "}
-        {vehiclePhotoRequired} car photos
+        {driverRequired} driver docs + {vehiclePaperRequired} car docs + {vehiclePhotoRequired} car photos
         {vehicles === 0 ? " · no vehicle yet (car slots count as missing)" : ""}
         {" · "}
         <span className="font-medium text-foreground">
@@ -102,6 +105,13 @@ export function CompactDocumentsSummary({
         {" · "}
         Hire Agreement optional
       </p>
+      <p className="mb-4 text-center text-xs text-muted-foreground sm:text-left">
+        Car photos:{" "}
+        <span className="font-medium text-foreground">
+          {vehiclePhotosUploaded}/{vehiclePhotoRequired} uploaded
+        </span>
+        {vehiclePhotosMissing > 0 ? ` · ${vehiclePhotosMissing} missing` : " · complete"}
+      </p>
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
         <StatCard
@@ -109,7 +119,7 @@ export function CompactDocumentsSummary({
           iconClass="bg-blue-500/10 text-blue-500"
           label="Total required"
           value={totalRequired}
-          sub="driver + car"
+          sub="driver + car + photos"
         />
         <StatCard
           icon={CheckCircle}

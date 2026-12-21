@@ -18,6 +18,8 @@ import {
   VEHICLE_PHOTO_LABELS,
 } from "@/lib/features/drivers/compliance.utils";
 import { EditExpiryDialog } from "../EditExpiryDialog";
+import { EditLicenceDialog, type LicenceDetailsValue } from "../EditLicenceDialog";
+import { OperatorLicenceCard } from "../OperatorLicenceCard";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 
@@ -81,6 +83,9 @@ interface DriverDocumentsTabProps {
   driverDocuments: DriverDocument[];
   vehicleDocuments: VehicleDocument[];
   vehicles?: DocumentsVehicle[];
+  operatorLicenceAuthority?: string | null;
+  operatorLicenceNumber?: string | null;
+  operatorLicenceExpiry?: string | null;
   onRefresh: () => void;
 }
 
@@ -94,6 +99,9 @@ export function DriverDocumentsTab({
   driverDocuments, 
   vehicleDocuments,
   vehicles = [],
+  operatorLicenceAuthority = null,
+  operatorLicenceNumber = null,
+  operatorLicenceExpiry = null,
   onRefresh 
 }: DriverDocumentsTabProps) {
   const [userId, setUserId] = useState<string>("");
@@ -103,6 +111,13 @@ export function DriverDocumentsTab({
     docId: string;
     label: string;
     currentExpiry: string | null;
+    entityType: "driver" | "vehicle";
+  } | null>(null);
+  const [licenceEdit, setLicenceEdit] = useState<{
+    docId: string;
+    label: string;
+    currentAuthority: string | null;
+    currentNumber: string | null;
     entityType: "driver" | "vehicle";
   } | null>(null);
   const [selectedVehicleId, setSelectedVehicleId] = useState<string | null>(null);
@@ -240,6 +255,7 @@ export function DriverDocumentsTab({
         handleDownloadDocument(docId);
         break;
       case 'replace':
+      case 'upload':
         handleReplaceDocument(docId);
         break;
       case 'history':
@@ -247,6 +263,9 @@ export function DriverDocumentsTab({
         break;
       case 'edit-expiry':
         handleEditExpiry(docId);
+        break;
+      case 'edit-licence':
+        handleEditLicence(docId);
         break;
       case 'delete':
         handleDeleteDocument(docId);
@@ -322,7 +341,12 @@ export function DriverDocumentsTab({
     console.log('📤 Replace document:', docId);
     
     // Find document in real documents only (no fake profile photo)
-    const doc = [...driverDocuments, ...vehicleDocuments].find(d => d.id === docId);
+    const doc = [
+      ...driverDocuments,
+      ...vehicleDocuments,
+      ...vehiclePaperDocuments,
+      ...vehiclePhotoDocuments,
+    ].find(d => d.id === docId);
     
     if (!doc) {
       alert('Document not found');
@@ -347,24 +371,58 @@ export function DriverDocumentsTab({
       setIsDownloading(docId); // Reuse loading state
 
       try {
+        const isMissing = doc.id.startsWith('missing-');
+        const entityType = 'driver_id' in doc && doc.driver_id ? 'driver' : 'vehicle';
+        const needsExpiry = [
+          'driving_licence',
+          'electronic_counterpart',
+          'pco_licence',
+          'phv_licence',
+          'mot_certificate',
+          'insurance_certificate',
+        ].includes(doc.document_type);
+        let expiryDate = '';
+        if (needsExpiry) {
+          expiryDate = window.prompt(
+            'Expiry date (YYYY-MM-DD)',
+            doc.expiry_date ? String(doc.expiry_date).slice(0, 10) : ''
+          ) || '';
+          if (!expiryDate || !/^\d{4}-\d{2}-\d{2}$/.test(expiryDate)) {
+            alert('Expiry must be YYYY-MM-DD');
+            return;
+          }
+        }
+
         const formData = new FormData();
         formData.append('file', file);
         formData.append('documentType', doc.document_type);
-        formData.append('entityType', 'driver_id' in doc ? 'driver' : 'vehicle');
-        formData.append('documentId', docId);
+        formData.append('entityType', entityType);
+        if (expiryDate) formData.append('expiryDate', expiryDate);
 
-        const response = await fetch(`/api/admin/drivers/${driverId}/replace-document`, {
-          method: 'POST',
-          body: formData,
-        });
-
-        if (!response.ok) {
-          throw new Error('Failed to replace document');
+        let response: Response;
+        if (isMissing) {
+          if (entityType === 'driver') formData.append('driverId', driverId);
+          else if ('vehicle_id' in doc && doc.vehicle_id) {
+            formData.append('vehicleId', doc.vehicle_id);
+          }
+          response = await fetch('/api/admin/documents/upload', {
+            method: 'POST',
+            body: formData,
+          });
+        } else {
+          formData.append('documentId', docId);
+          response = await fetch('/api/admin/documents/upload', {
+            method: 'POST',
+            body: formData,
+          });
         }
 
-        console.log('✅ Document replaced successfully');
-        
-        // ✅ NO MANUAL REFRESH - let realtime handle UI update
+        if (!response.ok) {
+          const data = await response.json().catch(() => ({}));
+          throw new Error(data.error || 'Failed to replace document');
+        }
+
+        onRefresh();
       } catch (error) {
         console.error('❌ Replace failed:', error);
         alert('Failed to replace document. Please try again.');
@@ -405,6 +463,56 @@ export function DriverDocumentsTab({
       currentExpiry: doc.expiry_date,
       entityType: isDriverDoc ? "driver" : "vehicle",
     });
+  };
+
+  const handleEditLicence = (docId: string) => {
+    const doc = [...driverDocuments, ...vehicleDocuments].find((d) => d.id === docId);
+    if (!doc) {
+      toast({
+        title: "Document not found",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const isDriverDoc = driverDocuments.some((d) => d.id === docId);
+    const label =
+      (isDriverDoc ? DRIVER_DOC_LABELS[doc.document_type] : VEHICLE_DOC_LABELS[doc.document_type]) ||
+      doc.document_type.replace(/_/g, " ");
+
+    setLicenceEdit({
+      docId,
+      label,
+      currentAuthority: doc.issuing_authority ?? null,
+      currentNumber: doc.licence_number ?? null,
+      entityType: isDriverDoc ? "driver" : "vehicle",
+    });
+  };
+
+  const handleSaveLicence = async (details: LicenceDetailsValue) => {
+    if (!licenceEdit) return;
+
+    try {
+      await actions.updateDocumentLicence(
+        licenceEdit.docId,
+        licenceEdit.entityType,
+        details
+      );
+      toast({
+        title: "Licence details updated",
+        description: [details.issuing_authority, details.licence_number]
+          .filter(Boolean)
+          .join(" · ") || "Authority and number cleared",
+      });
+      onRefresh();
+    } catch (error) {
+      toast({
+        title: "Failed to update licence details",
+        description: error instanceof Error ? error.message : "Unknown error",
+        variant: "destructive",
+      });
+      throw error;
+    }
   };
 
   const handleSaveExpiry = async (expiryDate: string | null) => {
@@ -530,7 +638,7 @@ export function DriverDocumentsTab({
           <div>
             <h2 className="text-xl font-bold">Driver Documents</h2>
             <p className="text-sm text-muted-foreground">
-              Profile photo and personal identification documents
+              Profile photo, PCO licence authority / number, and identification documents
             </p>
           </div>
         </div>
@@ -562,6 +670,14 @@ export function DriverDocumentsTab({
           />
         </div>
       </div>
+
+      <OperatorLicenceCard
+        driverId={driverId}
+        authority={operatorLicenceAuthority}
+        number={operatorLicenceNumber}
+        expiry={operatorLicenceExpiry}
+        onSaved={onRefresh}
+      />
 
       {/* Vehicle picker — docs/photos scoped to one car when driver has multiple */}
       {sortedVehicles.length > 0 && (
@@ -695,6 +811,18 @@ export function DriverDocumentsTab({
         documentLabel={expiryEdit?.label ?? "Document"}
         currentExpiry={expiryEdit?.currentExpiry ?? null}
         onSave={handleSaveExpiry}
+        isProcessing={actions.isProcessing}
+      />
+
+      <EditLicenceDialog
+        open={licenceEdit !== null}
+        onOpenChange={(open) => {
+          if (!open) setLicenceEdit(null);
+        }}
+        documentLabel={licenceEdit?.label ?? "Licence"}
+        currentAuthority={licenceEdit?.currentAuthority ?? null}
+        currentNumber={licenceEdit?.currentNumber ?? null}
+        onSave={handleSaveLicence}
         isProcessing={actions.isProcessing}
       />
     </div>

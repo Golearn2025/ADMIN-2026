@@ -60,6 +60,11 @@ export type Driver = {
   // Compliance (from view - NO derivation)
   compliance_status: "ok" | "missing" | "no_vehicle" | "expired";
   can_receive_jobs: boolean;
+
+  // Optional PHV operator licence (driver may also be an operator)
+  operator_licence_authority?: string | null;
+  operator_licence_number?: string | null;
+  operator_licence_expiry?: string | null;
 };
 
 export type DriverDocument = {
@@ -79,6 +84,8 @@ export type DriverDocument = {
   rejection_reason: string | null;
   file_url: string | null;
   file_name: string | null;
+  issuing_authority?: string | null;
+  licence_number?: string | null;
 };
 
 export type VehicleDocument = {
@@ -97,6 +104,8 @@ export type VehicleDocument = {
   rejection_reason: string | null;
   file_url: string | null;
   file_name: string | null;
+  issuing_authority?: string | null;
+  licence_number?: string | null;
 };
 
 export type DocumentStatusLog = {

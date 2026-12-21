@@ -6,6 +6,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Search, User, ChevronDown, SlidersHorizontal, X } from "lucide-react";
 import type { Driver } from "@/lib/features/drivers/drivers.types";
+import { getDriverWorkStatus } from "@/lib/features/drivers/driverFilters";
 import { useState, useEffect } from "react";
 import { apiFetch } from "@/lib/api/apiClient";
 
@@ -109,7 +110,7 @@ export function DriversSidebarList({
       return { label: 'Inactive', variant: 'outline' as const, className: 'bg-gray-500/10 text-gray-600 border-gray-500/20' };
     }
     if (driver.is_approved && (driver.status === 'approved' || driver.status === 'active')) {
-      return { label: 'Active', variant: 'default' as const, className: 'bg-green-500/10 text-green-600 border-green-500/20' };
+      return { label: 'Approved', variant: 'default' as const, className: 'bg-green-500/10 text-green-600 border-green-500/20' };
     }
     return { label: 'Pending', variant: 'secondary' as const, className: 'bg-blue-500/10 text-blue-600 border-blue-500/20' };
   };
@@ -296,6 +297,7 @@ export function DriversSidebarList({
           <div className="space-y-2 p-3">
             {drivers.map((driver) => {
               const statusBadge = getStatusBadge(driver);
+              const workStatus = getDriverWorkStatus(driver);
               return (
                 <button
                   key={driver.id}
@@ -320,12 +322,20 @@ export function DriversSidebarList({
                         <p className="font-semibold text-sm truncate">
                           {driver.full_name}
                         </p>
-                        <Badge
-                          variant={statusBadge.variant}
-                          className={`text-xs shrink-0 border ${statusBadge.className}`}
-                        >
-                          {statusBadge.label}
-                        </Badge>
+                        <div className="flex shrink-0 flex-col items-end gap-1">
+                          <Badge
+                            variant={statusBadge.variant}
+                            className={`text-xs border ${statusBadge.className}`}
+                          >
+                            {statusBadge.label}
+                          </Badge>
+                          <Badge
+                            variant="outline"
+                            className={`text-[10px] border ${workStatus.className}`}
+                          >
+                            {workStatus.label}
+                          </Badge>
+                        </div>
                       </div>
 
                       <p className="text-xs text-muted-foreground truncate">

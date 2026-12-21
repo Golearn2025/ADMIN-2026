@@ -1,7 +1,12 @@
 import { Badge } from "@/components/common/badge";
 import { VehiclePlateBadge } from "@/components/bookings/vehicle-plate-badge";
 import { Car, CheckCircle, CreditCard, DollarSign, Mail, Phone, Plane, XCircle } from "lucide-react";
-import { getVehicleCategoryVariant } from "./bookings.utils";
+import {
+  formatCancelledBy,
+  formatUkDateTime,
+  getVehicleCategoryVariant,
+  isCancelledBooking,
+} from "./bookings.utils";
 import type { Booking } from "./types";
 
 interface BookingDetailsBarProps {
@@ -100,6 +105,21 @@ export function BookingDetailsBar({ booking }: BookingDetailsBarProps) {
             )}
             {booking.vehicle_plate && (
               <VehiclePlateBadge plate={booking.vehicle_plate} />
+            )}
+          </div>
+        </div>
+      )}
+
+      {isCancelledBooking(booking) && (
+        <div className="bg-card border border-border/50 rounded px-3 py-1.5 shadow-sm">
+          <div className="flex items-center gap-2 text-xs">
+            <XCircle className="w-3.5 h-3.5 text-red-500 flex-shrink-0" />
+            <span className="font-medium">{formatCancelledBy(booking.cancelled_by)}</span>
+            {booking.cancelled_at && (
+              <span className="text-muted-foreground">{formatUkDateTime(booking.cancelled_at)}</span>
+            )}
+            {booking.cancel_reason && (
+              <span className="text-muted-foreground">· {booking.cancel_reason}</span>
             )}
           </div>
         </div>

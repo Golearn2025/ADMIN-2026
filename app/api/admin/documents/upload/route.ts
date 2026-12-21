@@ -26,6 +26,14 @@ export async function POST(request: NextRequest) {
     const driverId = (formData.get("driverId") as string) || null;
     const vehicleId = (formData.get("vehicleId") as string) || null;
     const documentId = (formData.get("documentId") as string) || null;
+    const expiryRaw = String(formData.get("expiryDate") || "").trim();
+    const expiryDate = expiryRaw || null;
+    if (expiryDate && !/^\d{4}-\d{2}-\d{2}$/.test(expiryDate)) {
+      return NextResponse.json(
+        { error: "expiryDate must be YYYY-MM-DD" },
+        { status: 400 }
+      );
+    }
 
     if (!file || !documentType || !entityType) {
       return NextResponse.json(
@@ -128,10 +136,14 @@ export async function POST(request: NextRequest) {
         .from(table)
         .update({
           file_url: fileUrl,
+          file_name: file.name,
+          mime_type: file.type || null,
+          file_size: file.size,
           status: "pending",
           rejection_reason: null,
           reviewed_at: null,
           reviewed_by: null,
+          ...(expiryDate ? { expiry_date: expiryDate } : {}),
           updated_at: new Date().toISOString(),
         })
         .eq("id", existingId);
@@ -159,10 +171,14 @@ export async function POST(request: NextRequest) {
         .from(table)
         .update({
           file_url: fileUrl,
+          file_name: file.name,
+          mime_type: file.type || null,
+          file_size: file.size,
           status: "pending",
           rejection_reason: null,
           reviewed_at: null,
           reviewed_by: null,
+          ...(expiryDate ? { expiry_date: expiryDate } : {}),
           updated_at: new Date().toISOString(),
         })
         .eq("id", existing.id);
@@ -178,13 +194,21 @@ export async function POST(request: NextRequest) {
             driver_id: driverId,
             document_type: documentType,
             file_url: fileUrl,
+            file_name: file.name,
+            mime_type: file.type || null,
+            file_size: file.size,
             status: "pending",
+            expiry_date: expiryDate,
           }
         : {
             vehicle_id: vehicleId,
             document_type: documentType,
             file_url: fileUrl,
+            file_name: file.name,
+            mime_type: file.type || null,
+            file_size: file.size,
             status: "pending",
+            expiry_date: expiryDate,
           };
 
     const { data: inserted, error: insertError } = await admin

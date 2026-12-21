@@ -17,8 +17,8 @@ export function TableToolbar({
   actions,
 }: TableToolbarProps) {
   return (
-    <div className="flex items-center justify-between gap-4 border-b border-border bg-card px-6 py-4">
-      <div className="flex flex-1 items-center gap-4">
+    <div className="flex flex-col gap-3 border-b border-border bg-card px-4 py-4 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
+      <div className="flex min-w-0 flex-1 flex-col gap-3 lg:flex-row lg:items-center lg:gap-4">
         {/* Search Input */}
         <div className="relative w-full max-w-sm">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -32,7 +32,7 @@ export function TableToolbar({
         </div>
 
         {/* Filters Slot */}
-        {filters && <div className="flex items-center gap-2">{filters}</div>}
+        {filters && <div className="flex flex-wrap items-center gap-2">{filters}</div>}
       </div>
 
       {/* Actions Slot */}

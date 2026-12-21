@@ -10,10 +10,13 @@ import {
     formatUkDateTime,
     getBookingOpsTier,
     getBookingOpsTierMeta,
+    formatCancelledBy,
     getBookingTypeColor,
     getPaymentBadgeVariant,
+    getStatusBadgeVariant,
     getTripStatusBadgeVariant,
     getVehicleCategoryVariant,
+    isCancelledBooking,
     isPaidUpcomingBooking,
 } from "./bookings.utils";
 import { PickupCountdown } from "./pickup-countdown";
@@ -179,15 +182,23 @@ export function getBookingColumns(soonestUpcomingId: string | null): DataTableCo
   },
   {
     key: "status",
-    header: "Trip Status",
+    header: "Status",
     cell: (row) => (
-      <div className="flex justify-center">
-        <Badge variant={getTripStatusBadgeVariant(row.trip_status)} className="text-xs">
-          {formatText(row.trip_status)}
+      <div className="flex flex-col items-center gap-1 text-center">
+        <Badge variant={getStatusBadgeVariant(row.status)} className="text-xs">
+          {formatText(row.status) || "—"}
         </Badge>
+        <Badge variant={getTripStatusBadgeVariant(row.trip_status)} className="text-[10px]">
+          Trip: {formatText(row.trip_status) || "—"}
+        </Badge>
+        {isCancelledBooking(row) && (
+          <span className="text-[10px] leading-tight text-muted-foreground">
+            {formatCancelledBy(row.cancelled_by)}
+          </span>
+        )}
       </div>
     ),
-    width: "130px",
+    width: "150px",
   },
   {
     key: "payment",

@@ -4,11 +4,19 @@ export type DriverFilterTab =
   | "all"
   | "pending"
   | "approved"
+  | "ready"
+  | "cannot_work"
   | "suspended"
   | "inactive"
   | "missing_docs"
+  | "expired"
   | "no_docs"
   | "expiring";
+
+export type DriverWorkStatus = {
+  label: string;
+  className: string;
+};
 
 const TERMINAL_STATUSES = new Set(["suspended", "inactive"]);
 
@@ -59,6 +67,51 @@ export function isMissingDocuments(driver: Driver): boolean {
   return driver.compliance_status === "missing";
 }
 
+export function isExpiredDocuments(driver: Driver): boolean {
+  return driver.compliance_status === "expired";
+}
+
+/** Approved and documents/vehicle currently allow jobs */
+export function isReadyToWork(driver: Driver): boolean {
+  return isApprovedDriver(driver) && driver.can_receive_jobs === true;
+}
+
+/** Approved account, but cannot take jobs today */
+export function isCannotWork(driver: Driver): boolean {
+  return isApprovedDriver(driver) && driver.can_receive_jobs !== true;
+}
+
+export function getDriverWorkStatus(driver: Driver): DriverWorkStatus {
+  if (driver.can_receive_jobs) {
+    return {
+      label: "Ready",
+      className: "bg-emerald-500/10 text-emerald-600 border-emerald-500/20",
+    };
+  }
+  if (driver.compliance_status === "expired") {
+    return {
+      label: "Expired",
+      className: "bg-red-500/10 text-red-600 border-red-500/20",
+    };
+  }
+  if (driver.compliance_status === "missing") {
+    return {
+      label: "Missing docs",
+      className: "bg-orange-500/10 text-orange-600 border-orange-500/20",
+    };
+  }
+  if (driver.compliance_status === "no_vehicle") {
+    return {
+      label: "No vehicle",
+      className: "bg-amber-500/10 text-amber-600 border-amber-500/20",
+    };
+  }
+  return {
+    label: "Cannot work",
+    className: "bg-red-500/10 text-red-600 border-red-500/20",
+  };
+}
+
 /** Niciun document încărcat (driver + vehicle) — pending/approved/rejected = 0 */
 export function isNoDocuments(driver: Driver): boolean {
   return (driver.documents_uploaded ?? 0) === 0;
@@ -78,12 +131,18 @@ export function filterDriversByTab(
       return drivers.filter(isPendingReview);
     case "approved":
       return drivers.filter(isApprovedDriver);
+    case "ready":
+      return drivers.filter(isReadyToWork);
+    case "cannot_work":
+      return drivers.filter(isCannotWork);
     case "suspended":
       return drivers.filter(isSuspendedDriver);
     case "inactive":
       return drivers.filter(isInactiveDriver);
     case "missing_docs":
       return drivers.filter(isMissingDocuments);
+    case "expired":
+      return drivers.filter(isExpiredDocuments);
     case "no_docs":
       return drivers.filter(isNoDocuments);
     case "expiring":
@@ -98,9 +157,12 @@ export function countDriversByTab(drivers: Driver[]) {
     all: drivers.length,
     pending: drivers.filter(isPendingReview).length,
     approved: drivers.filter(isApprovedDriver).length,
+    ready: drivers.filter(isReadyToWork).length,
+    cannot_work: drivers.filter(isCannotWork).length,
     suspended: drivers.filter(isSuspendedDriver).length,
     inactive: drivers.filter(isInactiveDriver).length,
     missing_docs: drivers.filter(isMissingDocuments).length,
+    expired: drivers.filter(isExpiredDocuments).length,
     no_docs: drivers.filter(isNoDocuments).length,
     expiring: drivers.filter(isExpiringSoon).length,
   };

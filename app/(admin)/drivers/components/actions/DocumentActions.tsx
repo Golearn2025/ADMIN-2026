@@ -11,6 +11,7 @@ interface DocumentActionsProps {
   onReplace: (documentId: string) => void;
   onViewHistory: (documentId: string) => void;
   onEditExpiry: (documentId: string) => void;
+  onEditLicence?: (documentId: string) => void;
   onApprove?: (documentId: string) => void;
   onReject?: (documentId: string) => void;
   onDelete?: (documentId: string) => void;
@@ -35,6 +36,7 @@ export function DocumentActions({
   onReplace,
   onViewHistory,
   onEditExpiry,
+  onEditLicence,
   onApprove,
   onReject,
   onDelete,
@@ -55,6 +57,7 @@ export function DocumentActions({
         documentStatus={documentStatus}
         onViewHistory={onViewHistory}
         onEditExpiry={onEditExpiry}
+        onEditLicence={onEditLicence}
         onApprove={onApprove}
         onReject={onReject}
         onDelete={onDelete}

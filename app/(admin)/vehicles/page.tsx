@@ -10,6 +10,7 @@ import { FleetStatsCards } from "./components/FleetStatsCards";
 import { AddVehicleModal } from "./components/AddVehicleModal";
 import { VehicleEditModal } from "../drivers/components/VehicleEditModal";
 import { createColumns, type Vehicle } from "./vehicles.columns";
+import { VEHICLE_CATEGORIES, VEHICLE_MODELS } from "@/lib/vehicles/catalog";
 
 interface Driver {
   id: string;
@@ -17,19 +18,11 @@ interface Driver {
 }
 
 interface CategoryStats {
-  luxury: number;
-  executive: number;
-  suv: number;
-  mpv: number;
+  [key: string]: number;
 }
 
 interface ModelStats {
-  "bmw-7-series": number;
-  "mercedes-s-class": number;
-  "mercedes-e-class": number;
-  "bmw-5-series": number;
-  "range-rover": number;
-  "mercedes-v-class": number;
+  [key: string]: number;
 }
 
 interface YearStats {
@@ -62,7 +55,7 @@ export default function VehiclesPage() {
     setIsLoading(true);
     try {
       const response = await apiFetch(
-        "/api/admin/vehicles?includeDrivers=true"
+        "/api/admin/vehicles?includeDrivers=true&readyOnly=true"
       );
       const data = await response.json();
 
@@ -100,21 +93,19 @@ export default function VehiclesPage() {
   };
 
   const stats = useMemo(() => {
-    const categories: CategoryStats = {
-      luxury: vehicles.filter((v) => v.category_id === "luxury").length,
-      executive: vehicles.filter((v) => v.category_id === "executive").length,
-      suv: vehicles.filter((v) => v.category_id === "suv").length,
-      mpv: vehicles.filter((v) => v.category_id === "mpv").length,
-    };
+    const categories: CategoryStats = Object.fromEntries(
+      VEHICLE_CATEGORIES.map((category) => [
+        category.id,
+        vehicles.filter((v) => v.category_id === category.id).length,
+      ])
+    );
 
-    const models: ModelStats = {
-      "bmw-7-series": vehicles.filter((v) => v.model_id === "bmw-7-series").length,
-      "mercedes-s-class": vehicles.filter((v) => v.model_id === "mercedes-s-class").length,
-      "mercedes-e-class": vehicles.filter((v) => v.model_id === "mercedes-e-class").length,
-      "bmw-5-series": vehicles.filter((v) => v.model_id === "bmw-5-series").length,
-      "range-rover": vehicles.filter((v) => v.model_id === "range-rover").length,
-      "mercedes-v-class": vehicles.filter((v) => v.model_id === "mercedes-v-class").length,
-    };
+    const models: ModelStats = Object.fromEntries(
+      VEHICLE_MODELS.map((model) => [
+        model.id,
+        vehicles.filter((v) => v.model_id === model.id).length,
+      ])
+    );
 
     const years: YearStats = {};
     vehicles.forEach((vehicle) => {
@@ -215,7 +206,7 @@ export default function VehiclesPage() {
     <div className="space-y-6">
       <PageHeader
         title="Vehicles"
-        subtitle="Manage fleet vehicles and assignments"
+        subtitle="Ready fleet only: drivers who can receive jobs"
         actions={
           <>
             <Button

@@ -2,16 +2,7 @@
 
 import { useState } from "react";
 import { Search, X, Filter, RotateCcw, Check, Car, Palette, Calendar, Tag } from "lucide-react";
-
-// Vehicle data from existing codebase
-const VEHICLE_MODELS = [
-  { id: 'bmw-7-series', label: 'BMW 7 Series', category_id: 'luxury' },
-  { id: 'mercedes-s-class', label: 'Mercedes S Class', category_id: 'luxury' },
-  { id: 'bmw-5-series', label: 'BMW 5 Series', category_id: 'executive' },
-  { id: 'mercedes-e-class', label: 'Mercedes E Class', category_id: 'executive' },
-  { id: 'range-rover', label: 'Range Rover', category_id: 'suv' },
-  { id: 'mercedes-v-class', label: 'Mercedes V Class', category_id: 'mpv' },
-];
+import { VEHICLE_CATEGORY_LABELS, VEHICLE_MODELS } from "@/lib/vehicles/catalog";
 
 const COLORS = [
   { id: 'black', name: 'Black' },
@@ -27,12 +18,7 @@ const COLORS = [
   { id: 'brown', name: 'Brown' },
 ];
 
-const CATEGORY_LABELS: { [key: string]: string } = {
-  luxury: "Luxury",
-  executive: "Executive",
-  suv: "SUV",
-  mpv: "MPV"
-};
+const CATEGORY_LABELS = VEHICLE_CATEGORY_LABELS;
 
 // Generate valid years
 const currentYear = new Date().getFullYear();

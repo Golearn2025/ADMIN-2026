@@ -92,6 +92,9 @@ export function DriverComplianceTab({
       ? (driverUploaded / driverRows.rows.filter((r) => !r.optional).length) * 100
       : 0;
   const vehicleRequiredCount = vehicleRows.rows.filter((r) => !r.optional).length;
+  const photoRequiredCount = photoRows.length;
+  const photosApproved = photoRows.filter((row) => row.status === "approved").length;
+  const photosUploaded = photoRows.filter((row) => row.status !== "missing").length;
   const vehicleProgress =
     vehicleRequiredCount > 0 ? (vehicleUploaded / vehicleRequiredCount) * 100 : 0;
 
@@ -124,7 +127,7 @@ export function DriverComplianceTab({
       icon: Car,
       detail:
         driver.total_vehicles > 0
-          ? `${vehicleRows.approved}/${vehicleRequiredCount} approved · ${vehicleRows.pending} in review · ${vehicleRows.missing} missing`
+          ? `${vehicleRows.approved}/${vehicleRequiredCount} approved · ${photosApproved}/${photoRequiredCount} photos approved`
           : "No vehicle",
     },
     {

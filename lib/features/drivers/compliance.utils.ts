@@ -31,24 +31,17 @@ export const VEHICLE_DOC_LABELS: Record<string, string> = {
   hire_agreement: "Hire Agreement (optional)",
 };
 
-/**
- * Vehicle document types that do not block driver approval / compliance.
- * Photos optional until driver app supports reliable vehicle photo upload.
- */
-export const OPTIONAL_VEHICLE_DOCUMENT_TYPES = new Set([
-  "hire_agreement",
-  "vehicle_photo_exterior_front",
-  "vehicle_photo_exterior_rear",
-  "vehicle_photo_interior_front",
-  "vehicle_photo_interior_rear",
-]);
+/** Hire Agreement stays optional. Car photos count in the driver profile totals. */
+export const OPTIONAL_VEHICLE_DOCUMENT_TYPES = new Set(["hire_agreement"]);
 
 export const REQUIRED_DRIVER_DOC_TYPES = Object.keys(DRIVER_DOC_LABELS);
 export const REQUIRED_VEHICLE_PAPER_TYPES = Object.keys(VEHICLE_PAPER_LABELS);
-/** Shown in UI, but optional for totals / approval (see OPTIONAL_VEHICLE_DOCUMENT_TYPES). */
 export const REQUIRED_VEHICLE_PHOTO_TYPES = Object.keys(VEHICLE_PHOTO_LABELS);
-/** Required vehicle docs for compliance totals (papers only). */
-export const REQUIRED_VEHICLE_DOC_TYPES = [...REQUIRED_VEHICLE_PAPER_TYPES];
+/** Required vehicle docs for compliance totals: 4 papers + 4 photos. */
+export const REQUIRED_VEHICLE_DOC_TYPES = [
+  ...REQUIRED_VEHICLE_PAPER_TYPES,
+  ...REQUIRED_VEHICLE_PHOTO_TYPES,
+];
 
 export type ComplianceDocRow = {
   key: string;
@@ -171,7 +164,6 @@ export function buildVehicleComplianceRows(
         expiryDate: doc?.expiry_date,
         entity: "vehicle",
         vehicleLabel: vLabel,
-        optional: true,
         kind: "photo",
       });
     }
@@ -204,6 +196,8 @@ export type DocumentsOverviewSummary = {
   driverRequired: number;
   vehiclePaperRequired: number;
   vehiclePhotoRequired: number;
+  vehiclePhotosUploaded: number;
+  vehiclePhotosMissing: number;
   vehicles: number;
   /** True when every required slot is either approved or pending (nothing missing/rejected/expired) */
   readyToReview: boolean;
@@ -215,8 +209,8 @@ export type DocumentsOverviewSummary = {
  * Overview for Pending Review: driver docs + car papers + car photos.
  * Pending uploads count as "In review", not "Missing".
  *
- * Activation package assumes at least 1 vehicle (6 driver + 4 car papers = 10).
- * Vehicle photos are optional until the driver app supports them.
+ * Activation package assumes at least 1 vehicle:
+ * 6 driver docs + 4 car papers + 4 car photos = 14.
  * hire_agreement is optional and never included in totals.
  */
 export function buildDocumentsOverviewSummary(
@@ -235,18 +229,26 @@ export function buildDocumentsOverviewSummary(
   const driverRequired = REQUIRED_DRIVER_DOC_TYPES.length;
   const vehiclePaperRequired =
     REQUIRED_VEHICLE_PAPER_TYPES.length * vehiclesForRequirement;
-  /** Photos shown in UI but not required for activation totals */
-  const vehiclePhotoRequired = 0;
-  const totalRequired = driverRequired + vehiclePaperRequired;
+  const photoRows = vehicleRows.rows.filter((row) => row.kind === "photo");
+  const vehiclePhotoRequired =
+    REQUIRED_VEHICLE_PHOTO_TYPES.length * vehiclesForRequirement;
+  const vehiclePhotosUploaded = photoRows.filter((row) => row.status !== "missing").length;
+  const vehiclePhotosMissing =
+    vehiclesCount === 0
+      ? vehiclePhotoRequired
+      : photoRows.filter((row) => row.status === "missing").length;
+  const totalRequired = driverRequired + vehiclePaperRequired + vehiclePhotoRequired;
 
   const approved = driverRows.approved + vehicleRows.approved;
   const pending = driverRows.pending + vehicleRows.pending;
   const expired = driverRows.expired + vehicleRows.expired;
   const rejected = driverRows.rejected + vehicleRows.rejected;
 
-  // When no vehicle exists, required car paper slots are missing
+  // When no vehicle exists, required car paper and photo slots are missing
   const vehicleSlotsMissingWhenNoCar =
-    vehiclesCount === 0 ? REQUIRED_VEHICLE_PAPER_TYPES.length : 0;
+    vehiclesCount === 0
+      ? REQUIRED_VEHICLE_PAPER_TYPES.length + REQUIRED_VEHICLE_PHOTO_TYPES.length
+      : 0;
 
   const missing =
     driverRows.missing + vehicleRows.missing + vehicleSlotsMissingWhenNoCar;
@@ -261,6 +263,8 @@ export function buildDocumentsOverviewSummary(
     driverRequired,
     vehiclePaperRequired,
     vehiclePhotoRequired,
+    vehiclePhotosUploaded,
+    vehiclePhotosMissing,
     vehicles: vehiclesCount,
     readyToReview:
       vehiclesCount > 0 &&

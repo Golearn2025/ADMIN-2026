@@ -19260,6 +19260,9 @@ export type Database = {
           vehicle_org_id: string | null
           vehicle_plate: string | null
           vehicle_status: string | null
+          cancelled_by: string | null
+          cancel_reason: string | null
+          cancelled_at: string | null
         }
         Relationships: [
           {

@@ -175,6 +175,8 @@ export function DriverWorkspace({
           driverRequired={documentsSummary.driverRequired}
           vehiclePaperRequired={documentsSummary.vehiclePaperRequired}
           vehiclePhotoRequired={documentsSummary.vehiclePhotoRequired}
+          vehiclePhotosUploaded={documentsSummary.vehiclePhotosUploaded}
+          vehiclePhotosMissing={documentsSummary.vehiclePhotosMissing}
           vehicles={documentsSummary.vehicles}
           readyToReview={documentsSummary.readyToReview}
           readyToApprove={documentsSummary.readyToApprove}
@@ -218,6 +220,9 @@ export function DriverWorkspace({
               driverDocuments={driverDocuments}
               vehicleDocuments={vehicleDocuments}
               vehicles={vehicles}
+              operatorLicenceAuthority={driver.operator_licence_authority}
+              operatorLicenceNumber={driver.operator_licence_number}
+              operatorLicenceExpiry={driver.operator_licence_expiry}
               onRefresh={refetch}
             />
           </TabsContent>

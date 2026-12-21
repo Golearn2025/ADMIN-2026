@@ -47,8 +47,12 @@ interface VehicleTableProps {
 const AVAILABLE_CATEGORIES = [
   { id: 'luxury', label: 'Luxury', variant: 'default' as const, color: 'text-purple-500' },
   { id: 'executive', label: 'Executive', variant: 'default' as const, color: 'text-blue-500' },
+  { id: 'elite', label: 'Elite', variant: 'default' as const, color: 'text-amber-500' },
   { id: 'suv', label: 'SUV', variant: 'secondary' as const, color: 'text-orange-500' },
+  { id: 'elite_suv', label: 'Elite SUV', variant: 'secondary' as const, color: 'text-orange-400' },
   { id: 'mpv', label: 'MPV', variant: 'secondary' as const, color: 'text-teal-500' },
+  { id: 'jet', label: 'Jet Class', variant: 'secondary' as const, color: 'text-indigo-500' },
+  { id: 'sprinter', label: 'Sprinter', variant: 'secondary' as const, color: 'text-cyan-500' },
 ];
 
 const getCategoryBadge = (categoryId: string) => {

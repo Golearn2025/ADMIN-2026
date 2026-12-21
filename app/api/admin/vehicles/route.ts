@@ -7,6 +7,7 @@ export async function GET(request: NextRequest) {
     const supabase = await createClient();
     const { searchParams } = new URL(request.url);
     const includeDrivers = searchParams.get("includeDrivers") === "true";
+    const readyOnly = searchParams.get("readyOnly") === "true";
     const hasPagination =
       searchParams.has("page") || searchParams.has("pageSize");
     const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10) || 1);
@@ -58,7 +59,7 @@ export async function GET(request: NextRequest) {
 
     query = query.order("created_at", { ascending: false });
 
-    if (hasPagination) {
+    if (hasPagination && !readyOnly) {
       query = query.range(offset, offset + pageSize - 1);
     }
 
@@ -73,6 +74,45 @@ export async function GET(request: NextRequest) {
     }
 
     let result = vehicles;
+    let total = count || 0;
+
+    if (readyOnly) {
+      let readyQuery = supabase
+        .from("admin_drivers_list_v4")
+        .select("id")
+        .eq("can_receive_jobs", true);
+
+      if (isSuperAdmin) {
+        if (currentOrgId) {
+          readyQuery = readyQuery.eq("organization_id", currentOrgId);
+        }
+      } else {
+        readyQuery = readyQuery.eq("organization_id", currentOrgId);
+      }
+
+      const { data: readyDrivers, error: readyError } = await readyQuery;
+
+      if (readyError) {
+        console.error("Error fetching ready drivers:", readyError);
+        return NextResponse.json(
+          { error: "Failed to fetch ready vehicles" },
+          { status: 500 }
+        );
+      }
+
+      const readyDriverIds = new Set((readyDrivers || []).map((driver) => driver.id));
+      result = (result || []).filter(
+        (vehicle) =>
+          Boolean(vehicle.driver_id) &&
+          readyDriverIds.has(vehicle.driver_id) &&
+          vehicle.status === "active"
+      );
+      total = result.length;
+
+      if (hasPagination) {
+        result = result.slice(offset, offset + pageSize);
+      }
+    }
 
     if (includeDrivers && vehicles && vehicles.length > 0) {
       const driverIds = vehicles
@@ -116,7 +156,7 @@ export async function GET(request: NextRequest) {
     if (hasPagination) {
       return NextResponse.json({
         vehicles: result || [],
-        total: count || 0,
+        total,
         page,
         pageSize,
       });
