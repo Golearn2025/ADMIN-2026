@@ -7,6 +7,9 @@ import { DriverMetaRow } from "./DriverMetaRow";
 import { DriverHeaderActions } from "./DriverHeaderActions";
 import { Badge } from "@/components/ui/badge";
 import { CheckCircle, XCircle, Clock, AlertTriangle, Mail, Phone, Building2, Ban, Star, Car, PoundSterling } from "lucide-react";
+import { DriverWhatsAppButton } from "./DriverWhatsAppButton";
+import { getTelHref } from "@/lib/utils/phone-links";
+import { getDriverWorkStatus } from "@/lib/features/drivers/driverFilters";
 
 interface DriverDetailHeaderProps {
   driver: any;
@@ -14,6 +17,7 @@ interface DriverDetailHeaderProps {
 }
 
 export function DriverDetailHeader({ driver, onRefresh }: DriverDetailHeaderProps) {
+  const workStatus = getDriverWorkStatus(driver);
   const getInitials = () => {
     const fullName = driver.full_name || 'Driver';
     const names = fullName.split(' ');
@@ -83,13 +87,16 @@ export function DriverDetailHeader({ driver, onRefresh }: DriverDetailHeaderProp
                   </a>
                 )}
                 {driver.phone && (
-                  <a
-                    href={`tel:${driver.phone}`}
-                    className="flex items-center gap-2 text-muted-foreground hover:text-foreground"
-                  >
-                    <Phone className="h-4 w-4 shrink-0" />
-                    <span>{driver.phone}</span>
-                  </a>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <a
+                      href={getTelHref(driver.phone) ?? `tel:${driver.phone}`}
+                      className="flex items-center gap-2 text-muted-foreground hover:text-foreground"
+                    >
+                      <Phone className="h-4 w-4 shrink-0" />
+                      <span>{driver.phone}</span>
+                    </a>
+                    <DriverWhatsAppButton phone={driver.phone} />
+                  </div>
                 )}
                 {driver.organization_name && (
                   <div className="flex items-center gap-2 text-muted-foreground">
@@ -132,9 +139,20 @@ export function DriverDetailHeader({ driver, onRefresh }: DriverDetailHeaderProp
               {driver.status === 'approved' && (
                 <Badge variant="default" className="gap-1 bg-green-500/10 text-green-600 border-green-500/20 text-xs sm:text-sm px-3 py-1.5 whitespace-nowrap">
                   <CheckCircle className="h-4 w-4" />
-                  Active
+                  Approved
                 </Badge>
               )}
+              <Badge
+                variant="outline"
+                className={`gap-1 text-xs sm:text-sm px-3 py-1.5 whitespace-nowrap border ${workStatus.className}`}
+              >
+                {driver.can_receive_jobs ? (
+                  <CheckCircle className="h-4 w-4" />
+                ) : (
+                  <AlertTriangle className="h-4 w-4" />
+                )}
+                {workStatus.label}
+              </Badge>
               {driver.status === 'suspended' && (
                 <Badge variant="secondary" className="gap-1 bg-yellow-500/10 text-yellow-600 border-yellow-500/20 text-xs sm:text-sm px-3 py-1.5 whitespace-nowrap">
                   <Ban className="h-4 w-4" />

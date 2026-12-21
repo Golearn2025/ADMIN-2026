@@ -27,6 +27,8 @@ export type AdminDocumentRow = {
 
 const DOC_LABELS: Record<string, string> = {
   pco_licence: "PCO Licence",
+  driving_licence: "Driving Licence",
+  electronic_counterpart: "Electronic Counterpart",
   drivers_licence: "Driver's Licence",
   proof_of_identity: "Proof of Identity",
   proof_of_address: "Proof of Address",

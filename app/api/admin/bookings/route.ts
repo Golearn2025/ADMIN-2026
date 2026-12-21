@@ -17,6 +17,42 @@ const SEARCH_COLUMNS = [
   "vehicle_plate",
 ] as const;
 
+const BOOKING_STATUSES = new Set([
+  "NEW",
+  "CONFIRMED",
+  "IN_PROGRESS",
+  "COMPLETED",
+  "CANCELLED",
+  "PENDING_PAYMENT",
+  "PAYMENT_FAILED",
+  "AWAITING_INVOICE_PAYMENT",
+  "AWAITING_INVOICE_CONFIRM",
+]);
+
+const TRIP_STATUSES = new Set([
+  "PENDING",
+  "ASSIGNED",
+  "ACCEPTED",
+  "EN_ROUTE",
+  "ARRIVED",
+  "STARTED",
+  "ONBOARD",
+  "IN_PROGRESS",
+  "COMPLETED",
+  "CANCELLED",
+]);
+
+const PAYMENT_STATUSES = new Set([
+  "unpaid",
+  "pending",
+  "succeeded",
+  "failed",
+  "refunded",
+  "canceled",
+]);
+
+const CANCELLED_BY = new Set(["customer", "driver", "admin", "unknown"]);
+
 /** PostgREST `or` values must be quoted so commas, dots or parentheses in user input don't break parsing. */
 function quoteFilterValue(value: string): string {
   return `"${value.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
@@ -54,6 +90,53 @@ function applySearch<T extends { or: (filters: string) => T }>(query: T, filters
   return filters.reduce((q, f) => q.or(f), query);
 }
 
+type FilterableQuery<T> = {
+  or: (filters: string) => T;
+  eq: (column: string, value: string) => T;
+  neq: (column: string, value: string) => T;
+  is: (column: string, value: null) => T;
+};
+
+type ListFilters = {
+  bookingStatus: string;
+  tripStatus: string;
+  paymentStatus: string;
+  cancelledBy: string;
+};
+
+function readAllowed(value: string | null, allowed: Set<string>): string {
+  if (!value || value === "all") return "";
+  return allowed.has(value) ? value : "";
+}
+
+function applyListFilters<T extends FilterableQuery<T>>(query: T, filters: ListFilters): T {
+  let next = query;
+  if (filters.bookingStatus) next = next.eq("status", filters.bookingStatus);
+  if (filters.tripStatus) next = next.eq("trip_status", filters.tripStatus);
+  if (filters.paymentStatus === "unpaid") {
+    next = next.is("latest_payment_status", null);
+  } else if (filters.paymentStatus) {
+    next = next.eq("latest_payment_status", filters.paymentStatus);
+  }
+  if (filters.cancelledBy === "unknown") {
+    next = next
+      .is("cancelled_by", null)
+      .or("status.eq.CANCELLED,trip_status.eq.CANCELLED");
+  } else if (filters.cancelledBy) {
+    next = next.eq("cancelled_by", filters.cancelledBy);
+  }
+  return next;
+}
+
+function hasActiveFilters(filters: ListFilters): boolean {
+  return Boolean(
+    filters.bookingStatus ||
+      filters.tripStatus ||
+      filters.paymentStatus ||
+      filters.cancelledBy
+  );
+}
+
 type SegmentQuery<T> = {
   or: (filters: string) => T;
   neq: (column: string, value: string) => T;
@@ -67,18 +150,16 @@ const NOT_CANCELLED: ListSegment = (q) =>
  * Table order after the pinned next-up block. Segments must stay disjoint and together
  * cover every booking, otherwise rows get duplicated or disappear from pagination.
  *
- * Ops order: next-up (paid upcoming) → unpaid/pending → paid/completed history → cancelled.
+ * Ops order: next-up (paid upcoming) → unpaid/pending → cancelled → paid/completed history.
+ * Cancelled sits before history so recent cancels are visible without paging to the end.
  */
 const LIST_SEGMENTS: ListSegment[] = [
-  // Unpaid / pending payment (checkout attempts, invoice awaiting confirm)
   (q) =>
     NOT_CANCELLED(q)
       .neq("status", "COMPLETED")
       .or("latest_payment_status.is.null,latest_payment_status.not.in.(succeeded,paid)"),
-  // Completed or paid trips (history)
-  (q) => NOT_CANCELLED(q).or("status.eq.COMPLETED,latest_payment_status.in.(succeeded,paid)"),
-  // Cancelled
   (q) => q.or("status.eq.CANCELLED,trip_status.eq.CANCELLED"),
+  (q) => NOT_CANCELLED(q).or("status.eq.COMPLETED,latest_payment_status.in.(succeeded,paid)"),
 ];
 
 function applyOrgFilter<T extends { eq: (col: string, val: string) => T }>(
@@ -104,6 +185,13 @@ export async function GET(request: NextRequest) {
     let page = parseInt(searchParams.get("page") || "1");
     let pageSize = parseInt(searchParams.get("pageSize") || "20");
     const search = searchParams.get("search") || "";
+    const filters: ListFilters = {
+      bookingStatus: readAllowed(searchParams.get("status"), BOOKING_STATUSES),
+      tripStatus: readAllowed(searchParams.get("tripStatus"), TRIP_STATUSES),
+      paymentStatus: readAllowed(searchParams.get("paymentStatus"), PAYMENT_STATUSES),
+      cancelledBy: readAllowed(searchParams.get("cancelledBy"), CANCELLED_BY),
+    };
+    const filtered = hasActiveFilters(filters);
 
     if (page < 1) page = 1;
     if (pageSize < 1 || pageSize > 100) pageSize = 20;
@@ -124,6 +212,43 @@ export async function GET(request: NextRequest) {
     );
 
     const searchFilters = search ? await buildSearchFilters(supabase, search) : [];
+
+    const attachFlights = async (rows: BookingRow[], extra: BookingRow[] = []) => {
+      const flightById = new Map<
+        string,
+        { flight_number_pickup: string | null; flight_number_return: string | null }
+      >();
+      const ids = [...new Set([...rows, ...extra].map((b) => b.id).filter(Boolean))];
+      if (ids.length > 0) {
+        const { data: extras } = await supabase
+          .from("admin_booking_extras")
+          .select("booking_id, flight_number_pickup, flight_number_return")
+          .in("booking_id", ids);
+        for (const row of extras || []) {
+          const pickup =
+            typeof row.flight_number_pickup === "string" && row.flight_number_pickup.trim()
+              ? row.flight_number_pickup.trim()
+              : null;
+          const ret =
+            typeof row.flight_number_return === "string" && row.flight_number_return.trim()
+              ? row.flight_number_return.trim()
+              : null;
+          flightById.set(row.booking_id, {
+            flight_number_pickup: pickup,
+            flight_number_return: ret,
+          });
+        }
+      }
+
+      return rows.map((b) => {
+        const f = flightById.get(b.id);
+        return {
+          ...b,
+          flight_number_pickup: f?.flight_number_pickup ?? null,
+          flight_number_return: f?.flight_number_return ?? null,
+        };
+      });
+    };
 
     // ── Next up: paid + future (pinned top of table + strip) ───────────────
     let nextUpQuery = supabase
@@ -149,9 +274,48 @@ export async function GET(request: NextRequest) {
 
     const { data: nextUpRaw, error: nextUpError } = await nextUpQuery;
     if (nextUpError) console.error("NEXT UP ERROR:", nextUpError);
-    const nextUp = (nextUpRaw || []) as BookingRow[];
+    const nextUp = filtered ? [] : ((nextUpRaw || []) as BookingRow[]);
     const nextUpIds = nextUp.map((b) => b.id);
     const nextUpIdSet = new Set(nextUpIds);
+
+    if (filtered) {
+      let query = supabase.from("admin_booking_list").select("*", { count: "exact" });
+      try {
+        query = applyOrgFilter(query, !!isSuperAdmin, currentOrgId);
+      } catch {
+        return NextResponse.json(
+          { error: "No organization context found" },
+          { status: 400 }
+        );
+      }
+      query = applyListFilters(applySearch(query, searchFilters), filters);
+      const offset = (page - 1) * pageSize;
+      const cancelledOnly =
+        filters.bookingStatus === "CANCELLED" ||
+        filters.tripStatus === "CANCELLED" ||
+        Boolean(filters.cancelledBy);
+      const ordered = cancelledOnly
+        ? query
+            .order("cancelled_at", { ascending: false, nullsFirst: false })
+            .order("updated_at", { ascending: false })
+        : query
+            .order("scheduled_at", { ascending: false, nullsFirst: false })
+            .order("created_at", { ascending: false });
+      const { data, error, count } = await ordered.range(offset, offset + pageSize - 1);
+      if (error) {
+        return NextResponse.json({ error: error.message }, { status: 500 });
+      }
+      const rows = (data || []) as BookingRow[];
+      const total = count || 0;
+      return NextResponse.json({
+        data: await attachFlights(rows, (nextUpRaw || []) as BookingRow[]),
+        nextUp: await attachFlights((nextUpRaw || []) as BookingRow[]),
+        total,
+        page,
+        pageSize,
+        totalPages: Math.ceil(total / pageSize),
+      });
+    }
 
     const segmentQuery = (segment: ListSegment, countOnly = false) => {
       let query = countOnly
@@ -176,7 +340,6 @@ export async function GET(request: NextRequest) {
     const total = nextUp.length + counts.reduce((sum, c) => sum + c, 0);
     const offset = (page - 1) * pageSize;
 
-    // Pinned next-up rows (scheduled ASC), then each segment by trip date DESC
     const data: BookingRow[] = nextUp.slice(offset, offset + pageSize);
     let cursor = Math.max(0, offset - nextUp.length);
 
@@ -186,10 +349,16 @@ export async function GET(request: NextRequest) {
         continue;
       }
       const need = pageSize - data.length;
-      const { data: rows, error: rowsError } = await segmentQuery(LIST_SEGMENTS[i])
-        .order("scheduled_at", { ascending: false, nullsFirst: false })
-        .order("created_at", { ascending: false })
-        .range(cursor, cursor + need - 1);
+      const isCancelledSegment = i === 1;
+      let rowsQuery = segmentQuery(LIST_SEGMENTS[i]);
+      rowsQuery = isCancelledSegment
+        ? rowsQuery
+            .order("cancelled_at", { ascending: false, nullsFirst: false })
+            .order("updated_at", { ascending: false })
+        : rowsQuery
+            .order("scheduled_at", { ascending: false, nullsFirst: false })
+            .order("created_at", { ascending: false });
+      const { data: rows, error: rowsError } = await rowsQuery.range(cursor, cursor + need - 1);
       if (rowsError) {
         return NextResponse.json({ error: rowsError.message }, { status: 500 });
       }
@@ -197,47 +366,12 @@ export async function GET(request: NextRequest) {
       cursor = 0;
     }
 
-    // Attach flight numbers (from extras view / trip payload) for list UI chips
-    const allForFlight = [...data, ...nextUp];
-    const flightById = new Map<
-      string,
-      { flight_number_pickup: string | null; flight_number_return: string | null }
-    >();
-    const ids = [...new Set(allForFlight.map((b) => b.id).filter(Boolean))];
-    if (ids.length > 0) {
-      const { data: extras } = await supabase
-        .from("admin_booking_extras")
-        .select("booking_id, flight_number_pickup, flight_number_return")
-        .in("booking_id", ids);
-      for (const row of extras || []) {
-        const pickup =
-          typeof row.flight_number_pickup === "string" && row.flight_number_pickup.trim()
-            ? row.flight_number_pickup.trim()
-            : null;
-        const ret =
-          typeof row.flight_number_return === "string" && row.flight_number_return.trim()
-            ? row.flight_number_return.trim()
-            : null;
-        flightById.set(row.booking_id, {
-          flight_number_pickup: pickup,
-          flight_number_return: ret,
-        });
-      }
-    }
-
-    const withFlight = <T extends BookingRow>(rows: T[]): T[] =>
-      rows.map((b) => {
-        const f = flightById.get(b.id);
-        return {
-          ...b,
-          flight_number_pickup: f?.flight_number_pickup ?? null,
-          flight_number_return: f?.flight_number_return ?? null,
-        };
-      });
+    const withFlightRows = await attachFlights(data, nextUp);
+    const withFlightNext = await attachFlights(nextUp);
 
     return NextResponse.json({
-      data: withFlight(data),
-      nextUp: withFlight(nextUp),
+      data: withFlightRows,
+      nextUp: withFlightNext,
       total,
       page,
       pageSize,

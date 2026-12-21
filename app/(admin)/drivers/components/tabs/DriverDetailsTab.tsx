@@ -9,9 +9,12 @@ import {
   Car,
   Hash,
   Building2,
-  Clock
+  Clock,
+  Phone
 } from "lucide-react";
 import type { Driver } from "@/lib/features/drivers/drivers.types";
+import { DriverWhatsAppButton } from "../DriverWhatsAppButton";
+import { getTelHref } from "@/lib/utils/phone-links";
 
 interface DriverDetailsTabProps {
   driver: Driver;
@@ -71,6 +74,28 @@ export function DriverDetailsTab({ driver }: DriverDetailsTabProps) {
         </h3>
         
         <dl className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <dt className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+              <Phone className="h-4 w-4" />
+              Phone
+            </dt>
+            <dd className="mt-1 flex flex-wrap items-center gap-2 text-sm">
+              {driver.phone ? (
+                <>
+                  <a
+                    href={getTelHref(driver.phone) ?? `tel:${driver.phone}`}
+                    className="font-medium hover:underline"
+                  >
+                    {driver.phone}
+                  </a>
+                  <DriverWhatsAppButton phone={driver.phone} />
+                </>
+              ) : (
+                <span className="text-muted-foreground">No phone</span>
+              )}
+            </dd>
+          </div>
+
           <div>
             <dt className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
               <Calendar className="h-4 w-4" />

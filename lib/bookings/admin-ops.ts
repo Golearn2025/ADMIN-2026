@@ -53,25 +53,7 @@ export const PAYMENT_OPS_REASONS = [
   { code: "other", label: "Other" },
 ] as const;
 
-export const VEHICLE_CATEGORIES = [
-  { id: "executive", label: "Executive" },
-  { id: "luxury", label: "Luxury" },
-  { id: "mpv", label: "MPV" },
-  { id: "suv", label: "SUV" },
-] as const;
-
-export const VEHICLE_MODELS: Record<string, { id: string; label: string }[]> = {
-  executive: [
-    { id: "bmw-5-series", label: "BMW 5 Series" },
-    { id: "mercedes-e-class", label: "Mercedes E-Class" },
-  ],
-  luxury: [
-    { id: "bmw-7-series", label: "BMW 7 Series" },
-    { id: "mercedes-s-class", label: "Mercedes S-Class" },
-  ],
-  mpv: [{ id: "mercedes-v-class", label: "Mercedes V-Class" }],
-  suv: [{ id: "range-rover", label: "Range Rover" }],
-};
+export { VEHICLE_CATEGORIES, VEHICLE_MODELS_BY_CATEGORY as VEHICLE_MODELS } from "@/lib/vehicles/catalog";
 
 /** Admin-allowed booking status targets (not every enum value). */
 export const ADMIN_STATUS_OPTIONS = [

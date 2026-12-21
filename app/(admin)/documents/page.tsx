@@ -30,21 +30,25 @@ import {
   type AdminDocumentRow,
 } from "./documents.columns";
 
-const DOC_TYPES = [
+const DRIVER_DOC_TYPES = [
+  "driving_licence",
+  "electronic_counterpart",
   "pco_licence",
-  "drivers_licence",
   "proof_of_identity",
   "proof_of_address",
   "bank_statement",
-  "insurance",
-  "mot",
-  "vehicle_registration",
-  "logbook",
-  "exterior_front",
-  "exterior_rear",
-  "interior_front",
-  "interior_rear",
+];
+
+const VEHICLE_DOC_TYPES = [
+  "phv_licence",
+  "mot_certificate",
+  "insurance_certificate",
+  "v5c_logbook",
   "hire_agreement",
+  "vehicle_photo_exterior_front",
+  "vehicle_photo_exterior_rear",
+  "vehicle_photo_interior_front",
+  "vehicle_photo_interior_rear",
 ];
 
 export default function DocumentsPage() {
@@ -66,9 +70,10 @@ export default function DocumentsPage() {
   const [uploadEntity, setUploadEntity] = useState<"driver" | "vehicle">(
     "driver"
   );
-  const [uploadDocType, setUploadDocType] = useState("drivers_licence");
+  const [uploadDocType, setUploadDocType] = useState("driving_licence");
   const [uploadOwnerId, setUploadOwnerId] = useState<string | null>(null);
   const [uploadFile, setUploadFile] = useState<File | null>(null);
+  const [uploadExpiry, setUploadExpiry] = useState("");
   const [replaceRow, setReplaceRow] = useState<AdminDocumentRow | null>(null);
 
   const [expiryRow, setExpiryRow] = useState<AdminDocumentRow | null>(null);
@@ -306,9 +311,10 @@ export default function DocumentsPage() {
   const openNewUpload = () => {
     setReplaceRow(null);
     setUploadEntity("driver");
-    setUploadDocType("drivers_licence");
+    setUploadDocType("driving_licence");
     setUploadOwnerId(null);
     setUploadFile(null);
+    setUploadExpiry("");
     setUploadOpen(true);
   };
 
@@ -384,6 +390,7 @@ export default function DocumentsPage() {
       row.entity_type === "vehicle" ? row.vehicle_id : row.driver_id
     );
     setUploadFile(null);
+    setUploadExpiry(row.expiry_date ? row.expiry_date.slice(0, 10) : "");
     setUploadOpen(true);
   };
 
@@ -409,6 +416,7 @@ export default function DocumentsPage() {
         fd.append("documentId", replaceRow.id);
         if (replaceRow.driver_id) fd.append("driverId", replaceRow.driver_id);
         if (replaceRow.vehicle_id) fd.append("vehicleId", replaceRow.vehicle_id);
+        if (uploadExpiry.trim()) fd.append("expiryDate", uploadExpiry.trim());
         const res = await fetch("/api/admin/documents/upload", {
           method: "POST",
           body: fd,
@@ -425,6 +433,7 @@ export default function DocumentsPage() {
         fd.append("entityType", uploadEntity);
         if (uploadEntity === "driver") fd.append("driverId", uploadOwnerId!);
         else fd.append("vehicleId", uploadOwnerId!);
+        if (uploadExpiry.trim()) fd.append("expiryDate", uploadExpiry.trim());
         const res = await fetch("/api/admin/documents/upload", {
           method: "POST",
           body: fd,
@@ -437,6 +446,7 @@ export default function DocumentsPage() {
       }
       setUploadOpen(false);
       setUploadFile(null);
+      setUploadExpiry("");
       setReplaceRow(null);
       await fetchDocuments();
     } finally {
@@ -490,6 +500,8 @@ export default function DocumentsPage() {
 
   const ownerOptions =
     uploadEntity === "driver" ? driverOptions : vehicleOptions;
+  const uploadDocTypes =
+    uploadEntity === "driver" ? DRIVER_DOC_TYPES : VEHICLE_DOC_TYPES;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -657,8 +669,12 @@ export default function DocumentsPage() {
                   <Select
                     value={uploadEntity}
                     onValueChange={(v) => {
-                      setUploadEntity(v as "driver" | "vehicle");
+                      const next = v as "driver" | "vehicle";
+                      setUploadEntity(next);
                       setUploadOwnerId(null);
+                      setUploadDocType(
+                        next === "driver" ? "driving_licence" : "phv_licence"
+                      );
                     }}
                   >
                     <SelectTrigger className="h-11">
@@ -693,7 +709,7 @@ export default function DocumentsPage() {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {DOC_TYPES.map((t) => (
+                      {uploadDocTypes.map((t) => (
                         <SelectItem key={t} value={t}>
                           {documentTypeLabel(t)}
                         </SelectItem>
@@ -709,6 +725,20 @@ export default function DocumentsPage() {
                 file and status returns to pending.
               </p>
             )}
+            <div className="space-y-1">
+              <Label htmlFor="upload-expiry">Expiry date</Label>
+              <Input
+                id="upload-expiry"
+                type="date"
+                value={uploadExpiry}
+                onChange={(e) => setUploadExpiry(e.target.value)}
+                className="h-11"
+              />
+              <p className="text-xs text-muted-foreground">
+                Required for PHV, MOT, insurance and licences. Leave empty only
+                when the document has no expiry.
+              </p>
+            </div>
             <FileDropzone
               file={uploadFile}
               onFileChange={setUploadFile}

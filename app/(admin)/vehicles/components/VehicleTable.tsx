@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { VEHICLE_CATEGORY_LABELS, VEHICLE_MODEL_LABELS } from "@/lib/vehicles/catalog";
 
 interface Vehicle {
   id: string;
@@ -34,21 +35,8 @@ interface VehicleTableProps {
   onDelete?: (vehicle: Vehicle) => void;
 }
 
-const MODEL_LABELS: { [key: string]: string } = {
-  "bmw-7-series": "BMW 7 Series",
-  "mercedes-s-class": "Mercedes S Class",
-  "mercedes-e-class": "Mercedes E Class",
-  "bmw-5-series": "BMW 5 Series",
-  "range-rover": "Range Rover",
-  "mercedes-v-class": "Mercedes V Class"
-};
-
-const CATEGORY_LABELS: { [key: string]: string } = {
-  luxury: "Luxury",
-  executive: "Executive",
-  suv: "SUV",
-  mpv: "MPV"
-};
+const MODEL_LABELS = VEHICLE_MODEL_LABELS;
+const CATEGORY_LABELS = VEHICLE_CATEGORY_LABELS;
 
 const getCategoryIcon = (category: string) => {
   const icons: { [key: string]: any } = {

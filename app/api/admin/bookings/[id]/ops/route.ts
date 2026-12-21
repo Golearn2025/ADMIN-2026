@@ -31,6 +31,60 @@ const BACKEND = (process.env.BACKEND_PROXY_TARGET || "https://pricing.vantage-la
   ""
 );
 
+async function cancelBookingAndLegs(
+  admin: NonNullable<ReturnType<typeof createAdminClient>>,
+  bookingId: string,
+  reasonCode: string,
+  reasonText: string
+) {
+  const now = new Date().toISOString();
+  const cancelReason = reasonText || reasonCode || "admin_cancelled";
+
+  const { error: bookingErr } = await admin
+    .from("bookings")
+    .update({ status: "CANCELLED", updated_at: now })
+    .eq("id", bookingId);
+
+  if (bookingErr) {
+    return { error: bookingErr.message || "Failed to cancel booking" };
+  }
+
+  const { error: closeErr } = await admin
+    .from("booking_legs")
+    .update({
+      status: "CANCELLED",
+      cancelled_at: now,
+      cancelled_by: "admin",
+      cancel_reason: cancelReason,
+      updated_at: now,
+    })
+    .eq("booking_id", bookingId)
+    .is("deleted_at", null)
+    .not("status", "in", "(COMPLETED,CANCELLED)");
+
+  if (closeErr) {
+    return { error: closeErr.message || "Booking cancelled, but jobs were not closed" };
+  }
+
+  const { error: stampErr } = await admin
+    .from("booking_legs")
+    .update({
+      cancelled_by: "admin",
+      cancel_reason: cancelReason,
+      updated_at: now,
+    })
+    .eq("booking_id", bookingId)
+    .is("deleted_at", null)
+    .eq("status", "CANCELLED")
+    .is("cancelled_by", null);
+
+  if (stampErr) {
+    return { error: stampErr.message || "Booking cancelled, but cancellation details were not saved" };
+  }
+
+  return { error: null };
+}
+
 export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -223,39 +277,40 @@ export async function POST(
         return NextResponse.json({ success: false, error: "Status is already set" }, { status: 400 });
       }
 
-      await admin
-        .from("bookings")
-        .update({
-          status: nextStatus,
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", bookingId);
-
-      // Keep legs in sync for terminal states
       if (nextStatus === "CANCELLED") {
+        const cancelled = await cancelBookingAndLegs(admin, bookingId, reasonCode, reasonText);
+        if (cancelled.error) {
+          return NextResponse.json({ success: false, error: cancelled.error }, { status: 500 });
+        }
+      } else {
         await admin
-          .from("booking_legs")
-          .update({ status: "CANCELLED", updated_at: new Date().toISOString() })
-          .eq("booking_id", bookingId)
-          .is("deleted_at", null);
-      } else if (nextStatus === "COMPLETED") {
-        await admin
-          .from("booking_legs")
-          .update({ status: "COMPLETED", updated_at: new Date().toISOString() })
-          .eq("booking_id", bookingId)
-          .is("deleted_at", null)
-          .neq("status", "CANCELLED");
-      } else if (nextStatus === "CONFIRMED" || nextStatus === "IN_PROGRESS") {
-        // Leg enum: PENDING | ASSIGNED | COMPLETED | CANCELLED (no IN_PROGRESS)
-        await admin
-          .from("booking_legs")
+          .from("bookings")
           .update({
-            status: mainLeg?.assigned_driver_id ? "ASSIGNED" : "PENDING",
+            status: nextStatus,
             updated_at: new Date().toISOString(),
           })
-          .eq("booking_id", bookingId)
-          .is("deleted_at", null)
-          .neq("status", "CANCELLED");
+          .eq("id", bookingId);
+
+        // Keep legs in sync for terminal states
+        if (nextStatus === "COMPLETED") {
+          await admin
+            .from("booking_legs")
+            .update({ status: "COMPLETED", updated_at: new Date().toISOString() })
+            .eq("booking_id", bookingId)
+            .is("deleted_at", null)
+            .neq("status", "CANCELLED");
+        } else if (nextStatus === "CONFIRMED" || nextStatus === "IN_PROGRESS") {
+          // Leg enum: PENDING | ASSIGNED | COMPLETED | CANCELLED (no IN_PROGRESS)
+          await admin
+            .from("booking_legs")
+            .update({
+              status: mainLeg?.assigned_driver_id ? "ASSIGNED" : "PENDING",
+              updated_at: new Date().toISOString(),
+            })
+            .eq("booking_id", bookingId)
+            .is("deleted_at", null)
+            .neq("status", "CANCELLED");
+        }
       }
 
       await logBookingAdminActivity(admin, {
@@ -750,16 +805,10 @@ export async function POST(
       return NextResponse.json({ success: false, error: "Already cancelled" }, { status: 400 });
     }
 
-    await admin
-      .from("bookings")
-      .update({ status: "CANCELLED", updated_at: new Date().toISOString() })
-      .eq("id", bookingId);
-
-    await admin
-      .from("booking_legs")
-      .update({ status: "CANCELLED", updated_at: new Date().toISOString() })
-      .eq("booking_id", bookingId)
-      .is("deleted_at", null);
+    const cancelled = await cancelBookingAndLegs(admin, bookingId, reasonCode, reasonText);
+    if (cancelled.error) {
+      return NextResponse.json({ success: false, error: cancelled.error }, { status: 500 });
+    }
 
     await logBookingAdminActivity(admin, {
       bookingId,

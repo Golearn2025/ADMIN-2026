@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { formatLicenceLine } from "@/lib/features/drivers/licence-authorities";
 
 interface Document {
   id: string;
@@ -25,6 +26,8 @@ interface Document {
   rejection_reason: string | null;
   driver_name?: string | null;
   vehicle_license?: string | null;
+  issuing_authority?: string | null;
+  licence_number?: string | null;
 }
 
 interface DocumentsTableProps {
@@ -229,6 +232,12 @@ export function DocumentsTable({
                   </td>
                   <td className="p-3">
                     <span className="text-sm">{DOCUMENT_TYPE_LABELS[doc.document_type] || doc.document_type}</span>
+                    {(doc.document_type === "pco_licence" || doc.document_type === "phv_licence") && (
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        {formatLicenceLine(doc.issuing_authority, doc.licence_number) ||
+                          "Authority / number not set"}
+                      </p>
+                    )}
                   </td>
                   <td className="p-3">
                     <Badge variant={STATUS_COLORS[doc.status] as any} className="text-xs">

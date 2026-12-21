@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
+import { VEHICLE_CATEGORY_LABELS, VEHICLE_MODELS } from "@/lib/vehicles/catalog";
 
 interface Driver {
   id: string;
@@ -30,16 +31,6 @@ interface AddVehicleData {
   driver_id?: string | null;
 }
 
-// Vehicle models from store database
-const VEHICLE_MODELS = [
-  { id: 'bmw-7-series', label: 'BMW 7 Series', category_id: 'luxury' },
-  { id: 'mercedes-s-class', label: 'Mercedes S Class', category_id: 'luxury' },
-  { id: 'mercedes-eqs', label: 'Mercedes EQS', category_id: 'luxury' },
-  { id: 'bmw-5-series', label: 'BMW 5 Series', category_id: 'executive' },
-  { id: 'mercedes-e-class', label: 'Mercedes E Class', category_id: 'executive' },
-  { id: 'range-rover', label: 'Range Rover', category_id: 'suv' },
-  { id: 'mercedes-v-class', label: 'Mercedes V Class', category_id: 'mpv' },
-];
 
 const COLORS = [
   { id: 'black', name: 'Black', hex: '#000000' },
@@ -59,12 +50,7 @@ const COLORS = [
 const currentYear = new Date().getFullYear();
 const VALID_YEARS = [currentYear, currentYear - 1, currentYear - 2, currentYear - 3]; // 2026, 2025, 2024, 2023
 
-const CATEGORY_LABELS: { [key: string]: string } = {
-  luxury: "Luxury",
-  executive: "Executive",
-  suv: "SUV",
-  mpv: "MPV"
-};
+const CATEGORY_LABELS = VEHICLE_CATEGORY_LABELS;
 
 export function AddVehicleModal({ 
   open, 

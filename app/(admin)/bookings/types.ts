@@ -29,6 +29,9 @@ export interface Booking {
   latest_payment_currency: string;
   latest_payment_status?: string;
   latest_payment_created_at?: string;
+  cancelled_by?: string | null;
+  cancel_reason?: string | null;
+  cancelled_at?: string | null;
   pricing_source?: string;
   has_financial_snapshot?: boolean;
   financial_status?: string;

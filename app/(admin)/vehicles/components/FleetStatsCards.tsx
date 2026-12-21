@@ -1,22 +1,20 @@
 "use client";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Car, Briefcase, Truck, Users } from "lucide-react";
+import { Briefcase, Car, Truck, Users } from "lucide-react";
+import {
+  VEHICLE_CATEGORIES,
+  VEHICLE_CATEGORY_LABELS,
+  VEHICLE_MODEL_LABELS,
+  VEHICLE_MODELS,
+} from "@/lib/vehicles/catalog";
 
 interface CategoryStats {
-  luxury: number;
-  executive: number;
-  suv: number;
-  mpv: number;
+  [key: string]: number;
 }
 
 interface ModelStats {
-  "bmw-7-series": number;
-  "mercedes-s-class": number;
-  "mercedes-e-class": number;
-  "bmw-5-series": number;
-  "range-rover": number;
-  "mercedes-v-class": number;
+  [key: string]: number;
 }
 
 interface YearStats {
@@ -29,46 +27,32 @@ interface FleetStatsCardsProps {
   yearStats: YearStats;
 }
 
-const MODEL_LABELS: { [key: string]: string } = {
-  "bmw-7-series": "BMW 7 Series",
-  "mercedes-s-class": "Mercedes S Class",
-  "mercedes-e-class": "Mercedes E Class",
-  "bmw-5-series": "BMW 5 Series",
-  "range-rover": "Range Rover",
-  "mercedes-v-class": "Mercedes V Class"
-};
-
-const CATEGORY_LABELS: { [key: string]: string } = {
-  luxury: "Luxury",
-  executive: "Executive",
-  suv: "SUV",
-  mpv: "MPV"
-};
-
 const getCategoryIcon = (category: string) => {
-  const icons: { [key: string]: any } = {
+  const icons: { [key: string]: typeof Car } = {
     luxury: Car,
     executive: Briefcase,
+    elite: Car,
     suv: Truck,
-    mpv: Users
+    elite_suv: Truck,
+    mpv: Users,
+    jet: Users,
+    sprinter: Users,
   };
   return icons[category] || Car;
 };
 
-export function FleetStatsCards({ 
-  categoryStats, 
-  modelStats, 
-  yearStats 
+export function FleetStatsCards({
+  categoryStats,
+  modelStats,
+  yearStats,
 }: FleetStatsCardsProps) {
-
   return (
     <div className="space-y-4 md:space-y-6">
-      {/* Category Cards */}
-      <div className="grid gap-3 grid-cols-2 md:grid-cols-2 lg:grid-cols-4">
-        {Object.entries(categoryStats).map(([category, count]) => {
-          const Icon = getCategoryIcon(category);
+      <div className="grid gap-3 grid-cols-2 md:grid-cols-4">
+        {VEHICLE_CATEGORIES.map((category) => {
+          const Icon = getCategoryIcon(category.id);
           return (
-            <Card key={category}>
+            <Card key={category.id}>
               <CardContent className="p-4 md:p-6">
                 <div className="text-center space-y-1 md:space-y-2">
                   <div className="flex justify-center">
@@ -76,10 +60,10 @@ export function FleetStatsCards({
                   </div>
                   <div>
                     <p className="text-xs md:text-sm font-medium text-muted-foreground">
-                      {CATEGORY_LABELS[category]}
+                      {VEHICLE_CATEGORY_LABELS[category.id]}
                     </p>
-                    <p className="text-2xl md:text-3xl font-bold">{count}</p>
-                    <p className="text-xs text-muted-foreground">vehicles</p>
+                    <p className="text-2xl md:text-3xl font-bold">{categoryStats[category.id] || 0}</p>
+                    <p className="text-xs text-muted-foreground">ready vehicles</p>
                   </div>
                 </div>
               </CardContent>
@@ -88,61 +72,28 @@ export function FleetStatsCards({
         })}
       </div>
 
-      {/* Model Distribution */}
       <Card>
         <CardHeader>
-          <CardTitle>Fleet by Model</CardTitle>
+          <CardTitle>Ready fleet by Model</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="grid gap-4 md:grid-cols-2">
-            {/* Executive Models - Column 1 & 2 */}
-            {modelStats["mercedes-e-class"] !== undefined && (
-              <div className="flex items-center justify-between p-3 border rounded-lg">
-                <span className="text-sm font-medium">Mercedes E Class</span>
-                <span className="text-lg font-bold">{modelStats["mercedes-e-class"]}</span>
+            {VEHICLE_MODELS.map((model) => (
+              <div key={model.id} className="flex items-center justify-between p-3 border rounded-lg">
+                <span className="text-sm font-medium">
+                  {VEHICLE_MODEL_LABELS[model.id]}
+                  {model.is_electric ? " · Electric" : ""}
+                </span>
+                <span className="text-lg font-bold">{modelStats[model.id] || 0}</span>
               </div>
-            )}
-            {modelStats["bmw-5-series"] !== undefined && (
-              <div className="flex items-center justify-between p-3 border rounded-lg">
-                <span className="text-sm font-medium">BMW 5 Series</span>
-                <span className="text-lg font-bold">{modelStats["bmw-5-series"]}</span>
-              </div>
-            )}
-            {/* Luxury Models - Column 1 & 2 */}
-            {modelStats["bmw-7-series"] !== undefined && (
-              <div className="flex items-center justify-between p-3 border rounded-lg">
-                <span className="text-sm font-medium">BMW 7 Series</span>
-                <span className="text-lg font-bold">{modelStats["bmw-7-series"]}</span>
-              </div>
-            )}
-            {modelStats["mercedes-s-class"] !== undefined && (
-              <div className="flex items-center justify-between p-3 border rounded-lg">
-                <span className="text-sm font-medium">Mercedes S Class</span>
-                <span className="text-lg font-bold">{modelStats["mercedes-s-class"]}</span>
-              </div>
-            )}
-            {/* SUV Models - Column 1 */}
-            {modelStats["range-rover"] !== undefined && (
-              <div className="flex items-center justify-between p-3 border rounded-lg">
-                <span className="text-sm font-medium">Range Rover</span>
-                <span className="text-lg font-bold">{modelStats["range-rover"]}</span>
-              </div>
-            )}
-            {/* MPV Models - Column 2 */}
-            {modelStats["mercedes-v-class"] !== undefined && (
-              <div className="flex items-center justify-between p-3 border rounded-lg">
-                <span className="text-sm font-medium">Mercedes V Class</span>
-                <span className="text-lg font-bold">{modelStats["mercedes-v-class"]}</span>
-              </div>
-            )}
+            ))}
           </div>
         </CardContent>
       </Card>
 
-      {/* Year Distribution */}
       <Card>
         <CardHeader>
-          <CardTitle>Fleet by Year</CardTitle>
+          <CardTitle>Ready fleet by Year</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">

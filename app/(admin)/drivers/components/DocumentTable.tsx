@@ -10,6 +10,7 @@ import {
   DRIVER_DOC_LABELS,
   VEHICLE_DOC_LABELS,
 } from "@/lib/features/drivers/compliance.utils";
+import { formatLicenceLine } from "@/lib/features/drivers/licence-authorities";
 
 const DOCUMENT_LABELS: Record<string, string> = {
   profile_photo: "Profile Photo",
@@ -187,11 +188,20 @@ function DocumentRow({
           ) : (
             <FileText className="h-4 w-4 text-muted-foreground" />
           )}
-          <p className="font-medium">
-            {document.document_type 
-              ? DOCUMENT_LABELS[document.document_type] || document.document_type.replace(/_/g, " ")
-              : "Unknown Document"}
-          </p>
+          <div>
+            <p className="font-medium">
+              {document.document_type 
+                ? DOCUMENT_LABELS[document.document_type] || document.document_type.replace(/_/g, " ")
+                : "Unknown Document"}
+            </p>
+            {(document.document_type === "pco_licence" ||
+              document.document_type === "phv_licence") && (
+              <p className="text-xs text-muted-foreground mt-0.5">
+                {formatLicenceLine(document.issuing_authority, document.licence_number) ||
+                  "Authority / number not set"}
+              </p>
+            )}
+          </div>
         </div>
       </td>
       <td className="p-4 text-center">
@@ -236,9 +246,14 @@ function DocumentRow({
       <td className="p-4">
         <div className="flex items-center justify-end gap-2">
           {isMissing ? (
-            <span className="text-xs text-muted-foreground">
-              Waiting for driver upload
-            </span>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={isDownloading === document.id}
+              onClick={() => onDocumentAction("upload", document.id)}
+            >
+              Upload
+            </Button>
           ) : (
             <DocumentActions
               documentId={document.id}
@@ -248,6 +263,12 @@ function DocumentRow({
               onReplace={() => onDocumentAction('replace', document.id)}
               onViewHistory={() => onDocumentAction('history', document.id)}
               onEditExpiry={() => onDocumentAction('edit-expiry', document.id)}
+              onEditLicence={
+                document.document_type === "pco_licence" ||
+                document.document_type === "phv_licence"
+                  ? () => onDocumentAction("edit-licence", document.id)
+                  : undefined
+              }
               onApprove={onApprove}
               onReject={onReject}
               onDelete={() => onDocumentAction('delete', document.id)}

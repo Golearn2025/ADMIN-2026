@@ -1,4 +1,5 @@
 import { DataTableColumn } from "@/components/table/data-table";
+import { VEHICLE_CATEGORY_LABELS, VEHICLE_MODEL_LABELS } from "@/lib/vehicles/catalog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -44,21 +45,8 @@ export type VehicleColumnHandlers = {
   onDelete?: (vehicle: Vehicle) => void;
 };
 
-const MODEL_LABELS: Record<string, string> = {
-  "bmw-7-series": "BMW 7 Series",
-  "mercedes-s-class": "Mercedes S Class",
-  "mercedes-e-class": "Mercedes E Class",
-  "bmw-5-series": "BMW 5 Series",
-  "range-rover": "Range Rover",
-  "mercedes-v-class": "Mercedes V Class",
-};
-
-const CATEGORY_LABELS: Record<string, string> = {
-  luxury: "Luxury",
-  executive: "Executive",
-  suv: "SUV",
-  mpv: "MPV",
-};
+const MODEL_LABELS = VEHICLE_MODEL_LABELS;
+const CATEGORY_LABELS = VEHICLE_CATEGORY_LABELS;
 
 const STATUS_COLORS: Record<string, "default" | "secondary" | "destructive" | "outline"> = {
   active: "default",
@@ -188,7 +176,7 @@ export function createColumns({
           variant={STATUS_COLORS[row.status] || "secondary"}
           className="text-xs"
         >
-          {STATUS_LABELS[row.status] || row.status}
+          {row.status === "active" ? "Ready" : STATUS_LABELS[row.status] || row.status}
         </Badge>
       ),
       width: "10%",

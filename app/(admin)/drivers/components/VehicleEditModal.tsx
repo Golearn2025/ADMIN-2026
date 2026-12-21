@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Car, Tag, Hash, Palette, Activity } from "lucide-react";
+import { VEHICLE_CATEGORIES, VEHICLE_MODELS } from "@/lib/vehicles/catalog";
 
 interface Vehicle {
   id: string;
@@ -46,23 +47,7 @@ interface VehicleFormData {
   allowed_categories: string[];
 }
 
-// Vehicle models from store / catalog
-const VEHICLE_MODELS = [
-  { id: 'bmw-7-series', label: 'BMW 7 Series', category_id: 'luxury' },
-  { id: 'mercedes-s-class', label: 'Mercedes S Class', category_id: 'luxury' },
-  { id: 'mercedes-eqs', label: 'Mercedes EQS', category_id: 'luxury' },
-  { id: 'bmw-5-series', label: 'BMW 5 Series', category_id: 'executive' },
-  { id: 'mercedes-e-class', label: 'Mercedes E Class', category_id: 'executive' },
-  { id: 'range-rover', label: 'Range Rover', category_id: 'suv' },
-  { id: 'mercedes-v-class', label: 'Mercedes V Class', category_id: 'mpv' },
-];
-
-const AVAILABLE_CATEGORIES = [
-  { id: 'luxury', label: 'Luxury' },
-  { id: 'executive', label: 'Executive' },
-  { id: 'suv', label: 'SUV' },
-  { id: 'mpv', label: 'MPV' },
-];
+const AVAILABLE_CATEGORIES = VEHICLE_CATEGORIES;
 
 // Colors actually used in the system
 const COLORS = [
@@ -192,7 +177,13 @@ export function VehicleEditModal({
 
   // Keep current DB model/status selectable even if not in hardcoded lists
   const modelOptions = (() => {
-    const list = [...VEHICLE_MODELS];
+    const list: Array<{ id: string; label: string; category_id: string }> = VEHICLE_MODELS.map(
+      (model) => ({
+        id: model.id,
+        label: model.label,
+        category_id: model.category_id,
+      })
+    );
     if (
       formData.model_id &&
       !list.some((m) => m.id === formData.model_id)

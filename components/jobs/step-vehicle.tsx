@@ -4,6 +4,7 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import type { VehicleForm } from "@/hooks/use-new-job";
 import { cn } from "@/lib/utils";
+import { VEHICLE_CATEGORIES, VEHICLE_MODELS_BY_CATEGORY } from "@/lib/vehicles/catalog";
 
 interface StepVehicleProps {
   value: VehicleForm;
@@ -12,25 +13,13 @@ interface StepVehicleProps {
   onPrev: () => void;
 }
 
-const CATEGORIES = [
-  { id: "executive", label: "Executive", desc: "BMW 5 / Mercedes E-Class" },
-  { id: "luxury", label: "Luxury", desc: "BMW 7 / Mercedes S-Class" },
-  { id: "mpv", label: "MPV", desc: "Mercedes V-Class" },
-  { id: "suv", label: "SUV", desc: "Range Rover" },
-];
+const CATEGORIES = VEHICLE_CATEGORIES.map((category) => ({
+  id: category.id,
+  label: category.label,
+  desc: (VEHICLE_MODELS_BY_CATEGORY[category.id] || []).map((model) => model.label).join(" / "),
+}));
 
-const MODELS: Record<string, { id: string; label: string }[]> = {
-  executive: [
-    { id: "bmw-5-series", label: "BMW 5 Series" },
-    { id: "mercedes-e-class", label: "Mercedes E-Class" },
-  ],
-  luxury: [
-    { id: "bmw-7-series", label: "BMW 7 Series" },
-    { id: "mercedes-s-class", label: "Mercedes S-Class" },
-  ],
-  mpv: [{ id: "mercedes-v-class", label: "Mercedes V-Class" }],
-  suv: [{ id: "range-rover", label: "Range Rover" }],
-};
+const MODELS = VEHICLE_MODELS_BY_CATEGORY;
 
 /** Empty modelId = category-only — all drivers in that category can see the job. */
 export const ANY_MODEL_ID = "";

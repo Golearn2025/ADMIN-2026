@@ -164,9 +164,12 @@ export default function DriversPage() {
         totalCount={counts.all}
         pendingCount={counts.pending}
         approvedCount={counts.approved}
+        readyCount={counts.ready}
+        cannotWorkCount={counts.cannot_work}
         suspendedCount={counts.suspended}
         inactiveCount={counts.inactive}
         missingDocsCount={counts.missing_docs}
+        expiredCount={counts.expired}
         noDocsCount={counts.no_docs}
         expiringCount={counts.expiring}
         activeFilter={activeFilter}

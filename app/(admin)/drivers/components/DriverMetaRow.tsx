@@ -70,7 +70,9 @@ export function DriverMetaRow({
         <>
           <div className="flex items-center gap-2 text-gray-400">
             <Smartphone className="h-3.5 w-3.5" />
-            <span>Last login: {formatTimeAgo(lastDeviceLoginAt)} on iPhone</span>
+            <span>
+              Last sign-in: {formatDateTime(lastDeviceLoginAt)} ({formatTimeAgo(lastDeviceLoginAt)})
+            </span>
           </div>
           <div className="h-4 w-px bg-gray-700" />
         </>

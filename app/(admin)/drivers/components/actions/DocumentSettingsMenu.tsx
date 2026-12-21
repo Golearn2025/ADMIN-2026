@@ -8,13 +8,14 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { MoreVertical, History, Calendar, Trash2, Check, X } from "lucide-react";
+import { MoreVertical, History, Calendar, Trash2, Check, X, IdCard } from "lucide-react";
 
 interface DocumentSettingsMenuProps {
   documentId: string;
   documentStatus?: string;
   onViewHistory: (documentId: string) => void;
   onEditExpiry: (documentId: string) => void;
+  onEditLicence?: (documentId: string) => void;
   onApprove?: (documentId: string) => void;
   onReject?: (documentId: string) => void;
   onDelete?: (documentId: string) => void;
@@ -35,6 +36,7 @@ export function DocumentSettingsMenu({
   documentStatus,
   onViewHistory,
   onEditExpiry,
+  onEditLicence,
   onApprove,
   onReject,
   onDelete,
@@ -84,6 +86,12 @@ export function DocumentSettingsMenu({
           <Calendar className="h-4 w-4 mr-2" />
           Edit Expiry Date
         </DropdownMenuItem>
+        {onEditLicence && (
+          <DropdownMenuItem onClick={() => onEditLicence(documentId)}>
+            <IdCard className="h-4 w-4 mr-2" />
+            Edit Licence Details
+          </DropdownMenuItem>
+        )}
         {showDelete && onDelete && (
           <>
             <DropdownMenuSeparator />
