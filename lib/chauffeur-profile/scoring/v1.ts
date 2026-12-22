@@ -122,6 +122,10 @@ function languageScore(languages: LanguageAnswer[] | undefined): number {
 }
 
 function commercialCompleteness(answers: QuestionnaireAnswers): number {
+  const vatAnswered = answers.q17?.vatRegistered === true || answers.q17?.vatRegistered === false;
+  if (answers.q17?.ratePreference === "industry") {
+    return clamp(85 + (vatAnswered ? 15 : 0));
+  }
   const categoryIds = answers.q17?.vehicleCategoryIds ?? [];
   const rateFields = QUESTIONS.find((question) => question.id === "q17")?.rateFields ?? [];
   if (!categoryIds.length || !rateFields.length) return 0;
@@ -134,7 +138,6 @@ function commercialCompleteness(answers: QuestionnaireAnswers): number {
       if (typeof amount === "number") filled += 1;
     }
   }
-  const vatAnswered = answers.q17?.vatRegistered === true || answers.q17?.vatRegistered === false;
   const ratePct = total ? (filled / total) * 85 : 0;
   return clamp(ratePct + (vatAnswered ? 15 : 0));
 }

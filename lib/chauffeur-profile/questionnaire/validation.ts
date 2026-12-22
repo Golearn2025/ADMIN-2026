@@ -171,7 +171,14 @@ export function sanitiseDraft(input: unknown): QuestionnaireAnswers {
         }
         ratesByCategory[categoryId] = cleaned;
       }
+      const ratePreference =
+        record.ratePreference === "industry" || record.ratePreference === "own"
+          ? record.ratePreference
+          : vehicleCategoryIds.length > 0
+            ? "own"
+            : null;
       answers.q17 = {
+        ratePreference,
         vehicleCategoryIds,
         ratesByCategory,
         vatRegistered:
@@ -228,7 +235,8 @@ export function isQuestionComplete(question: QuestionDefinition, answers: Questi
 
   if (question.type === "text") {
     const text = asString(raw.text);
-    return text.length >= 20 && text.length <= (question.maxLength ?? 1500);
+    const minLength = question.minLength ?? 20;
+    return text.length >= minLength && text.length <= (question.maxLength ?? 1500);
   }
 
   if (question.type === "location") {
@@ -236,9 +244,12 @@ export function isQuestionComplete(question: QuestionDefinition, answers: Questi
   }
 
   if (question.type === "rates") {
+    const preference =
+      raw.ratePreference === "industry" || raw.ratePreference === "own" ? raw.ratePreference : null;
     const categoryIds = uniqueStrings(raw.vehicleCategoryIds);
-    if (categoryIds.length === 0) return false;
     if (raw.vatRegistered !== true && raw.vatRegistered !== false) return false;
+    if (preference === "industry") return true;
+    if (categoryIds.length === 0) return false;
     const ratesByCategory = (raw.ratesByCategory ?? {}) as Record<string, Record<string, number | null>>;
     return categoryIds.some((categoryId) =>
       Object.values(ratesByCategory[categoryId] ?? {}).some(

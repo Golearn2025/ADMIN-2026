@@ -116,6 +116,21 @@
   border-color: #c9ad7f;
 }
 
+.driver-profile-root .profile-spinner {
+  width: 34px;
+  height: 34px;
+  border: 2px solid rgba(201, 173, 127, 0.18);
+  border-top-color: #c9ad7f;
+  border-radius: 999px;
+  animation: profile-spin 0.8s linear infinite;
+}
+
+@keyframes profile-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .driver-profile-root .progress-track {
   height: 4px;
   background: #1c1c1c;

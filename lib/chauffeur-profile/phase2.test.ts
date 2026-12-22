@@ -66,6 +66,29 @@ describe("Phase 2 chauffeur questionnaire", () => {
     assert.deepEqual(draft.q20?.ranked, ["fast_payments", "premium_clientele"]);
   });
 
+  it("requires a visible minimum length for the free-text answer", () => {
+    const question = QUESTIONS.find((item) => item.id === "q10");
+    assert.equal(question?.minLength, 20);
+    const short = sanitiseDraft({ q10: { text: "Too short" } });
+    assert.equal(isQuestionComplete(question!, short), false);
+    const enough = sanitiseDraft({
+      q10: { text: "I prepare every journey carefully and remain discreet." },
+    });
+    assert.equal(isQuestionComplete(question!, enough), true);
+  });
+
+  it("accepts industry rates without requiring every price field", () => {
+    const question = QUESTIONS.find((item) => item.id === "q17");
+    const draft = sanitiseDraft({
+      q17: {
+        ratePreference: "industry",
+        vatRegistered: false,
+      },
+    });
+    assert.equal(draft.q17?.ratePreference, "industry");
+    assert.equal(isQuestionComplete(question!, draft), true);
+  });
+
   it("stores rates as integer pence and does not treat blanks as zero", () => {
     const draft = sanitiseDraft({
       q17: {

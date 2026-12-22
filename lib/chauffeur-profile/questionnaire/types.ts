@@ -43,6 +43,7 @@ export type QuestionDefinition = {
   categories?: RatingCategory[];
   rateFields?: RateField[];
   maxLength?: number;
+  minLength?: number;
 };
 
 export type LanguageAnswer = {
@@ -73,6 +74,7 @@ export type QuestionnaireAnswers = {
   q15?: { values?: string[] };
   q16?: { value?: string };
   q17?: {
+    ratePreference?: "industry" | "own" | null;
     vehicleCategoryIds?: string[];
     ratesByCategory?: Record<string, Record<string, number | null>>;
     vatRegistered?: boolean | null;

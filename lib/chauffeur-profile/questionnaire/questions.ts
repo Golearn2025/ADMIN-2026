@@ -205,6 +205,7 @@ export const QUESTIONS: QuestionDefinition[] = [
       "Share your personal approach to delivering exceptional service and creating a memorable client experience.",
     hint: "Please avoid including identifiable client information.",
     type: "text",
+    minLength: 20,
     maxLength: 1500,
   },
   {
@@ -332,9 +333,9 @@ export const QUESTIONS: QuestionDefinition[] = [
     number: 17,
     sectionId: "commercial",
     sectionLabel: "Commercial Preferences & Partnership",
-    prompt: "What are your preferred minimum rates for the following assignments?",
+    prompt: "What are your preferred rates for the following assignments?",
     supportingText:
-      "Please indicate your preferred rates in GBP, excluding VAT where applicable. These figures are indicative and will help us understand your commercial preferences.",
+      "You may accept our industry rates, or enter your own preferred rates in GBP, excluding VAT where applicable. Accepting industry rates does not oblige you to take any job. If an assignment does not suit you, you can decline it.",
     type: "rates",
     rateFields: [
       { id: "heathrow_central_london", label: "Heathrow – Central London", unit: "gbp" },

@@ -57,7 +57,11 @@ export function buildAdminAnswerPreview(rawAnswers: unknown): AdminAnswerPreview
 
   const luxuryHeathrow = answers.q17?.ratesByCategory?.luxury?.heathrow_central_london;
   const heathrowLuxuryLabel =
-    typeof luxuryHeathrow === "number" ? formatGbpFromPence(luxuryHeathrow) : null;
+    answers.q17?.ratePreference === "industry"
+      ? "Industry rates"
+      : typeof luxuryHeathrow === "number"
+        ? formatGbpFromPence(luxuryHeathrow)
+        : null;
 
   return {
     experienceLabel,

@@ -73,6 +73,12 @@ export function formatQuestionAnswer(
 
   if (question.type === "rates") {
     const lines: string[] = [];
+    if (raw.ratePreference === "industry") {
+      lines.push("Accepted industry rates");
+      lines.push("The chauffeur may still decline any job that does not suit them.");
+    } else if (raw.ratePreference === "own") {
+      lines.push("Entered own preferred rates");
+    }
     const categoryIds = Array.isArray(raw.vehicleCategoryIds)
       ? (raw.vehicleCategoryIds as string[])
       : [];
@@ -81,6 +87,7 @@ export function formatQuestionAnswer(
       const categoryName =
         CANONICAL_VEHICLE_CATEGORIES.find((item) => item.id === categoryId)?.name ?? categoryId;
       lines.push(categoryName);
+      if (raw.ratePreference === "industry") continue;
       for (const field of question.rateFields ?? []) {
         const value = ratesByCategory[categoryId]?.[field.id];
         lines.push(

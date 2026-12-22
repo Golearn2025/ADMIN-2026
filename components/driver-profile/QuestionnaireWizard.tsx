@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { ProfileSpinner } from "@/components/driver-profile/ProfileSpinner";
 import { LanguageFields } from "@/components/driver-profile/questionnaire/LanguageFields";
 import { RankingEditor } from "@/components/driver-profile/questionnaire/RankingEditor";
 import { RatesEditor } from "@/components/driver-profile/questionnaire/RatesEditor";
@@ -41,6 +42,7 @@ export function QuestionnaireWizard() {
   const [error, setError] = useState<string | null>(null);
   const [categories, setCategories] = useState<VehicleCategoryOption[]>([]);
   const [submitting, setSubmitting] = useState(false);
+  const [navigating, setNavigating] = useState(false);
   const revisionRef = useRef(0);
   const saveTimer = useRef<number | null>(null);
   const retryTimer = useRef<number | null>(null);
@@ -186,49 +188,75 @@ export function QuestionnaireWizard() {
     setError(null);
     if (!question) return;
     if (!currentComplete) {
+      if (question.type === "text") {
+        const length = (answers.q10?.text ?? "").trim().length;
+        const minLength = question.minLength ?? 20;
+        setError(
+          length > 0 && length < minLength
+            ? `You have written too little. Please write at least ${minLength} characters.`
+            : `Please write at least ${minLength} characters before continuing.`
+        );
+        return;
+      }
       setError("Please complete this question before continuing.");
       return;
     }
     if (saveTimer.current) window.clearTimeout(saveTimer.current);
-    if (editingFromReview) {
+    setNavigating(true);
+    const startedAt = Date.now();
+    try {
+      if (editingFromReview) {
+        const next = { ...latestAnswers.current, currentQuestion: 20, reviewMode: true };
+        setAnswers(next);
+        await persist(next);
+        setEditingFromReview(false);
+        setReview(true);
+        setStep(20);
+        return;
+      }
+      if (step < 20) {
+        const nextStep = step + 1;
+        const next = { ...latestAnswers.current, currentQuestion: nextStep, reviewMode: false };
+        setAnswers(next);
+        await persist(next);
+        setStep(nextStep);
+        setReview(false);
+        return;
+      }
       const next = { ...latestAnswers.current, currentQuestion: 20, reviewMode: true };
       setAnswers(next);
       await persist(next);
-      setEditingFromReview(false);
       setReview(true);
-      setStep(20);
-      return;
+    } finally {
+      const remaining = 400 - (Date.now() - startedAt);
+      if (remaining > 0) await new Promise((resolve) => window.setTimeout(resolve, remaining));
+      setNavigating(false);
     }
-    if (step < 20) {
-      const nextStep = step + 1;
-      const next = { ...latestAnswers.current, currentQuestion: nextStep, reviewMode: false };
-      setAnswers(next);
-      await persist(next);
-      setStep(nextStep);
-      setReview(false);
-      return;
-    }
-    const next = { ...latestAnswers.current, currentQuestion: 20, reviewMode: true };
-    setAnswers(next);
-    await persist(next);
-    setReview(true);
   }
 
   async function goBack() {
     setError(null);
-    if (review) {
-      setReview(false);
-      setStep(20);
-      updateAnswers({ currentQuestion: 20, reviewMode: false });
-      return;
+    setNavigating(true);
+    const startedAt = Date.now();
+    try {
+      if (review) {
+        setReview(false);
+        setStep(20);
+        updateAnswers({ currentQuestion: 20, reviewMode: false });
+        return;
+      }
+      if (step === 1) {
+        router.push("/driver-profile");
+        return;
+      }
+      const previous = step - 1;
+      setStep(previous);
+      updateAnswers({ currentQuestion: previous, reviewMode: false });
+    } finally {
+      const remaining = 400 - (Date.now() - startedAt);
+      if (remaining > 0) await new Promise((resolve) => window.setTimeout(resolve, remaining));
+      setNavigating(false);
     }
-    if (step === 1) {
-      router.push("/driver-profile");
-      return;
-    }
-    const previous = step - 1;
-    setStep(previous);
-    updateAnswers({ currentQuestion: previous, reviewMode: false });
   }
 
   async function submit() {
@@ -271,7 +299,11 @@ export function QuestionnaireWizard() {
   }
 
   if (!ready || !question) {
-    return <p className="px-6 py-16 text-center text-[#B5B5B5]">Preparing your private session.</p>;
+    return (
+      <div className="flex min-h-dvh items-center justify-center">
+        <ProfileSpinner label="Preparing your private session. Please wait." />
+      </div>
+    );
   }
 
   const raw = ((answers as Record<string, unknown>)[question.id] ?? {}) as Record<string, unknown>;
@@ -410,12 +442,22 @@ export function QuestionnaireWizard() {
                 <div>
                   <textarea
                     className="luxury-textarea rounded-2xl px-4 py-3"
-                    maxLength={1500}
+                    maxLength={question.maxLength ?? 1500}
                     value={answers.q10?.text ?? ""}
                     onChange={(event) => setQuestionValue("q10", { text: event.target.value })}
                   />
+                  <p className="mt-2 text-sm text-[#C9AD7F]/90">
+                    Minimum {question.minLength ?? 20} characters.
+                  </p>
+                  {(answers.q10?.text ?? "").trim().length > 0 &&
+                  (answers.q10?.text ?? "").trim().length < (question.minLength ?? 20) ? (
+                    <p className="mt-2 text-sm text-[#E7C9C9]">
+                      You have written too little. Please write at least {question.minLength ?? 20}{" "}
+                      characters.
+                    </p>
+                  ) : null}
                   <p className="mt-2 text-right text-xs text-[#B5B5B5]">
-                    {(answers.q10?.text ?? "").length} / 1500
+                    {(answers.q10?.text ?? "").length} / {question.maxLength ?? 1500}
                   </p>
                 </div>
               ) : null}
@@ -479,11 +521,16 @@ export function QuestionnaireWizard() {
         </section>
       </div>
 
+      {navigating ? (
+        <ProfileSpinner overlay label="Loading the next question. Please wait." />
+      ) : null}
+
       <div className="sticky-nav fixed inset-x-0 bottom-0 border-t border-[#C9AD7F]/15 bg-[#090909]/95 px-4 py-3 backdrop-blur">
         <div className="mx-auto flex w-full max-w-2xl gap-3">
           <button
             type="button"
             className="ghost-button flex-1 rounded-full px-3 text-xs uppercase sm:px-4"
+            disabled={navigating}
             onClick={() => void goBack()}
           >
             Back
@@ -508,6 +555,7 @@ export function QuestionnaireWizard() {
             <button
               type="button"
               className="luxury-button flex-[1.4] rounded-full px-3 text-xs font-medium uppercase sm:px-4"
+              disabled={navigating}
               onClick={() => void goNext()}
             >
               {editingFromReview ? "Return to review" : "Continue"}
