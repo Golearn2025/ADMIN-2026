@@ -1,5 +1,9 @@
 import { createClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
+import {
+  requireDocumentStaff,
+  requireDocumentsInOrganization,
+} from "@/lib/auth/document-staff";
 
 export async function PATCH(request: NextRequest) {
   console.log("🚨 BULK ACTION API CALLED - START");
@@ -32,6 +36,17 @@ export async function PATCH(request: NextRequest) {
         { status: 400 }
       );
     }
+
+    const staffResult = await requireDocumentStaff();
+    if (!staffResult.ok) return staffResult.response;
+
+    const resolvedType = document_type === "vehicle" ? "vehicle" : "driver";
+    const orgCheck = await requireDocumentsInOrganization(
+      staffResult.staff,
+      resolvedType,
+      document_ids
+    );
+    if (!orgCheck.ok) return orgCheck.response;
 
     // Get current user (admin)
     const { data: { user }, error: authError } = await supabase.auth.getUser();

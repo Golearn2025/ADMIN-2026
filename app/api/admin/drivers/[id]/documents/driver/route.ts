@@ -1,4 +1,4 @@
-import { getUserRole } from "@/lib/auth/roles";
+import { requireDriverDocumentScope } from "@/lib/auth/document-staff";
 import { createClient } from "@/lib/supabase/server";
 import { getDriverDocuments } from "@/lib/features/drivers/drivers.api";
 import { NextRequest, NextResponse } from "next/server";
@@ -8,13 +8,10 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { hasAccess } = await getUserRole();
-
-    if (!hasAccess) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
     const { id } = await params;
+    const scope = await requireDriverDocumentScope(id);
+    if (!scope.ok) return scope.response;
+
     const supabase = await createClient();
     const documents = await getDriverDocuments(supabase, id);
 

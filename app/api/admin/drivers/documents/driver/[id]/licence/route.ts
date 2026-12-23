@@ -1,4 +1,4 @@
-import { getUserRole } from "@/lib/auth/roles";
+import { requireDocumentAccess } from "@/lib/auth/document-staff";
 import { createClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -14,10 +14,9 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { hasAccess } = await getUserRole();
-    if (!hasAccess) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const { id } = await params;
+    const access = await requireDocumentAccess("driver", id);
+    if (!access.ok) return access.response;
 
     const body = await request.json();
     const issuingAuthority = parseOptionalText(body.issuing_authority);
@@ -30,7 +29,6 @@ export async function PATCH(
       );
     }
 
-    const { id } = await params;
     const supabase = await createClient();
     const {
       data: { user },

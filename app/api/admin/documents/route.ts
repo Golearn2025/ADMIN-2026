@@ -2,6 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getCurrentOrg } from "@/lib/auth/org";
+import {
+  requireDocumentStaff,
+  requireDocumentsInOrganization,
+  requireDriverDocumentScope,
+} from "@/lib/auth/document-staff";
 
 export async function GET(request: NextRequest) {
   try {
@@ -19,12 +24,20 @@ export async function GET(request: NextRequest) {
     const from = (page - 1) * pageSize;
     const to = from + pageSize - 1;
 
+    const staffResult = await requireDocumentStaff();
+    if (!staffResult.ok) return staffResult.response;
+
     const {
       data: { user },
       error: authError,
     } = await supabase.auth.getUser();
     if (!user || authError) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    if (driverId) {
+      const driverScope = await requireDriverDocumentScope(driverId);
+      if (!driverScope.ok) return driverScope.response;
     }
 
     const currentOrgId = await getCurrentOrg(supabase, user.id);
@@ -338,6 +351,9 @@ export async function GET(request: NextRequest) {
 export async function DELETE(request: NextRequest) {
   try {
     const supabase = await createClient();
+    const staffResult = await requireDocumentStaff();
+    if (!staffResult.ok) return staffResult.response;
+
     const {
       data: { user },
       error: authError,
@@ -363,6 +379,13 @@ export async function DELETE(request: NextRequest) {
 
     const tableName =
       body.document_type === "vehicle" ? "vehicle_documents" : "driver_documents";
+    const orgCheck = await requireDocumentsInOrganization(
+      staffResult.staff,
+      body.document_type,
+      body.document_ids
+    );
+    if (!orgCheck.ok) return orgCheck.response;
+
     const admin = createAdminClient() ?? supabase;
 
     const { data: rows } = await admin
