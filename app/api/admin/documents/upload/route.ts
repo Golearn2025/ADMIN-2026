@@ -1,6 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import {
+  requireDocumentAccess,
+  requireDocumentStaff,
+  requireDriverDocumentScope,
+  requireVehicleDocumentScope,
+} from "@/lib/auth/document-staff";
 
 /**
  * Upload a new (or replace-by-type) driver/vehicle document from All Documents.
@@ -8,6 +14,9 @@ import { createAdminClient } from "@/lib/supabase/admin";
  */
 export async function POST(request: NextRequest) {
   try {
+    const staffResult = await requireDocumentStaff();
+    if (!staffResult.ok) return staffResult.response;
+
     const supabase = await createClient();
     const {
       data: { user },
@@ -50,6 +59,17 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    if (documentId) {
+      const access = await requireDocumentAccess(entityType, documentId);
+      if (!access.ok) return access.response;
+    } else if (entityType === "driver" && driverId) {
+      const scope = await requireDriverDocumentScope(driverId);
+      if (!scope.ok) return scope.response;
+    } else if (entityType === "vehicle" && vehicleId) {
+      const scope = await requireVehicleDocumentScope(vehicleId);
+      if (!scope.ok) return scope.response;
+    }
+
     const admin = createAdminClient() ?? supabase;
     const bucket = entityType === "driver" ? "driver-documents" : "vehicle-documents";
     const table =
@@ -59,9 +79,10 @@ export async function POST(request: NextRequest) {
     let existingId = documentId;
 
     if (documentId) {
+      const ownerColumn = entityType === "driver" ? "driver_id" : "vehicle_id";
       const { data: current } = await admin
         .from(table)
-        .select("id, file_url, driver_id, vehicle_id")
+        .select(`id, file_url, ${ownerColumn}`)
         .eq("id", documentId)
         .maybeSingle();
       if (!current) {
@@ -193,6 +214,7 @@ export async function POST(request: NextRequest) {
         ? {
             driver_id: driverId,
             document_type: documentType,
+            document_category: "driver",
             file_url: fileUrl,
             file_name: file.name,
             mime_type: file.type || null,

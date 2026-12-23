@@ -1,4 +1,4 @@
-import { getUserRole } from "@/lib/auth/roles";
+import { requireDocumentAccess } from "@/lib/auth/document-staff";
 import { createClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -7,13 +7,10 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { hasAccess } = await getUserRole();
-
-    if (!hasAccess) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
     const { id } = await params;
+    const access = await requireDocumentAccess("driver", id);
+    if (!access.ok) return access.response;
+
     const supabase = await createClient();
 
     // Get current user for audit logging
@@ -28,7 +25,7 @@ export async function POST(
       .from("driver_documents")
       .update({
         status: "approved",
-        reviewed_by: user.id,
+        reviewed_by: access.staff.userId,
         reviewed_at: new Date().toISOString(),
       })
       .eq("id", id);

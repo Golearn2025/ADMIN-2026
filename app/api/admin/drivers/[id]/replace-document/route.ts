@@ -1,4 +1,7 @@
-import { getUserRole } from "@/lib/auth/roles";
+import {
+  requireDocumentAccess,
+  requireDriverDocumentScope,
+} from "@/lib/auth/document-staff";
 import { createClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -12,13 +15,8 @@ export async function POST(
   
   try {
     console.log("1. Checking access...");
-    const { hasAccess } = await getUserRole();
-    console.log("Has access:", hasAccess);
-
-    if (!hasAccess) {
-      console.log("❌ No access - returning 401");
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const driverScope = await requireDriverDocumentScope(driverId);
+    if (!driverScope.ok) return driverScope.response;
 
     console.log("2. Getting user...");
     const supabase = await createClient();
@@ -51,6 +49,9 @@ export async function POST(
         { status: 400 }
       );
     }
+
+    const access = await requireDocumentAccess(entityType, documentId);
+    if (!access.ok) return access.response;
     
     console.log("4. All validations passed, proceeding...");
 

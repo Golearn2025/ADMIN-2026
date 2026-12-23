@@ -7,6 +7,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getCurrentOrg } from "@/lib/auth/org";
+import { requireDocumentStaff } from "@/lib/auth/document-staff";
 
 type EntityScope = "all" | "driver" | "vehicle";
 
@@ -65,6 +66,9 @@ async function purgeStorage(
 
 export async function POST(request: NextRequest) {
   try {
+    const staffResult = await requireDocumentStaff();
+    if (!staffResult.ok) return staffResult.response;
+
     const supabase = await createClient();
     const {
       data: { user },
