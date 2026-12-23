@@ -37,7 +37,7 @@ export function NextUpStrip({ bookings, soonestUpcomingId, onSelect }: NextUpStr
           <h2 className="text-sm font-semibold tracking-wide text-foreground">
             Next up
             <span className="ml-2 font-mono text-xs font-normal text-muted-foreground">
-              {bookings.length} paid · upcoming
+              {bookings.length} paid · pickup order
             </span>
           </h2>
           <p className="text-[11px] text-muted-foreground">
@@ -81,6 +81,17 @@ export function NextUpStrip({ bookings, soonestUpcomingId, onSelect }: NextUpStr
               <div className="mt-0.5 text-[11px] text-muted-foreground">
                 Pickup {formatUkDateTime(b.scheduled_at)}
               </div>
+              {b.live_eta_label ? (
+                <div
+                  className={`mt-0.5 text-[11px] font-semibold ${
+                    b.live_eta_delta_min != null && b.live_eta_delta_min > 2
+                      ? "text-red-500"
+                      : "text-emerald-500"
+                  }`}
+                >
+                  {b.live_eta_label}
+                </div>
+              ) : null}
               <div className="mt-1 truncate text-xs font-medium">
                 {b.customer_first_name} {b.customer_last_name}
               </div>

@@ -4,6 +4,8 @@ import { cn } from "@/lib/utils";
 import { ChevronDown, ChevronRight, LucideIcon } from "lucide-react";
 import { Fragment, useState } from "react";
 
+export type DataTableSortDir = "asc" | "desc";
+
 export interface DataTableColumn<T> {
   key: string;
   header: React.ReactNode;
@@ -11,6 +13,7 @@ export interface DataTableColumn<T> {
   width?: string;
   /** Optional th/td class overrides (e.g. tighter padding on checkbox col). */
   className?: string;
+  sortable?: boolean;
 }
 
 interface DataTableProps<T> {
@@ -34,6 +37,9 @@ interface DataTableProps<T> {
    * nested overflow-x-auto forces overflow-y:auto and expands past the viewport.
    */
   embedInScrollParent?: boolean;
+  sortKey?: string;
+  sortDir?: DataTableSortDir;
+  onSortChange?: (key: string) => void;
 }
 
 export function DataTable<T>({
@@ -50,6 +56,9 @@ export function DataTable<T>({
   getRowClassName,
   getRowLeadingBarClassName,
   embedInScrollParent = false,
+  sortKey,
+  sortDir,
+  onSortChange,
 }: DataTableProps<T>) {
   const [expandedRows, setExpandedRows] = useState<Set<string | number>>(new Set());
 
@@ -104,19 +113,39 @@ export function DataTable<T>({
             {hasExpandableRows && (
               <th className="px-3 py-3 w-10" scope="col" aria-label="Expand row"></th>
             )}
-            {columns.map((column) => (
-              <th
-                key={column.key}
-                scope="col"
-                className={cn(
-                  "px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-muted-foreground",
-                  column.className
-                )}
-                style={{ width: column.width }}
-              >
-                {column.header}
-              </th>
-            ))}
+            {columns.map((column) => {
+              const canSort = Boolean(column.sortable && onSortChange);
+              const isActive = canSort && sortKey === column.key;
+              return (
+                <th
+                  key={column.key}
+                  scope="col"
+                  className={cn(
+                    "px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-muted-foreground",
+                    column.className
+                  )}
+                  style={{ width: column.width }}
+                  aria-sort={
+                    isActive ? (sortDir === "desc" ? "descending" : "ascending") : "none"
+                  }
+                >
+                  {canSort ? (
+                    <button
+                      type="button"
+                      onClick={() => onSortChange?.(column.key)}
+                      className="inline-flex items-center gap-1 uppercase tracking-wider hover:text-foreground"
+                    >
+                      {column.header}
+                      <span className="text-[10px] text-muted-foreground">
+                        {isActive ? (sortDir === "desc" ? "↓" : "↑") : "↕"}
+                      </span>
+                    </button>
+                  ) : (
+                    column.header
+                  )}
+                </th>
+              );
+            })}
           </tr>
         </thead>
         <tbody className="divide-y divide-border bg-card">

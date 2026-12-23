@@ -32,6 +32,22 @@ export function LiveMap({ className = "" }: LiveMapProps) {
   const [statusFilter, setStatusFilter] = useState<string[]>([]);
   const [selectedDriver, setSelectedDriver] = useState<LiveDriver | null>(null);
   const [mapStyle, setMapStyle] = useState<MapStyleKey>("dark");
+  const [liveOps, setLiveOps] = useState<
+    Record<
+      string,
+      {
+        snappedLat: number;
+        snappedLng: number;
+        heading: number | null;
+        etaLabel: string | null;
+        etaDeltaMin: number | null;
+        etaTarget: "pickup" | "dropoff" | null;
+        bookingReference: string | null;
+        bookingId: string | null;
+        placeLabel: string | null;
+      }
+    >
+  >({});
 
   useEffect(() => {
     const saved = window.localStorage.getItem(MAP_STYLE_STORAGE_KEY);
@@ -43,6 +59,56 @@ export function LiveMap({ className = "" }: LiveMapProps) {
     window.localStorage.setItem(MAP_STYLE_STORAGE_KEY, style);
   };
 
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadLiveOps() {
+      try {
+        const response = await fetch("/api/admin/live-ops");
+        if (!response.ok) return;
+        const data = (await response.json()) as {
+          drivers?: Array<{
+            driverId: string;
+            snappedLat: number;
+            snappedLng: number;
+            heading: number | null;
+            bookingReference?: string | null;
+            bookingId?: string | null;
+            placeLabel?: string | null;
+            eta?: { label?: string; deltaMin?: number | null; target?: "pickup" | "dropoff" } | null;
+          }>;
+        };
+        if (cancelled) return;
+        const next: typeof liveOps = {};
+        for (const row of data.drivers ?? []) {
+          next[row.driverId] = {
+            snappedLat: row.snappedLat,
+            snappedLng: row.snappedLng,
+            heading: row.heading,
+            etaLabel: row.eta?.label ?? null,
+            etaDeltaMin: row.eta?.deltaMin ?? null,
+            etaTarget: row.eta?.target ?? null,
+            bookingReference: row.bookingReference ?? null,
+            bookingId: row.bookingId ?? null,
+            placeLabel: row.placeLabel ?? null,
+          };
+        }
+        setLiveOps((prev) => ({ ...prev, ...next }));
+      } catch {
+        // Keep raw GPS markers if snap/ETA is unavailable.
+      }
+    }
+
+    void loadLiveOps();
+    const timer = window.setInterval(() => {
+      void loadLiveOps();
+    }, 4000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, []);
+
   if (loading) {
     return (
       <div className={`w-full h-full flex items-center justify-center bg-[#0B0F14] ${className}`}>
@@ -51,17 +117,34 @@ export function LiveMap({ className = "" }: LiveMapProps) {
     );
   }
 
+  const mappedDrivers = drivers.map((driver) => {
+    const ops = liveOps[driver.driver_id];
+    if (!ops) return driver;
+    return {
+      ...driver,
+      heading: driver.heading ?? ops.heading,
+      snapped_lat: ops.snappedLat,
+      snapped_lng: ops.snappedLng,
+      live_eta_label: ops.etaLabel,
+      live_eta_delta_min: ops.etaDeltaMin,
+      live_eta_target: ops.etaTarget,
+      live_booking_reference: ops.bookingReference,
+      live_booking_id: ops.bookingId,
+      live_place_label: ops.placeLabel,
+    };
+  });
+
   const filteredDrivers =
     focusFilter === "all"
-      ? drivers
-      : drivers.filter((driver) => getLiveDriverStatus(driver) === focusFilter);
+      ? mappedDrivers
+      : mappedDrivers.filter((driver) => getLiveDriverStatus(driver) === focusFilter);
 
   return (
     <div
       className={`flex h-full min-h-0 w-full flex-col overflow-y-auto bg-[#0B0F14] lg:overflow-hidden ${className}`}
     >
       <TopBar
-        drivers={drivers}
+        drivers={mappedDrivers}
         autoRefresh={autoRefresh}
         onAutoRefreshToggle={() => setAutoRefresh(!autoRefresh)}
         focusFilter={focusFilter}
@@ -119,7 +202,7 @@ export function LiveMap({ className = "" }: LiveMapProps) {
 
         {selectedDriver && (
           <DriverDetailsPanel
-            driver={selectedDriver}
+            driver={mappedDrivers.find((driver) => driver.driver_id === selectedDriver.driver_id) ?? selectedDriver}
             onClose={() => setSelectedDriver(null)}
           />
         )}

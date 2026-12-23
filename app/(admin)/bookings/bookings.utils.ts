@@ -1,4 +1,14 @@
-/** Paid + future pickup — for Next up strip (read-only UI). */
+const LIVE_TRIP_STATUSES = new Set([
+  "assigned",
+  "accepted",
+  "en_route",
+  "arrived",
+  "started",
+  "onboard",
+  "in_progress",
+]);
+
+/** Paid open jobs, including live trips after pickup time. */
 export const isPaidUpcomingBooking = (b: {
   scheduled_at?: string | null;
   status?: string | null;
@@ -19,6 +29,7 @@ export const isPaidUpcomingBooking = (b: {
     return false;
   }
 
+  if (LIVE_TRIP_STATUSES.has(trip)) return true;
   if (!b.scheduled_at) return false;
   const when = new Date(b.scheduled_at).getTime();
   if (Number.isNaN(when)) return false;

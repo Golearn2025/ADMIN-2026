@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { LiveDriver } from "../types";
+import { normalizeHeading } from "../heading";
 
 function mapLiveDriver(driver: any): LiveDriver {
   return {
@@ -14,6 +15,7 @@ function mapLiveDriver(driver: any): LiveDriver {
     phone: driver.phone,
     lat: Number(driver.lat),
     lng: Number(driver.lng),
+    heading: normalizeHeading(driver.heading),
     computed_status: driver.computed_status,
     normalized_status: driver.normalized_status ?? undefined,
     raw_status: driver.raw_status ?? undefined,

@@ -274,6 +274,28 @@ export function DriverDetailsPanel({ driver, onClose }: DriverDetailsPanelProps)
                 </div>
                 <span className="text-xs text-[#E8EEF6] font-medium">{formatTime(driver.updated_at)}</span>
               </div>
+              {driver.live_eta_label ? (
+                <div className="flex items-center justify-between p-3 rounded-lg bg-[#0A0E14]/50 border border-gray-800/30">
+                  <div className="flex items-center gap-2">
+                    <StatusDot color={driver.live_eta_delta_min != null && driver.live_eta_delta_min > 2 ? "red" : "green"} />
+                    <span className="text-xs text-gray-400 font-medium">
+                      {driver.live_eta_target === "dropoff" ? "ETA to drop-off" : "ETA to pickup"}
+                    </span>
+                  </div>
+                  <span className={`text-xs font-medium ${driver.live_eta_delta_min != null && driver.live_eta_delta_min > 2 ? "text-red-400" : "text-[#E8EEF6]"}`}>
+                    {driver.live_eta_label}
+                  </span>
+                </div>
+              ) : null}
+              {driver.live_booking_id ? (
+                <button
+                  type="button"
+                  onClick={() => router.push(`/trip-replay/${driver.live_booking_id}`)}
+                  className="w-full rounded-lg border border-[#D6B25E]/40 bg-[#D6B25E]/10 px-3 py-2 text-xs font-semibold text-[#D6B25E]"
+                >
+                  Open trip replay
+                </button>
+              ) : null}
             </div>
           </div>
         </div>

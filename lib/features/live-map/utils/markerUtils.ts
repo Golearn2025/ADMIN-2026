@@ -85,15 +85,18 @@ export function createDriverMarkerContainer(opts: {
 }): HTMLDivElement {
   const container = document.createElement('div');
   container.className = 'driver-marker-container';
-  container.style.display = 'flex';
-  container.style.flexDirection = 'column';
-  container.style.alignItems = 'center';
+  container.style.position = 'relative';
+  container.style.width = '80px';
+  container.style.height = '80px';
   container.style.cursor = 'pointer';
 
-  // Name label
   const nameLabel = document.createElement('div');
   nameLabel.className = 'driver-name';
   nameLabel.textContent = opts.driverName;
+  nameLabel.style.position = 'absolute';
+  nameLabel.style.left = '50%';
+  nameLabel.style.bottom = '100%';
+  nameLabel.style.transform = 'translateX(-50%)';
   nameLabel.style.fontSize = '11px';
   nameLabel.style.background = 'rgba(0,0,0,0.6)';
   nameLabel.style.color = 'white';
@@ -104,15 +107,17 @@ export function createDriverMarkerContainer(opts: {
   nameLabel.style.marginBottom = '2px';
   container.appendChild(nameLabel);
 
-  // Premium car SVG
   const carEl = createPremiumCarMarker(opts.color, opts.rotation, opts.vehicleScale);
   container.appendChild(carEl);
 
-  // License plate
   if (opts.licensePlate) {
     const plate = document.createElement('div');
     plate.className = 'plate';
     plate.textContent = opts.licensePlate;
+    plate.style.position = 'absolute';
+    plate.style.left = '50%';
+    plate.style.top = '100%';
+    plate.style.transform = 'translateX(-50%)';
     plate.style.fontSize = '10px';
     plate.style.background = 'white';
     plate.style.color = 'black';

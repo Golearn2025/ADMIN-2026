@@ -27,6 +27,7 @@ export function getBookingColumns(soonestUpcomingId: string | null): DataTableCo
   {
     key: "reference",
     header: "Reference",
+    sortable: true,
     cell: (row) => (
       <div className="space-y-1" data-booking-ref={row.reference}>
         <div className="font-mono text-xs">{row.reference}</div>
@@ -40,7 +41,8 @@ export function getBookingColumns(soonestUpcomingId: string | null): DataTableCo
   },
   {
     key: "type",
-    header: "Trip",
+    header: "Pickup",
+    sortable: true,
     cell: (row) => {
       const opsTier = getBookingOpsTier(row);
       const isSoonest = !!soonestUpcomingId && row.id === soonestUpcomingId;
@@ -57,6 +59,17 @@ export function getBookingColumns(soonestUpcomingId: string | null): DataTableCo
               )}
             </div>
           )}
+          {row.live_eta_label ? (
+            <div
+              className={`text-[11px] font-semibold ${
+                row.live_eta_delta_min != null && row.live_eta_delta_min > 2
+                  ? "text-red-500"
+                  : "text-emerald-500"
+              }`}
+            >
+              {row.live_eta_label}
+            </div>
+          ) : null}
           <div className="text-xs font-semibold text-amber-500">
             <span className="text-[10px] uppercase tracking-wide font-medium text-amber-600/80">Pickup</span>{" "}
             {formatUkDateTime(row.scheduled_at)}
@@ -72,6 +85,7 @@ export function getBookingColumns(soonestUpcomingId: string | null): DataTableCo
   {
     key: "customer",
     header: "Customer",
+    sortable: true,
     cell: (row) => (
       <div className="space-y-1">
         <div className="font-medium text-sm">
@@ -159,6 +173,7 @@ export function getBookingColumns(soonestUpcomingId: string | null): DataTableCo
   {
     key: "driver",
     header: "Driver",
+    sortable: true,
     cell: (row) => (
       <div className="flex flex-col items-center justify-center gap-1.5 text-center">
         <div
@@ -183,6 +198,7 @@ export function getBookingColumns(soonestUpcomingId: string | null): DataTableCo
   {
     key: "status",
     header: "Status",
+    sortable: true,
     cell: (row) => (
       <div className="flex flex-col items-center gap-1 text-center">
         <Badge variant={getStatusBadgeVariant(row.status)} className="text-xs">
@@ -203,6 +219,7 @@ export function getBookingColumns(soonestUpcomingId: string | null): DataTableCo
   {
     key: "payment",
     header: "Payment",
+    sortable: true,
     cell: (row) => (
       <div className="flex flex-col items-center space-y-1">
         <div className="font-medium text-xs">

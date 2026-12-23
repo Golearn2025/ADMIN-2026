@@ -28,6 +28,9 @@ export function TopBar({
     {} as Record<LiveDriverStatus, number>
   );
   for (const driver of drivers) counts[getLiveDriverStatus(driver)] += 1;
+  const lateCount = drivers.filter(
+    (driver) => driver.live_eta_delta_min != null && driver.live_eta_delta_min > 2
+  ).length;
 
   return (
     <div className="z-20 shrink-0 border-b border-gray-800 bg-[#0B0F14] px-4 py-3 lg:px-6 lg:py-4">
@@ -84,6 +87,14 @@ export function TopBar({
               </button>
             );
           })}
+          {lateCount > 0 ? (
+            <div className="rounded-lg border border-red-500/50 bg-red-500/10 px-4 py-2">
+              <div className="text-center">
+                <div className="text-xl font-bold text-red-400">{lateCount}</div>
+                <div className="text-xs uppercase tracking-wide text-red-300">Late ETA</div>
+              </div>
+            </div>
+          ) : null}
         </div>
 
         {/* Right: Controls */}

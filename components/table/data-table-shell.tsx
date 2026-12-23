@@ -1,6 +1,6 @@
 import { LucideIcon } from "lucide-react";
 import { ReactNode } from "react";
-import { DataTable, DataTableColumn } from "./data-table";
+import { DataTable, DataTableColumn, type DataTableSortDir } from "./data-table";
 import { Pagination } from "./pagination";
 import { TableToolbar } from "./table-toolbar";
 import { cn } from "@/lib/utils";
@@ -44,6 +44,9 @@ interface DataTableShellProps<T> {
   /** Fill parent height; table body scrolls (industry list viewport). */
   fillHeight?: boolean;
   className?: string;
+  sortKey?: string;
+  sortDir?: DataTableSortDir;
+  onSortChange?: (key: string) => void;
 }
 
 export function DataTableShell<T>({
@@ -70,6 +73,9 @@ export function DataTableShell<T>({
   getRowLeadingBarClassName,
   fillHeight = false,
   className,
+  sortKey,
+  sortDir,
+  onSortChange,
 }: DataTableShellProps<T>) {
   return (
     <div
@@ -109,6 +115,9 @@ export function DataTableShell<T>({
           getRowClassName={getRowClassName}
           getRowLeadingBarClassName={getRowLeadingBarClassName}
           embedInScrollParent={fillHeight}
+          sortKey={sortKey}
+          sortDir={sortDir}
+          onSortChange={onSortChange}
         />
       </div>
 

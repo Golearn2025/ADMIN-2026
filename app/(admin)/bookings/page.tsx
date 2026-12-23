@@ -11,6 +11,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { BookingViewTabs } from "@/components/bookings/booking-view-tabs";
+import { defaultSort, type BookingView } from "@/lib/bookings/list-view";
 import { Calendar, Plus } from "lucide-react";
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { BookingExpandedRow } from "./booking-expanded-row";
@@ -22,12 +24,14 @@ import { apiFetch } from "@/lib/api/apiClient";
 
 export default function BookingsPage() {
   const [searchValue, setSearchValue] = useState("");
-  // Debounce search to reduce API calls by ~80%
   const debouncedSearch = useDeferredValue(searchValue);
+  const [view, setView] = useState<BookingView>("today");
   const [bookingStatus, setBookingStatus] = useState("all");
   const [tripStatus, setTripStatus] = useState("all");
   const [paymentStatus, setPaymentStatus] = useState("all");
   const [cancelledBy, setCancelledBy] = useState("all");
+  const [sortKey, setSortKey] = useState(defaultSort("today").key);
+  const [sortDir, setSortDir] = useState<"asc" | "desc">(defaultSort("today").dir);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
   const [bookings, setBookings] = useState<Booking[]>([]);
@@ -39,17 +43,24 @@ export default function BookingsPage() {
   useEffect(() => {
     const onOpsRefresh = () => setRefreshTick((n) => n + 1);
     window.addEventListener("admin-bookings-refresh", onOpsRefresh);
-    return () => window.removeEventListener("admin-bookings-refresh", onOpsRefresh);
+    const timer = window.setInterval(() => setRefreshTick((n) => n + 1), 20000);
+    return () => {
+      window.removeEventListener("admin-bookings-refresh", onOpsRefresh);
+      window.clearInterval(timer);
+    };
   }, []);
 
   useEffect(() => {
     const fetchBookings = async () => {
-      setIsLoading(true);
+      if (bookings.length === 0) setIsLoading(true);
       try {
         const params = new URLSearchParams({
           page: page.toString(),
           pageSize: pageSize.toString(),
           search: debouncedSearch,
+          view,
+          sort: sortKey,
+          dir: sortDir,
           status: bookingStatus,
           tripStatus,
           paymentStatus,
@@ -74,7 +85,19 @@ export default function BookingsPage() {
     };
 
     fetchBookings();
-  }, [page, pageSize, debouncedSearch, bookingStatus, tripStatus, paymentStatus, cancelledBy, refreshTick]);
+  }, [
+    page,
+    pageSize,
+    debouncedSearch,
+    view,
+    sortKey,
+    sortDir,
+    bookingStatus,
+    tripStatus,
+    paymentStatus,
+    cancelledBy,
+    refreshTick,
+  ]);
 
   const soonestUpcomingId = useMemo(
     () => getSoonestUpcomingBookingId(nextUp),
@@ -85,10 +108,27 @@ export default function BookingsPage() {
     [soonestUpcomingId]
   );
 
+  const changeView = (nextView: BookingView) => {
+    const nextSort = defaultSort(nextView);
+    setView(nextView);
+    setSortKey(nextSort.key);
+    setSortDir(nextSort.dir);
+    setPage(1);
+  };
+
+  const changeSort = (key: string) => {
+    if (sortKey === key) {
+      setSortDir((current) => (current === "asc" ? "desc" : "asc"));
+    } else {
+      setSortKey(key as typeof sortKey);
+      setSortDir(key === "type" || key === "scheduled_at" ? "asc" : "asc");
+    }
+    setPage(1);
+  };
+
   const focusBooking = (booking: Booking) => {
     setSearchValue(booking.reference);
     setPage(1);
-    // Allow search debounce + fetch, then scroll to row
     window.setTimeout(() => {
       const el = document.querySelector(`[data-booking-ref="${booking.reference}"]`);
       el?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -100,7 +140,7 @@ export default function BookingsPage() {
       <div className="shrink-0">
         <PageHeader
           title="Bookings"
-          subtitle="Live jobs first, then cancelled, then completed history"
+          subtitle="Today and upcoming by pickup time, then the full archive"
           actions={
             <Button asChild>
               <Link href="/jobs/new">
@@ -113,12 +153,17 @@ export default function BookingsPage() {
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden px-3 pb-3 pt-3 sm:px-4 md:px-6 md:pb-4">
         <div className="shrink-0">
-          <NextUpStrip
-            bookings={nextUp}
-            soonestUpcomingId={soonestUpcomingId}
-            onSelect={focusBooking}
-          />
+          <BookingViewTabs view={view} onChange={changeView} />
         </div>
+        {view !== "all" ? (
+          <div className="shrink-0">
+            <NextUpStrip
+              bookings={nextUp}
+              soonestUpcomingId={soonestUpcomingId}
+              onSelect={focusBooking}
+            />
+          </div>
+        ) : null}
         <div className="min-h-0 flex-1 overflow-hidden">
           <DataTableShell
             fillHeight
@@ -132,6 +177,9 @@ export default function BookingsPage() {
               setPage(1);
             }}
             searchPlaceholder="Search reference, customer, driver, email, phone, address or plate..."
+            sortKey={sortKey}
+            sortDir={sortDir}
+            onSortChange={changeSort}
             filters={
               <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap">
                 <Select

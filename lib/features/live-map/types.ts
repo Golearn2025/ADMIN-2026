@@ -7,6 +7,15 @@ export interface LiveDriver {
   phone?: string; // Not available in new view
   lat: number;
   lng: number;
+  heading?: number | null;
+  snapped_lat?: number | null;
+  snapped_lng?: number | null;
+  live_eta_label?: string | null;
+  live_eta_delta_min?: number | null;
+  live_eta_target?: "pickup" | "dropoff" | null;
+  live_booking_reference?: string | null;
+  live_booking_id?: string | null;
+  live_place_label?: string | null;
   computed_status: "ONLINE_IDLE" | "ON_TRIP" | "OFFLINE" | "READY";
   organization_id: string;
   organization_name?: string; // Not available in new view

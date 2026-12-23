@@ -44,4 +44,6 @@ export interface Booking {
   bag_count?: number | null;
   flight_number_pickup?: string | null;
   flight_number_return?: string | null;
+  live_eta_label?: string | null;
+  live_eta_delta_min?: number | null;
 }

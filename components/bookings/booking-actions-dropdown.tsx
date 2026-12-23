@@ -415,6 +415,10 @@ export function BookingActionsDropdown({ booking, onOpsDone }: BookingActionsDro
               <span>Open to all now</span>
             </DropdownMenuItem>
           )}
+          <DropdownMenuItem onClick={() => router.push(`/trip-replay/${booking.id}`)}>
+            <MapPin className="mr-2 h-4 w-4 shrink-0" />
+            <span>Trip replay</span>
+          </DropdownMenuItem>
           <DropdownMenuItem onClick={() => setStatusOpen(true)}>
             <CircleDot className="mr-2 h-4 w-4 shrink-0" />
             <span>Change status</span>

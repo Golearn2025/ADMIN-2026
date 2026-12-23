@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Badge } from "@/components/common/badge";
 import { VehiclePlateBadge } from "@/components/bookings/vehicle-plate-badge";
 import { Car, CheckCircle, CreditCard, DollarSign, Mail, Phone, Plane, XCircle } from "lucide-react";
@@ -26,6 +27,7 @@ const getPaymentStatusVariant = (status?: string): "success" | "warning" | "erro
 export function BookingDetailsBar({ booking }: BookingDetailsBarProps) {
   const flightPickup = booking.flight_number_pickup?.trim() || null;
   const flightReturn = booking.flight_number_return?.trim() || null;
+  const liveEta = booking.live_eta_label?.trim() || null;
 
   return (
     <div className="flex flex-wrap gap-2">
@@ -48,6 +50,23 @@ export function BookingDetailsBar({ booking }: BookingDetailsBarProps) {
           </div>
         </div>
       )}
+
+      {liveEta ? (
+        <div className="bg-card border border-border/50 rounded px-3 py-1.5 shadow-sm">
+          <div className="flex items-center gap-2 text-xs">
+            <span className="text-muted-foreground">Live ETA:</span>
+            <span
+              className={`font-semibold ${
+                booking.live_eta_delta_min != null && booking.live_eta_delta_min > 2
+                  ? "text-red-500"
+                  : "text-emerald-500"
+              }`}
+            >
+              {liveEta}
+            </span>
+          </div>
+        </div>
+      ) : null}
 
       {/* Flight number(s) */}
       {(flightPickup || flightReturn) && (
@@ -136,6 +155,13 @@ export function BookingDetailsBar({ booking }: BookingDetailsBarProps) {
           </div>
         </div>
       )}
+
+      <Link
+        href={`/trip-replay/${booking.id}`}
+        className="bg-card border border-border/50 rounded px-3 py-1.5 shadow-sm text-xs font-medium text-primary hover:underline"
+      >
+        Trip replay
+      </Link>
 
       {/* Pricing Source */}
       {booking.pricing_source && (

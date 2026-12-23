@@ -146,6 +146,19 @@ export function Sidebar({
                     <span className="text-xs text-gray-500">
                       {driver.vehicle_model || 'No Vehicle'}
                     </span>
+                    {driver.live_booking_reference || driver.live_place_label || driver.live_eta_label ? (
+                      <span
+                        className={`max-w-[150px] text-right text-[10px] font-semibold leading-tight ${
+                          driver.live_eta_delta_min != null && driver.live_eta_delta_min > 2
+                            ? "text-red-400"
+                            : "text-emerald-400"
+                        }`}
+                      >
+                        {[driver.live_booking_reference, driver.live_place_label, driver.live_eta_label]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </span>
+                    ) : null}
                   </div>
                 </div>
               </button>
