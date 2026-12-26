@@ -1,0 +1,159 @@
+import type { StructuredFields } from "../types";
+import { findDates, firstDateAfter, parseUkDate } from "./dates";
+
+const UK_PLATE = /\b([A-Z]{2}\d{2}\s?[A-Z]{3})\b/;
+const UK_POSTCODE = /\b([A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2})\b/i;
+const DVLA_POSTCODE = /^SA99\s*1BA$/i;
+const COLOURS = new Set([
+  "BLACK",
+  "WHITE",
+  "SILVER",
+  "GREY",
+  "GRAY",
+  "BLUE",
+  "RED",
+  "GREEN",
+  "YELLOW",
+  "ORANGE",
+  "BROWN",
+  "BEIGE",
+  "GOLD",
+  "PURPLE",
+  "MAROON",
+  "BURGUNDY",
+]);
+
+const FORM_NOISE =
+  /\b(surname|first and middle|new keeper|email address|document reference|registered keeper|you must|dvla|swansea|gov\.uk|change my name|motor trader|former keeper)\b/i;
+
+function setIfPresent(fields: StructuredFields, key: string, value: string | null) {
+  if (value && !fields[key]) fields[key] = value;
+}
+
+function clean(value: string | null | undefined) {
+  const next = String(value || "")
+    .replace(/\s+/g, " ")
+    .trim();
+  return next || null;
+}
+
+function looksLikePlate(value: string) {
+  return UK_PLATE.test(value.toUpperCase().replace(/\s+/g, " "));
+}
+
+function plateFrom(value: string) {
+  const match = UK_PLATE.exec(value.toUpperCase());
+  return match?.[1]?.replace(/\s+/g, " ") ?? null;
+}
+
+function isColour(value: string) {
+  return COLOURS.has(value.trim().toUpperCase());
+}
+
+function usefulLine(value: string) {
+  return Boolean(value) && !FORM_NOISE.test(value) && !/^V5C\b/i.test(value);
+}
+
+export function applyV5cFields(source: string, fields: StructuredFields) {
+  const lines = source
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index];
+    const next = lines[index + 1] || "";
+
+    if (!fields.vehicle_registration && /^registration number$/i.test(line) && looksLikePlate(next)) {
+      setIfPresent(fields, "vehicle_registration", plateFrom(next));
+    }
+
+    if (!fields.first_registration_date) {
+      const sameLine = /(?:\[?B(?:\.1)?\]?:?\s*)?Date of f\w*\s*registration(?:\s+in the UK)?[:\s]+(.+)$/i.exec(line);
+      const fromSameLine = parseUkDate(sameLine?.[1] ?? null) || findDates(sameLine?.[1] || "")[0] || null;
+      if (fromSameLine) setIfPresent(fields, "first_registration_date", fromSameLine);
+      else if (/date of f\w*\s*registration/i.test(line) || /\[B\.1\]:\s*Date of first/i.test(line)) {
+        setIfPresent(
+          fields,
+          "first_registration_date",
+          parseUkDate(next) || findDates(`${line} ${next}`)[0] || firstDateAfter(`${line}\n${next}`, /date of first/i)
+        );
+      }
+    }
+
+    const make = /(?:^|\b)(?:D\.?[1IT]:?\s*)?Make\s*[:.]?\s+(.+)$/i.exec(line);
+    if (make?.[1] && !/motor trader|sorn|tax/i.test(make[1])) {
+      setIfPresent(fields, "vehicle_make", clean(make[1]));
+    }
+
+    const model = /(?:^|\b)(?:D\.?3:?\s*)?Model\s*[:.]?\s+(.+)$/i.exec(line);
+    if (model?.[1] && !/^model$/i.test(model[1])) {
+      setIfPresent(fields, "vehicle_model", clean(model[1]));
+    }
+
+    const colourSameLine = /(?:^|\b)(?:R:?\s*)?Colou?r\s*[:.]?\s+(.+)$/i.exec(line);
+    if (colourSameLine?.[1] && isColour(colourSameLine[1])) {
+      setIfPresent(fields, "vehicle_colour", clean(colourSameLine[1])?.toUpperCase() ?? null);
+    } else if (/^(?:R:?\s*)?(?:Colou?r)?$/i.test(line) && isColour(next)) {
+      setIfPresent(fields, "vehicle_colour", next.toUpperCase());
+    } else if (/^R:?$/i.test(line) && isColour(next)) {
+      setIfPresent(fields, "vehicle_colour", next.toUpperCase());
+    }
+  }
+
+  if (!fields.vehicle_registration) {
+    setIfPresent(fields, "vehicle_registration", plateFrom(source.toUpperCase()));
+  }
+
+  applyKeeperFromPostcode(lines, fields);
+}
+
+function findKeeperHeading(lines: string[]) {
+  const exact = lines.findIndex((line) => /^registered keeper$/i.test(line));
+  if (exact >= 0) return exact;
+  return lines.findIndex(
+    (line) => /registered keeper/i.test(line) && line.length <= 40
+  );
+}
+
+function applyKeeperFromPostcode(lines: string[], fields: StructuredFields) {
+  const keeperIndex = findKeeperHeading(lines);
+  const postcodeIndexes = lines
+    .map((line, index) => ({ line, index }))
+    .filter(({ line }) => {
+      const match = UK_POSTCODE.exec(line);
+      return Boolean(match) && !DVLA_POSTCODE.test(match?.[1] || "");
+    });
+
+  const preferred =
+    keeperIndex >= 0
+      ? postcodeIndexes.find(({ index }) => index > keeperIndex && index <= keeperIndex + 16) ||
+        postcodeIndexes.find(({ index }) => Math.abs(index - keeperIndex) <= 16)
+      : postcodeIndexes[0];
+
+  if (!preferred) return;
+
+  const block: string[] = [];
+  for (let index = preferred.index; index >= 0 && block.length < 5; index -= 1) {
+    const line = lines[index];
+    if (/registered keeper/i.test(line)) break;
+    if (!usefulLine(line)) {
+      if (block.length) break;
+      continue;
+    }
+    if (/^(registration number|document reference|make|model|colour|v5c)\b/i.test(line)) break;
+    block.unshift(line);
+  }
+
+  if (block.length < 2) return;
+  const postcodeLine = block[block.length - 1];
+  const nameIndex = block.findIndex((line) => !/\d/.test(line) && !UK_POSTCODE.test(line));
+  const name = nameIndex >= 0 ? block[nameIndex] : null;
+  const addressLines = block.filter((line, index) => index !== nameIndex);
+  if (name && !fields.keeper_name) setIfPresent(fields, "keeper_name", clean(name));
+  if (addressLines.length && !fields.keeper_address) {
+    setIfPresent(fields, "keeper_address", clean(addressLines.join(", ")));
+  } else if (!fields.keeper_address) {
+    setIfPresent(fields, "keeper_address", clean(postcodeLine));
+  }
+}

@@ -24,8 +24,8 @@ export function DriverDetailsTab({ driver }: DriverDetailsTabProps) {
   const formatDate = (dateString: string) => {
     const date = new Date(dateString);
     return date.toLocaleDateString('en-GB', { 
-      day: 'numeric', 
-      month: 'short', 
+      day: '2-digit', 
+      month: '2-digit', 
       year: 'numeric' 
     });
   };

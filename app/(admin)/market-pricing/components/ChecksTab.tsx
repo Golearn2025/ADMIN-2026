@@ -273,10 +273,10 @@ function CheckGrid({ checkId, competitors }: { checkId: string; competitors: Mar
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
           <h3 className="text-base font-semibold text-foreground">
-            {data.check.label ?? new Date(data.check.quote_datetime).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
+            {data.check.label ?? new Date(data.check.quote_datetime).toLocaleDateString("en-GB", { day: "2-digit", month: "2-digit", year: "numeric" })}
           </h3>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Quote time: {new Date(data.check.quote_datetime).toLocaleString("en-GB", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "short" })}
+            Quote time: {new Date(data.check.quote_datetime).toLocaleString("en-GB", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric" })}
             · {allScenarios.length} scenario{allScenarios.length !== 1 ? "s" : ""}
           </p>
         </div>
@@ -645,10 +645,10 @@ export function ChecksTab() {
               </div>
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-medium text-foreground truncate">
-                  {c.label ?? new Date(c.quote_datetime).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
+                  {c.label ?? new Date(c.quote_datetime).toLocaleDateString("en-GB", { day: "2-digit", month: "2-digit", year: "numeric" })}
                 </p>
                 <p className="text-xs text-muted-foreground mt-0.5">
-                  Quote: {new Date(c.quote_datetime).toLocaleString("en-GB", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "short" })}
+                  Quote: {new Date(c.quote_datetime).toLocaleString("en-GB", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric" })}
                 </p>
               </div>
               <span className="text-xs text-muted-foreground group-hover:text-primary transition-colors shrink-0">Open →</span>

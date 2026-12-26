@@ -3,7 +3,8 @@ export function formatUkStamp(value?: string | null): string {
   return `${new Date(value).toLocaleString("en-GB", {
     timeZone: "Europe/London",
     day: "2-digit",
-    month: "short",
+    month: "2-digit",
+    year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
     second: "2-digit",

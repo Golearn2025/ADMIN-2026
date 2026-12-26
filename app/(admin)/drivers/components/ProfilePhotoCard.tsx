@@ -201,9 +201,9 @@ export function ProfilePhotoCard({
           {reviewedBy && reviewedAt && (
             <div className="text-xs text-muted-foreground mb-4">
               Reviewed by {reviewedBy} on{" "}
-              {new Date(reviewedAt).toLocaleDateString("en-GB", {
-                day: "numeric",
-                month: "short",
+              {new Date(reviewedAt).toLocaleString("en-GB", {
+                day: "2-digit",
+                month: "2-digit",
                 year: "numeric",
                 hour: "2-digit",
                 minute: "2-digit",

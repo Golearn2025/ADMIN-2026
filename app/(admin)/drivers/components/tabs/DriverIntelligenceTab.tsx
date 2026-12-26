@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ReviewPanel } from "@/components/driver-profile/questionnaire/ReviewPanel";
 import { isPhase1Placeholder, validateDraft } from "@/lib/chauffeur-profile/questionnaire/validation";
+import { formatUkDateTime } from "@/lib/utils/uk-date";
 
 type ProfileDetail = {
   questionnaireStatus: string;
@@ -129,7 +130,7 @@ export function DriverIntelligenceTab({ driverId }: { driverId: string }) {
           <p className="text-sm text-muted-foreground">
             Last submitted:{" "}
             {profile.lastSubmittedAt
-              ? new Date(profile.lastSubmittedAt).toLocaleString()
+              ? formatUkDateTime(profile.lastSubmittedAt)
               : "Not submitted"}
           </p>
           <p className="text-sm text-muted-foreground">
@@ -142,7 +143,7 @@ export function DriverIntelligenceTab({ driverId }: { driverId: string }) {
           {profile.submissions.map((submission) => (
             <div key={submission.id} className="rounded-md border px-3 py-2">
               <p className="mb-3 text-sm">
-                Submitted {new Date(submission.submittedAt).toLocaleString()}
+                Submitted {formatUkDateTime(submission.submittedAt)}
               </p>
               {isPhase1Placeholder(submission.answers) ? (
                 <p className="text-sm text-muted-foreground">

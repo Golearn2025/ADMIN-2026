@@ -854,7 +854,7 @@ export default function DocumentsPage() {
             <DialogTitle>Edit expiry date</DialogTitle>
           </DialogHeader>
           <div className="space-y-2">
-            <Label htmlFor="expiry-date">Expiry (YYYY-MM-DD)</Label>
+            <Label htmlFor="expiry-date">Expiry (DD/MM/YYYY)</Label>
             <Input
               id="expiry-date"
               type="date"

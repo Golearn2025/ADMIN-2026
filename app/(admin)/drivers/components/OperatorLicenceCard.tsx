@@ -22,6 +22,9 @@ interface OperatorLicenceCardProps {
   authority: string | null;
   number: string | null;
   expiry: string | null;
+  holderName?: string | null;
+  operatingAddress?: string | null;
+  issueDate?: string | null;
   onSaved: () => void;
 }
 
@@ -30,12 +33,18 @@ export function OperatorLicenceCard({
   authority,
   number,
   expiry,
+  holderName = null,
+  operatingAddress = null,
+  issueDate = null,
   onSaved,
 }: OperatorLicenceCardProps) {
   const [selected, setSelected] = useState("");
   const [other, setOther] = useState("");
   const [licenceNumber, setLicenceNumber] = useState("");
   const [expiryDate, setExpiryDate] = useState("");
+  const [holder, setHolder] = useState("");
+  const [address, setAddress] = useState("");
+  const [issued, setIssued] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -53,7 +62,10 @@ export function OperatorLicenceCard({
     }
     setLicenceNumber(number?.trim() || "");
     setExpiryDate(expiry ? expiry.slice(0, 10) : "");
-  }, [authority, number, expiry]);
+    setHolder(holderName?.trim() || "");
+    setAddress(operatingAddress?.trim() || "");
+    setIssued(issueDate ? issueDate.slice(0, 10) : "");
+  }, [authority, number, expiry, holderName, operatingAddress, issueDate]);
 
   const resolvedAuthority = selected === "Other" ? other.trim() : selected.trim();
 
@@ -68,6 +80,9 @@ export function OperatorLicenceCard({
           operator_licence_authority: resolvedAuthority || null,
           operator_licence_number: licenceNumber.trim() || null,
           operator_licence_expiry: expiryDate || null,
+          operator_licence_holder_name: holder.trim() || null,
+          operator_licence_operating_address: address.trim() || null,
+          operator_licence_issue_date: issued || null,
         }),
       });
       if (!response.ok) {
@@ -91,7 +106,7 @@ export function OperatorLicenceCard({
         <div>
           <h2 className="text-lg font-bold">Operator licence</h2>
           <p className="text-sm text-muted-foreground">
-            Optional. Many drivers also hold a PHV operator licence. Leave empty if they do not.
+            Optional. A driver working directly with valid TfL driver and vehicle licences does not need an operator licence. Use this for genuine licensed subcontracting.
           </p>
         </div>
       </div>
@@ -128,6 +143,33 @@ export function OperatorLicenceCard({
             type="date"
             value={expiryDate}
             onChange={(e) => setExpiryDate(e.target.value)}
+          />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="operator-licence-holder">Company or licence holder</Label>
+          <Input
+            id="operator-licence-holder"
+            value={holder}
+            onChange={(e) => setHolder(e.target.value)}
+            placeholder="Optional"
+          />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="operator-licence-issue">Issue date</Label>
+          <Input
+            id="operator-licence-issue"
+            type="date"
+            value={issued}
+            onChange={(e) => setIssued(e.target.value)}
+          />
+        </div>
+        <div className="space-y-2 md:col-span-3">
+          <Label htmlFor="operator-licence-address">Operating address</Label>
+          <Input
+            id="operator-licence-address"
+            value={address}
+            onChange={(e) => setAddress(e.target.value)}
+            placeholder="Optional"
           />
         </div>
       </div>

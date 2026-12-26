@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { ShareProfileLink } from "@/components/driver-profile/ShareProfileLink";
 import { LANGUAGE_OPTIONS } from "@/lib/chauffeur-profile/questionnaire/languages";
 import { CANONICAL_VEHICLE_CATEGORIES } from "@/lib/chauffeur-profile/questionnaire/vehicle-categories";
+import { formatUkDateTime } from "@/lib/utils/uk-date";
 
 type IntelligenceRow = {
   driverId: string;
@@ -319,7 +320,7 @@ export default function ChauffeurIntelligencePage() {
                 <p className="text-xs uppercase text-muted-foreground">Submitted</p>
                 <p>
                   {item.lastSubmittedAt
-                    ? new Date(item.lastSubmittedAt).toLocaleString()
+                    ? formatUkDateTime(item.lastSubmittedAt)
                     : "—"}
                 </p>
               </div>
@@ -381,7 +382,7 @@ export default function ChauffeurIntelligencePage() {
                 <td className="px-4 py-3">{item.heathrowLuxuryLabel ?? "—"}</td>
                 <td className="px-4 py-3">
                   {item.lastSubmittedAt
-                    ? new Date(item.lastSubmittedAt).toLocaleString()
+                    ? formatUkDateTime(item.lastSubmittedAt)
                     : "—"}
                 </td>
                 <td className="px-4 py-3">

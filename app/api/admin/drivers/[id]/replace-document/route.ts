@@ -2,6 +2,7 @@ import {
   requireDocumentAccess,
   requireDriverDocumentScope,
 } from "@/lib/auth/document-staff";
+import { kickDocumentAutoReview } from "@/lib/document-intelligence/auto-review-runner";
 import { createClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -159,7 +160,7 @@ export async function POST(
       // Don't fail the request
     }
 
-    console.log("✅ Replace successful, returning 200");
+    kickDocumentAutoReview();
     return NextResponse.json({ 
       success: true,
       fileUrl: publicUrl 

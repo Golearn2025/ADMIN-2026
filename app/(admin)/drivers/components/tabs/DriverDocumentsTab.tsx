@@ -18,8 +18,12 @@ import {
   VEHICLE_PHOTO_LABELS,
 } from "@/lib/features/drivers/compliance.utils";
 import { EditExpiryDialog } from "../EditExpiryDialog";
+import { formatUkDate, parseUkDateInput } from "@/lib/utils/uk-date";
+import { documentEntityType, documentPreviewHref } from "@/lib/document-intelligence/preview-url";
 import { EditLicenceDialog, type LicenceDetailsValue } from "../EditLicenceDialog";
 import { OperatorLicenceCard } from "../OperatorLicenceCard";
+import { useDocumentCompliance } from "@/lib/document-intelligence/hooks/useDocumentCompliance";
+import type { FieldComparison } from "@/lib/document-intelligence/types";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 
@@ -86,6 +90,9 @@ interface DriverDocumentsTabProps {
   operatorLicenceAuthority?: string | null;
   operatorLicenceNumber?: string | null;
   operatorLicenceExpiry?: string | null;
+  operatorLicenceHolderName?: string | null;
+  operatorLicenceOperatingAddress?: string | null;
+  operatorLicenceIssueDate?: string | null;
   onRefresh: () => void;
 }
 
@@ -102,6 +109,9 @@ export function DriverDocumentsTab({
   operatorLicenceAuthority = null,
   operatorLicenceNumber = null,
   operatorLicenceExpiry = null,
+  operatorLicenceHolderName = null,
+  operatorLicenceOperatingAddress = null,
+  operatorLicenceIssueDate = null,
   onRefresh 
 }: DriverDocumentsTabProps) {
   const [userId, setUserId] = useState<string>("");
@@ -124,6 +134,22 @@ export function DriverDocumentsTab({
   
   const { toast } = useToast();
   const actions = useDriverActions({ onSuccess: onRefresh });
+  const compliance = useDocumentCompliance(driverId);
+  const identityFields = useMemo(() => {
+    const map: Record<string, FieldComparison[]> = {};
+    for (const record of compliance.data?.documents ?? []) {
+      if (record.documentId) map[record.documentId] = record.fields;
+    }
+    return map;
+  }, [compliance.data]);
+  const vehiclePlates = useMemo(() => {
+    const map: Record<string, string | null | undefined> = {};
+    for (const vehicle of vehicles) {
+      const id = vehicleRowId(vehicle);
+      if (id) map[id] = vehicle.license_plate || vehicle.plate || null;
+    }
+    return map;
+  }, [vehicles]);
 
   const sortedVehicles = useMemo(() => {
     const list = [...vehicles].filter((v) => vehicleRowId(v));
@@ -293,8 +319,13 @@ export function DriverDocumentsTab({
       return;
     }
     
-    // Open document in new tab
-    window.open(doc.file_url, '_blank');
+    const entityType = documentEntityType(doc);
+    const previewUrl = documentPreviewHref({
+      entityType,
+      documentId: doc.id,
+      fileUrl: doc.file_url,
+    });
+    window.open(previewUrl || doc.file_url, "_blank");
   };
 
   const handleDownloadDocument = async (docId: string) => {
@@ -375,7 +406,6 @@ export function DriverDocumentsTab({
         const entityType = 'driver_id' in doc && doc.driver_id ? 'driver' : 'vehicle';
         const needsExpiry = [
           'driving_licence',
-          'electronic_counterpart',
           'pco_licence',
           'phv_licence',
           'mot_certificate',
@@ -383,12 +413,13 @@ export function DriverDocumentsTab({
         ].includes(doc.document_type);
         let expiryDate = '';
         if (needsExpiry) {
-          expiryDate = window.prompt(
-            'Expiry date (YYYY-MM-DD)',
-            doc.expiry_date ? String(doc.expiry_date).slice(0, 10) : ''
+          const expiryInput = window.prompt(
+            'Expiry date (DD/MM/YYYY)',
+            doc.expiry_date ? formatUkDate(doc.expiry_date, '') : ''
           ) || '';
-          if (!expiryDate || !/^\d{4}-\d{2}-\d{2}$/.test(expiryDate)) {
-            alert('Expiry must be YYYY-MM-DD');
+          expiryDate = parseUkDateInput(expiryInput) || '';
+          if (!expiryDate) {
+            alert('Expiry must be DD/MM/YYYY');
             return;
           }
         }
@@ -527,7 +558,7 @@ export function DriverDocumentsTab({
       toast({
         title: "Expiry date updated",
         description: expiryDate
-          ? `New expiry: ${new Date(expiryDate).toLocaleDateString("en-GB")}`
+          ? `New expiry: ${formatUkDate(expiryDate)}`
           : "Expiry date cleared",
       });
       onRefresh();
@@ -667,6 +698,7 @@ export function DriverDocumentsTab({
             onDocumentAction={handleDocumentAction}
             isProcessing={actions.isProcessing}
             isDownloading={isDownloading}
+            identityFields={identityFields}
           />
         </div>
       </div>
@@ -676,6 +708,9 @@ export function DriverDocumentsTab({
         authority={operatorLicenceAuthority}
         number={operatorLicenceNumber}
         expiry={operatorLicenceExpiry}
+        holderName={operatorLicenceHolderName}
+        operatingAddress={operatorLicenceOperatingAddress}
+        issueDate={operatorLicenceIssueDate}
         onSaved={onRefresh}
       />
 
@@ -752,6 +787,8 @@ export function DriverDocumentsTab({
               onDocumentAction={handleDocumentAction}
               isProcessing={actions.isProcessing}
               isDownloading={isDownloading}
+              identityFields={identityFields}
+              vehiclePlates={vehiclePlates}
             />
           )}
         </div>

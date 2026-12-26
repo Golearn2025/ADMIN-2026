@@ -8,6 +8,9 @@
     "start": "next start",
     "lint": "next lint",
     "test:driver-profile": "tsx --test lib/chauffeur-profile/phase1.test.ts lib/chauffeur-profile/phase2.test.ts lib/chauffeur-profile/phase3-admin-summary.test.ts lib/chauffeur-profile/phase4-scoring.test.ts",
+    "test:document-intelligence": "tsx --test lib/document-intelligence/document-intelligence.test.ts lib/document-intelligence/preview.test.ts lib/document-intelligence/auto-review.test.ts",
+    "test:compliance": "tsx --test lib/compliance/compliance.test.ts lib/compliance/mot-due.test.ts lib/features/admin-alerts/expiry-ack.test.ts",
+    "ocr:scan-all": "tsx scripts/scan-all-document-ocr.ts",
     "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,css,md}\"",
     "google-ads-oauth": "node scripts/google-ads-oauth.mjs",
     "repeat-dispatch-test": "node scripts/repeat-dispatch-test.mjs",
@@ -15,6 +18,7 @@
   },
   "dependencies": {
     "@eslint/eslintrc": "^3.3.5",
+    "@napi-rs/canvas": "^1.2.1",
     "@radix-ui/react-accordion": "^1.2.2",
     "@radix-ui/react-avatar": "^1.1.2",
     "@radix-ui/react-checkbox": "^1.3.3",
@@ -31,6 +35,7 @@
     "clsx": "^2.1.1",
     "google-ads-api": "^24.1.0",
     "google-auth-library": "^10.9.1",
+    "heic-convert": "^2.1.0",
     "lucide-react": "^0.468.0",
     "mapbox-gl": "^3.21.0",
     "next": "^15.1.0",
@@ -42,6 +47,8 @@
     "stripe": "^23.1.0",
     "tailwind-merge": "^2.6.0",
     "tailwindcss-animate": "^1.0.7",
+    "tesseract.js": "^7.0.0",
+    "unpdf": "^3.1.0",
     "zustand": "^5.0.2"
   },
   "devDependencies": {

@@ -7,6 +7,8 @@ import {
   requireDocumentsInOrganization,
   requireDriverDocumentScope,
 } from "@/lib/auth/document-staff";
+import { mergeDocumentIdentityFields } from "@/lib/document-intelligence/document-identity";
+import type { StructuredFields } from "@/lib/document-intelligence/types";
 
 export async function GET(request: NextRequest) {
   try {
@@ -317,6 +319,42 @@ export async function GET(request: NextRequest) {
       };
     });
 
+    const identityByDocumentId: Record<string, StructuredFields> = {};
+    const documentIds = enriched
+      .map((doc) => doc.id)
+      .filter((id): id is string => typeof id === "string" && id.length > 0);
+    if (documentIds.length > 0) {
+      const { data: fieldSets, error: fieldSetError } = await (admin as any)
+        .from("document_field_sets")
+        .select("document_id, layer, fields")
+        .in("document_id", documentIds)
+        .in("layer", ["declared", "admin_confirmed"]);
+      if (!fieldSetError) {
+        const declaredById: Record<string, StructuredFields> = {};
+        const confirmedById: Record<string, StructuredFields> = {};
+        for (const row of fieldSets ?? []) {
+          if (!row.document_id) continue;
+          const fields =
+            row.fields && typeof row.fields === "object" && !Array.isArray(row.fields)
+              ? (row.fields as StructuredFields)
+              : {};
+          if (row.layer === "declared") declaredById[row.document_id] = fields;
+          if (row.layer === "admin_confirmed") confirmedById[row.document_id] = fields;
+        }
+        for (const documentId of documentIds) {
+          identityByDocumentId[documentId] = mergeDocumentIdentityFields(
+            declaredById[documentId],
+            confirmedById[documentId]
+          );
+        }
+      }
+    }
+
+    enriched = enriched.map((doc) => ({
+      ...doc,
+      identity_fields: typeof doc.id === "string" ? identityByDocumentId[doc.id] ?? null : null,
+    }));
+
     if (q) {
       const needle = q.toLowerCase();
       enriched = enriched.filter(
@@ -331,7 +369,18 @@ export async function GET(request: NextRequest) {
             String(doc.vehicle_year).includes(needle)) ||
           String(doc.document_type || "")
             .toLowerCase()
-            .includes(needle)
+            .includes(needle) ||
+          String((doc as { licence_number?: string | null }).licence_number || "")
+            .toLowerCase()
+            .includes(needle) ||
+          Object.values(
+            ((doc as { identity_fields?: StructuredFields | null }).identity_fields ||
+              {}) as StructuredFields
+          ).some((value) =>
+            String(value || "")
+              .toLowerCase()
+              .includes(needle)
+          )
       );
     }
 

@@ -49,7 +49,19 @@ export default function DriversPage() {
   const [addError, setAddError] = useState<string | null>(null);
 
   const counts = countDriversByTab(driversState.drivers);
-  const filteredDrivers = filterDriversByTab(driversState.drivers, activeFilter);
+  const filteredDrivers = filterDriversByTab(driversState.drivers, activeFilter).slice().sort((left, right) => {
+    if (activeFilter !== "pending") {
+      return (left.full_name || "").localeCompare(right.full_name || "");
+    }
+    const leftTime = Date.parse(left.last_activity_at || left.created_at || "") || 0;
+    const rightTime = Date.parse(right.last_activity_at || right.created_at || "") || 0;
+    return rightTime - leftTime;
+  });
+
+  useEffect(() => {
+    const driverId = new URLSearchParams(window.location.search).get("driver");
+    if (driverId) driversState.setSelectedDriverId(driverId);
+  }, [driversState.setSelectedDriverId]);
 
   useEffect(() => {
     if (driversState.selectedDriverId) {

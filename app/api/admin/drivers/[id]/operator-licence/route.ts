@@ -30,8 +30,18 @@ export async function PATCH(
     const authority = parseOptionalText(body.operator_licence_authority);
     const number = parseOptionalText(body.operator_licence_number);
     const expiry = parseExpiryDate(body.operator_licence_expiry);
+    const holderName = parseOptionalText(body.operator_licence_holder_name);
+    const operatingAddress = parseOptionalText(body.operator_licence_operating_address);
+    const issueDate = parseExpiryDate(body.operator_licence_issue_date);
 
-    if (authority === "invalid" || number === "invalid" || expiry === "invalid") {
+    if (
+      authority === "invalid" ||
+      number === "invalid" ||
+      expiry === "invalid" ||
+      holderName === "invalid" ||
+      operatingAddress === "invalid" ||
+      issueDate === "invalid"
+    ) {
       return NextResponse.json(
         { error: "Invalid operator licence fields" },
         { status: 400 }
@@ -53,12 +63,15 @@ export async function PATCH(
         operator_licence_authority: authority,
         operator_licence_number: number,
         operator_licence_expiry: expiry,
+        operator_licence_holder_name: holderName,
+        operator_licence_operating_address: operatingAddress,
+        operator_licence_issue_date: issueDate,
         updated_at: new Date().toISOString(),
       })
       .eq("id", id)
       .is("deleted_at", null)
       .select(
-        "id, operator_licence_authority, operator_licence_number, operator_licence_expiry"
+        "id, operator_licence_authority, operator_licence_number, operator_licence_expiry, operator_licence_holder_name, operator_licence_operating_address, operator_licence_issue_date"
       )
       .single();
 

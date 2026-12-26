@@ -16,6 +16,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { formatUkDate } from "@/lib/utils/uk-date";
 import {
   CADENCE_OPTIONS,
   CATEGORY_OPTIONS,
@@ -548,7 +549,7 @@ export function OperatingCostsPage() {
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-medium truncate">{r.vendor_name}</p>
                     <p className="text-[11px] text-muted-foreground truncate">
-                      Last paid {r.last_paid_date}
+                      Last paid {formatUkDate(r.last_paid_date)}
                       {r.description ? ` · ${r.description}` : ""}
                     </p>
                   </div>
@@ -566,7 +567,7 @@ export function OperatingCostsPage() {
                           : "tabular-nums text-muted-foreground"
                       }
                     >
-                      {r.next_renewal_date}
+                      {formatUkDate(r.next_renewal_date)}
                       {r.days_until === 0
                         ? " · today"
                         : r.days_until === 1

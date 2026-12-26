@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/client";
 import {
   EMPTY_ADMIN_ALERTS,
   clearAdminAlertsByKind,
+  clearAllAdminAlerts,
   dismissAdminAlert,
   getAdminAlerts,
   getAdminAlertsMutedFlag,
@@ -19,6 +20,7 @@ import {
   primeAdminAlertAudio,
   setAdminAlertsMuted,
 } from "./sound";
+import { acknowledgeDocumentExpiryAlerts } from "./expiry-ack";
 
 type PulsePayload = {
   unread: number;
@@ -355,6 +357,10 @@ export function useAdminAlerts() {
     testSound: () => playAdminAlertSoundNow("message"),
     dismissAlert: dismissAdminAlert,
     clearMessageAlerts: () => clearAdminAlertsByKind("message"),
+    markAllRead: (expiry?: { expired: number; expiring: number }) => {
+      clearAllAdminAlerts();
+      if (expiry) acknowledgeDocumentExpiryAlerts(expiry.expired, expiry.expiring);
+    },
     primed,
     jobAlertCount,
     totalSessionAlerts: alerts.length,

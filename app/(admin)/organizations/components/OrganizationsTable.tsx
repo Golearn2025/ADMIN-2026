@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { formatUkDate } from "@/lib/utils/uk-date";
 
 interface Organization {
   id: string;
@@ -77,7 +78,7 @@ export function OrganizationsTable({
   const hasActiveFilters = searchTerm || typeFilter !== "all" || statusFilter !== "all";
 
   const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('en-GB');
+    return formatUkDate(dateString);
   };
 
   const handleViewOrganization = (org: Organization) => {

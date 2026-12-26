@@ -13,6 +13,7 @@ import { Calendar, CheckCircle, Clock, PoundSterling, TrendingUp, RefreshCw } fr
 import { useEffect, useState } from "react";
 import { useDashboardPeriod } from "@/lib/hooks/useDashboardPeriod";
 import { fetchDedupe } from "@/lib/http/fetch-dedupe";
+import { QuickActions } from "@/components/compliance/quick-actions";
 
 interface DashboardStats {
   total_bookings: number;
@@ -113,6 +114,10 @@ export default function DashboardPage() {
           </div>
         }
       />
+
+      <div className="px-4 sm:px-6 md:px-8">
+        <QuickActions />
+      </div>
 
       <OpsCoverageCards
         title={period.preset === "today" ? "Today's jobs" : "Jobs in this period"}

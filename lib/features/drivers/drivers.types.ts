@@ -55,6 +55,7 @@ export type Driver = {
   documents_expiring_soon?: number; // 1 dacă are doc. care expiră în ≤30 zile
   /** Uploaded docs count (pending+approved+rejected), driver + vehicle — not only approved */
   documents_uploaded?: number;
+  last_activity_at?: string | null;
   member_since?: string; // alias for created_at
 
   // Compliance (from view - NO derivation)
@@ -65,6 +66,9 @@ export type Driver = {
   operator_licence_authority?: string | null;
   operator_licence_number?: string | null;
   operator_licence_expiry?: string | null;
+  operator_licence_holder_name?: string | null;
+  operator_licence_operating_address?: string | null;
+  operator_licence_issue_date?: string | null;
 };
 
 export type DriverDocument = {

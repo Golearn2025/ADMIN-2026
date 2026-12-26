@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { Menu } from "lucide-react";
 import { OrganizationSwitcher } from "@/components/OrganizationSwitcher";
 import { Button } from "@/components/ui/button";
+import { DocumentAutoReviewPoller } from "@/components/document-intelligence/DocumentAutoReviewPoller";
 import { AdminNotificationBell } from "./admin-notification-bell";
 import { MobileNav } from "./mobile-nav";
 import { UserMenu } from "./user-menu";
@@ -52,6 +53,7 @@ export function Topbar() {
           <UserMenu />
         </div>
       </div>
+      <DocumentAutoReviewPoller />
       <MobileNav open={mobileNavOpen} onClose={() => setMobileNavOpen(false)} />
     </>
   );

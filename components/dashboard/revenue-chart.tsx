@@ -46,9 +46,9 @@ export function RevenueChart({ data }: RevenueChartProps) {
               if (!label || typeof label !== 'string') return '';
               const date = new Date(label);
               return date.toLocaleDateString("en-GB", {
-                weekday: 'short',
-                month: 'short',
-                day: 'numeric'
+                day: "2-digit",
+                month: "2-digit",
+                year: "numeric",
               });
             }}
             contentStyle={{

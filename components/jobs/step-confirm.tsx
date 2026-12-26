@@ -149,8 +149,11 @@ export function StepConfirm({
   const scheduledFormatted = trip.scheduledAt
     ? new Date(trip.scheduledAt).toLocaleString("en-GB", {
         timeZone: "Europe/London",
-        dateStyle: "medium",
-        timeStyle: "short",
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
         hour12: false,
       })
     : "—";
@@ -176,8 +179,11 @@ export function StepConfirm({
               label="Return pickup (UK)"
               value={new Date(trip.returnAt).toLocaleString("en-GB", {
                 timeZone: "Europe/London",
-                dateStyle: "medium",
-                timeStyle: "short",
+                day: "2-digit",
+                month: "2-digit",
+                year: "numeric",
+                hour: "2-digit",
+                minute: "2-digit",
                 hour12: false,
               })}
             />

@@ -2,7 +2,15 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
-  serverExternalPackages: ["pdfkit"],
+  serverExternalPackages: [
+    "pdfkit",
+    "tesseract.js",
+    "unpdf",
+    "@napi-rs/canvas",
+    "heic-convert",
+    "heic-decode",
+    "libheif-js",
+  ],
   async headers() {
     return [
       {

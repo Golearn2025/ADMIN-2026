@@ -15,6 +15,7 @@ test("document admin routes require staff organization checks", () => {
     "app/api/admin/documents/upload/route.ts",
     "app/api/admin/documents/bulk-action/route.ts",
     "app/api/admin/documents/cleanup-expired/route.ts",
+    "app/api/admin/documents/auto-review/route.ts",
     "app/api/admin/drivers/[id]/replace-document/route.ts",
     "app/api/admin/drivers/documents/driver/[id]/approve/route.ts",
     "app/api/admin/drivers/documents/driver/[id]/reject/route.ts",
@@ -24,6 +25,15 @@ test("document admin routes require staff organization checks", () => {
     "app/api/admin/drivers/documents/vehicle/[id]/reject/route.ts",
     "app/api/admin/drivers/documents/vehicle/[id]/expiry/route.ts",
     "app/api/admin/drivers/documents/vehicle/[id]/licence/route.ts",
+    "app/api/admin/drivers/[id]/document-compliance/route.ts",
+    "app/api/admin/drivers/[id]/document-compliance/fields/route.ts",
+    "app/api/admin/drivers/[id]/document-compliance/confirm/route.ts",
+    "app/api/admin/drivers/[id]/document-compliance/ocr/route.ts",
+    "app/api/admin/drivers/[id]/dvla-check/route.ts",
+    "app/api/admin/drivers/[id]/tfl-report-fields/route.ts",
+    "app/api/admin/reports/tfl-weekly/route.ts",
+    "app/api/admin/reports/ocr-extraction/route.ts",
+    "app/api/admin/reports/document-expiry/route.ts",
   ];
 
   for (const file of files) {

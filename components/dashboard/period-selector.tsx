@@ -93,8 +93,9 @@ export function PeriodSelector({ value, onChange, className }: PeriodSelectorPro
   const getDisplayValue = (): string => {
     if (value.preset === "custom" && value.customRange) {
       const fmt = new Intl.DateTimeFormat("en-GB", {
-        day: "numeric",
-        month: "short",
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
       });
       return `${fmt.format(value.customRange.from)} - ${fmt.format(value.customRange.to)}`;
     }

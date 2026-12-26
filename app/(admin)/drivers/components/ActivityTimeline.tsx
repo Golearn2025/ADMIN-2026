@@ -364,7 +364,7 @@ function formatDate(dateString: string): string {
   if (date.toDateString() === yesterday.toDateString()) {
     return "Yesterday";
   }
-  return date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+  return date.toLocaleDateString("en-GB", { day: "2-digit", month: "2-digit", year: "numeric" });
 }
 
 function formatTime(dateString: string): string {

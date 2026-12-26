@@ -9,6 +9,7 @@ import { DataTableColumn } from "@/components/table/data-table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { apiFetch } from "@/lib/api/apiClient";
+import { formatUkDate } from "@/lib/utils/uk-date";
 
 type PaymentRow = {
   id: string;
@@ -101,7 +102,7 @@ export default function PaymentsPage() {
         cell: (row) => (
           <span className="text-sm text-muted-foreground">
             {row.created_at
-              ? new Date(row.created_at).toLocaleDateString("en-GB")
+              ? formatUkDate(row.created_at)
               : "—"}
           </span>
         ),

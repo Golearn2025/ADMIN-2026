@@ -116,8 +116,8 @@ export function formatPeriodLabel(period: Period): string {
   
   if (period.preset === "custom" && period.customRange) {
     const fmt = new Intl.DateTimeFormat("en-GB", {
-      day: "numeric",
-      month: "short",
+      day: "2-digit",
+      month: "2-digit",
       year: "numeric",
     });
     return `${fmt.format(period.customRange.from)} - ${fmt.format(period.customRange.to)}`;

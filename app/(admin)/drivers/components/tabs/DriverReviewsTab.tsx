@@ -103,8 +103,11 @@ export function DriverReviewsTab({ driverId }: { driverId: string }) {
                     {r.bookingReference || r.bookingId.slice(0, 8)}
                     {" · "}
                     {new Date(r.ratedAt).toLocaleString("en-GB", {
-                      dateStyle: "medium",
-                      timeStyle: "short",
+                      day: "2-digit",
+                      month: "2-digit",
+                      year: "numeric",
+                      hour: "2-digit",
+                      minute: "2-digit",
                       hour12: false,
                     })}
                   </p>

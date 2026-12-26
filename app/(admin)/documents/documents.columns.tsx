@@ -5,6 +5,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Calendar, Car, Eye, Trash2, Upload, User } from "lucide-react";
+import { formatDocumentIdentityLine } from "@/lib/document-intelligence/document-identity";
+import type { StructuredFields } from "@/lib/document-intelligence/types";
+import { formatUkDate } from "@/lib/utils/uk-date";
 
 export type AdminDocumentRow = {
   id: string;
@@ -23,6 +26,9 @@ export type AdminDocumentRow = {
   vehicle_plate?: string | null;
   vehicle_model?: string | null;
   vehicle_year?: number | null;
+  licence_number?: string | null;
+  issuing_authority?: string | null;
+  identity_fields?: StructuredFields | null;
 };
 
 const DOC_LABELS: Record<string, string> = {
@@ -149,9 +155,24 @@ export function createDocumentsColumns(opts: {
       key: "type",
       header: "Document",
       width: "16%",
-      cell: (row) => (
-        <span className="text-sm">{documentTypeLabel(row.document_type)}</span>
-      ),
+      cell: (row) => {
+        const identity = formatDocumentIdentityLine({
+          documentType: row.document_type,
+          licenceNumber: row.licence_number,
+          issuingAuthority: row.issuing_authority,
+          expiryDate: row.expiry_date,
+          vehiclePlate: row.vehicle_plate,
+          fields: row.identity_fields ?? undefined,
+        });
+        return (
+          <div>
+            <span className="text-sm">{documentTypeLabel(row.document_type)}</span>
+            {identity && (
+              <p className="text-xs text-muted-foreground mt-0.5">{identity}</p>
+            )}
+          </div>
+        );
+      },
     },
     {
       key: "status",
@@ -178,7 +199,7 @@ export function createDocumentsColumns(opts: {
       cell: (row) => (
         <span className="text-sm text-muted-foreground">
           {row.expiry_date
-            ? new Date(row.expiry_date).toLocaleDateString("en-GB")
+            ? formatUkDate(row.expiry_date)
             : "—"}
         </span>
       ),
@@ -221,7 +242,7 @@ export function createDocumentsColumns(opts: {
             aria-label="Edit expiry"
             title="Edit expiry"
           >
-            <Calendar className="h-4 w-4" />
+            <Calendar className="h-4 w-4 text-primary" />
           </Button>
           <Button
             type="button"

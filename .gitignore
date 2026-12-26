@@ -38,3 +38,6 @@ next-env.d.ts
 
 # local chauffeur questionnaire preview data
 /.data/
+
+# local Tesseract language cache
+/.cache/

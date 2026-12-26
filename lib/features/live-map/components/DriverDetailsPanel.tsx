@@ -4,6 +4,7 @@ import { X, User, MapPin, Clock, Car, Phone, MessageSquare, Bell, Calendar, Star
 import { useRouter } from "next/navigation";
 import { LiveDriver } from "../types";
 import { getLiveDriverStatus, LIVE_DRIVER_STATUS_META } from "../utils/driverStatus";
+import { formatUkDate } from "@/lib/utils/uk-date";
 
 
 interface StatusDotProps {
@@ -102,7 +103,8 @@ export function DriverDetailsPanel({ driver, onClose }: DriverDetailsPanelProps)
     if (diffMins < 60) return `${diffMins}m ago`;
     const diffHours = Math.floor(diffMins / 60);
     if (diffHours < 24) return `${diffHours}h ago`;
-    return date.toLocaleDateString();
+    const ymd = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+    return formatUkDate(ymd);
   };
 
   return (

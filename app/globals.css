@@ -4,6 +4,7 @@
 
 @layer base {
   :root {
+    color-scheme: dark;
     --background: 215 24% 7%;
     --foreground: 216 25% 91%;
     
@@ -45,6 +46,15 @@
     @apply bg-background text-foreground;
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     font-feature-settings: 'rlig' 1, 'calt' 1;
+  }
+
+  /* Native date controls ship a black calendar glyph for light pages. */
+  input[type="date"],
+  input[type="datetime-local"],
+  input[type="month"],
+  input[type="time"],
+  input[type="week"] {
+    color-scheme: dark;
   }
 }
 
@@ -245,5 +255,30 @@
 
   .booking-card-ops-audi-slow {
     --ops-audi-duration: 2.1s;
+  }
+}
+
+@media print {
+  aside,
+  header,
+  nav,
+  [data-print-hide] {
+    display: none !important;
+  }
+
+  main {
+    overflow: visible !important;
+  }
+
+  table {
+    width: 100%;
+  }
+
+  thead {
+    display: table-header-group;
+  }
+
+  tr {
+    break-inside: avoid;
   }
 }

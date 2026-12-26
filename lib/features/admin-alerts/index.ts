@@ -9,6 +9,7 @@ export {
 export { useAdminAlerts } from "./use-admin-alerts";
 export {
   clearAdminAlertsByKind,
+  clearAllAdminAlerts,
   dismissAdminAlert,
   type AdminAlertItem,
   type AdminAlertKind,
