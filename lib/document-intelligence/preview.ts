@@ -5,7 +5,7 @@ import { detectMimeType } from "./ocr/read-document";
 
 export type PreviewSize = "thumb" | "preview" | "full";
 
-const PREVIEW_EDGE: Record<Exclude<PreviewSize, "full">, number> = {
+export const PREVIEW_EDGE: Record<Exclude<PreviewSize, "full">, number> = {
   thumb: 160,
   preview: 1400,
 };
@@ -16,8 +16,8 @@ export function isHeicMime(mimeType: string) {
 }
 
 export function parsePreviewSize(value: string | null): PreviewSize {
-  if (value === "thumb" || value === "preview") return value;
-  return "full";
+  if (value === "thumb" || value === "full") return value;
+  return "preview";
 }
 
 async function resizePreviewImage(bytes: Buffer, maxEdge: number): Promise<Buffer> {

@@ -247,12 +247,6 @@ export async function GET(request: NextRequest) {
       uploaded.lastActivity
     );
 
-    console.log('👨‍💼 DRIVERS API DEBUG (Backend-Controlled):');
-    console.log('   userId:', user.id);
-    console.log('   currentOrgId (from DB):', currentOrgId);
-    console.log('   isSuperAdmin:', !!isSuperAdmin);
-    console.log('   drivers returned:', enrichedDrivers?.length || 0);
-
     if (error) {
       console.error("Error fetching drivers:", error);
       return NextResponse.json({ error: "Failed to fetch drivers" }, { status: 500 });

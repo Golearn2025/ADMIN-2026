@@ -39,6 +39,7 @@ import type {
 } from "./types";
 import { parseDvlaCheckCode, parseStructuredFields } from "./validation";
 import { downloadDocumentBytes } from "./ocr/download-document";
+import { withHeavyWorkSlot } from "./preview-queue";
 import {
   authorityMatchStatus,
   driverAuthorityBucket,
@@ -856,6 +857,7 @@ export async function scanDocumentOcr(
     input.documentId
   );
   if (!document?.file_url) throw new Error("Document file is missing");
+  const fileUrl = document.file_url;
 
   const job = await insertOcrJob(supabase, {
     organization_id: driver.organization_id,
@@ -870,13 +872,15 @@ export async function scanDocumentOcr(
   });
 
   try {
-    const bytes = await downloadDocumentBytes(document.file_url);
-    const mimeType = detectMimeType(bytes, document.mime_type);
-    const provider = createOcrProvider();
-    const recognized = await provider.recognize({
-      bytes,
-      mimeType,
-      documentType: input.documentType,
+    const recognized = await withHeavyWorkSlot(async () => {
+      const bytes = await downloadDocumentBytes(fileUrl);
+      const mimeType = detectMimeType(bytes, document.mime_type);
+      const provider = createOcrProvider();
+      return provider.recognize({
+        bytes,
+        mimeType,
+        documentType: input.documentType,
+      });
     });
 
     if (recognized.skipped) {

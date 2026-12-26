@@ -51,6 +51,10 @@ export async function POST(
       );
     }
 
+    if (file.size > 12 * 1024 * 1024) {
+      return NextResponse.json({ error: "Document file is too large" }, { status: 400 });
+    }
+
     const access = await requireDocumentAccess(entityType, documentId);
     if (!access.ok) return access.response;
     

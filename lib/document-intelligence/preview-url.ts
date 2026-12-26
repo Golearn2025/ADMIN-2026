@@ -21,7 +21,8 @@ export function documentPreviewHref(input: {
       entityType: input.entityType,
       documentId: input.documentId,
     });
-    if (input.size && input.size !== "full") params.set("size", input.size);
+    const size = input.size === "thumb" || input.size === "full" ? input.size : "preview";
+    params.set("size", size);
     if (input.fileUrl) {
       const version = input.fileUrl.split("/").pop()?.split("?")[0];
       if (version) params.set("v", version);

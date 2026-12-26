@@ -324,6 +324,7 @@ export function DriverDocumentsTab({
       entityType,
       documentId: doc.id,
       fileUrl: doc.file_url,
+      size: "preview",
     });
     window.open(previewUrl || doc.file_url, "_blank");
   };

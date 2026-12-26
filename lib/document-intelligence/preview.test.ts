@@ -3,7 +3,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import { detectMimeType } from "./ocr/read-document";
-import { isHeicMime, toBrowserPreview } from "./preview";
+import { isHeicMime, parsePreviewSize, toBrowserPreview } from "./preview";
+import { previewCacheKey, readPreviewCache, writePreviewCache } from "./preview-cache";
 import { documentEntityType, documentPreviewHref, isPdfPreview } from "./preview-url";
 
 test("HEIC review preview uses the authenticated conversion endpoint", () => {
@@ -13,7 +14,7 @@ test("HEIC review preview uses the authenticated conversion endpoint", () => {
       documentId: "doc-1",
       fileUrl: "https://example.supabase.co/storage/v1/object/public/docs/photo.heic",
     }),
-    "/api/admin/documents/preview?entityType=driver_document&documentId=doc-1&v=photo.heic"
+    "/api/admin/documents/preview?entityType=driver_document&documentId=doc-1&size=preview&v=photo.heic"
   );
   assert.equal(
     documentPreviewHref({
@@ -126,4 +127,23 @@ startxref
   assert.equal(preview.contentType, "image/jpeg");
   assert.equal(preview.bytes[0], 0xff);
   assert.equal(preview.bytes[1], 0xd8);
+});
+
+test("missing preview size stays on the small review image", () => {
+  assert.equal(parsePreviewSize(null), "preview");
+  assert.equal(parsePreviewSize("full"), "full");
+});
+
+test("preview cache refuses to keep large originals in memory", () => {
+  const key = previewCacheKey({
+    entityType: "driver_document",
+    documentId: "doc-cache",
+    fileUrl: "https://example.supabase.co/storage/v1/object/public/docs/large.jpg",
+    size: "preview",
+  });
+  writePreviewCache(key, {
+    bytes: Buffer.alloc(500 * 1024, 1),
+    contentType: "image/jpeg",
+  });
+  assert.equal(readPreviewCache(key), null);
 });

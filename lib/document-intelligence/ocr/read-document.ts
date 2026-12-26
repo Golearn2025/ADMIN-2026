@@ -1,5 +1,5 @@
 import "../iterator-polyfill";
-import { extractText, renderPageAsImage } from "unpdf";
+import { extractText } from "unpdf";
 
 const IMAGE_TYPES = new Set([
   "image/jpeg",
@@ -58,24 +58,33 @@ export async function extractPdfText(bytes: Buffer): Promise<string> {
 }
 
 export async function renderPdfPages(bytes: Buffer, maxPages = 2): Promise<Buffer[]> {
+  const { spawn } = await import("node:child_process");
+  const { join } = await import("node:path");
   const pages: Buffer[] = [];
   const first = await extractText(cloneBytes(bytes), { mergePages: true });
   const total = Math.min(first.totalPages || 1, maxPages);
+  const script = join(process.cwd(), "lib/document-intelligence/render-pdf-preview.mjs");
+
   for (let page = 1; page <= total; page += 1) {
-    let image: ArrayBuffer | Uint8Array | Buffer | null = null;
-    for (const scale of [2, 1, 0.6]) {
-      try {
-        image = await renderPageAsImage(cloneBytes(bytes), page, {
-          canvasImport: () => import("@napi-rs/canvas"),
-          scale,
-        });
-        break;
-      } catch (error) {
-        const message = error instanceof Error ? error.message : "";
-        if (!/maxCanvasPixels|canvas pixels/i.test(message) || scale === 0.6) throw error;
-      }
-    }
-    if (image) pages.push(Buffer.from(image));
+    const image = await new Promise<Buffer>((resolve, reject) => {
+      const child = spawn(process.execPath, [script, "1400", String(page)], {
+        stdio: ["pipe", "pipe", "pipe"],
+      });
+      const stdout: Buffer[] = [];
+      const stderr: Buffer[] = [];
+      child.stdout.on("data", (chunk) => stdout.push(Buffer.from(chunk)));
+      child.stderr.on("data", (chunk) => stderr.push(Buffer.from(chunk)));
+      child.on("error", reject);
+      child.on("close", (code) => {
+        if (code === 0) {
+          resolve(Buffer.concat(stdout));
+          return;
+        }
+        reject(new Error(Buffer.concat(stderr).toString("utf8") || "PDF page render failed"));
+      });
+      child.stdin.end(bytes);
+    });
+    pages.push(image);
   }
   return pages;
 }

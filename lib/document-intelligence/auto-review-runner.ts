@@ -346,7 +346,7 @@ export function kickDocumentAutoReview() {
   const state = runnerState();
   if (state.running) return;
   state.running = true;
-  void processDocumentAutoReviewQueue(2)
+  void processDocumentAutoReviewQueue(1)
     .catch((error) => {
       console.error("[document-auto-review]", error instanceof Error ? error.message : error);
     })

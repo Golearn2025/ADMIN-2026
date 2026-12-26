@@ -1,12 +1,20 @@
 import { requireDocumentAccess } from "@/lib/auth/document-staff";
-import { downloadDocumentBytes } from "@/lib/document-intelligence/ocr/download-document";
-import { parsePreviewSize, toBrowserPreview } from "@/lib/document-intelligence/preview";
+import {
+  createSignedDocumentUrl,
+  downloadDocumentBytes,
+} from "@/lib/document-intelligence/ocr/download-document";
+import { parsePreviewSize } from "@/lib/document-intelligence/preview";
 import {
   previewCacheKey,
   readPreviewCache,
   writePreviewCache,
 } from "@/lib/document-intelligence/preview-cache";
+import { generateBrowserPreview } from "@/lib/document-intelligence/preview-generate";
 import { withPreviewSlot } from "@/lib/document-intelligence/preview-queue";
+import {
+  readStoredPreview,
+  writeStoredPreview,
+} from "@/lib/document-intelligence/preview-store";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -14,6 +22,17 @@ export const runtime = "nodejs";
 export const maxDuration = 60;
 
 const ENTITY_TYPES = ["driver_document", "vehicle_document"] as const;
+
+function previewResponse(bytes: Buffer, contentType: string) {
+  return new NextResponse(new Uint8Array(bytes), {
+    status: 200,
+    headers: {
+      "Content-Type": contentType,
+      "Cache-Control": "private, max-age=86400",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
+}
 
 export async function GET(request: NextRequest) {
   try {
@@ -51,6 +70,14 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "Document file is missing" }, { status: 404 });
     }
 
+    if (size === "full") {
+      const signedUrl = await createSignedDocumentUrl(data.file_url, 60);
+      if (!signedUrl) {
+        return NextResponse.json({ error: "Document preview failed" }, { status: 500 });
+      }
+      return NextResponse.redirect(signedUrl, 302);
+    }
+
     const cacheKey = previewCacheKey({
       entityType: entityType as string,
       documentId,
@@ -58,25 +85,31 @@ export async function GET(request: NextRequest) {
       size,
     });
     const cached = readPreviewCache(cacheKey);
-    const preview = cached
-      ? cached
-      : await withPreviewSlot(async () => {
-          const again = readPreviewCache(cacheKey);
-          if (again) return again;
-          const bytes = await downloadDocumentBytes(data.file_url);
-          const converted = await toBrowserPreview(bytes, data.mime_type, size);
-          writePreviewCache(cacheKey, converted);
-          return converted;
-        });
+    if (cached) return previewResponse(cached.bytes, cached.contentType);
 
-    return new NextResponse(new Uint8Array(preview.bytes), {
-      status: 200,
-      headers: {
-        "Content-Type": preview.contentType,
-        "Cache-Control": "private, max-age=86400",
-        "X-Content-Type-Options": "nosniff",
-      },
+    const stored = await readStoredPreview(data.file_url, size);
+    if (stored) {
+      writePreviewCache(cacheKey, stored);
+      return previewResponse(stored.bytes, stored.contentType);
+    }
+
+    const preview = await withPreviewSlot(async () => {
+      const again = readPreviewCache(cacheKey);
+      if (again) return again;
+      const storedAgain = await readStoredPreview(data.file_url, size);
+      if (storedAgain) {
+        writePreviewCache(cacheKey, storedAgain);
+        return storedAgain;
+      }
+
+      const bytes = await downloadDocumentBytes(data.file_url);
+      const converted = await generateBrowserPreview(bytes, data.mime_type, size);
+      writePreviewCache(cacheKey, converted);
+      await writeStoredPreview(data.file_url, size, converted.bytes);
+      return converted;
     });
+
+    return previewResponse(preview.bytes, preview.contentType);
   } catch {
     return NextResponse.json({ error: "Document preview failed" }, { status: 500 });
   }

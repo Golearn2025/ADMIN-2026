@@ -126,6 +126,10 @@ export async function POST(request: NextRequest) {
     const ext = file.name.split(".").pop() || "bin";
     const filePath = `${ownerId}/${documentType}/${Date.now()}.${ext}`;
 
+    if (file.size > 12 * 1024 * 1024) {
+      return NextResponse.json({ error: "Document file is too large" }, { status: 400 });
+    }
+
     const bytes = Buffer.from(await file.arrayBuffer());
     const { error: uploadError } = await admin.storage
       .from(bucket)
