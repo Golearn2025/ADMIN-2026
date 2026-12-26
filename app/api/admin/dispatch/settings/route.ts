@@ -91,6 +91,9 @@ export async function GET() {
         directWaitMinutes: settings.direct_wait_minutes,
         premiumWaitMinutes: settings.premium_wait_minutes,
         directToPremiumManual: settings.direct_to_premium_manual,
+        alertCallEnabled: settings.alert_call_enabled !== false,
+        alertSmsEnabled: settings.alert_sms_enabled !== false,
+        alertWhatsappEnabled: settings.alert_whatsapp_enabled !== false,
       },
       premiumDrivers: drivers,
     });
@@ -150,6 +153,15 @@ export async function PATCH(req: NextRequest) {
     if (typeof body.directToPremiumManual === "boolean") {
       patch.direct_to_premium_manual = body.directToPremiumManual;
     }
+    if (typeof body.alertCallEnabled === "boolean") {
+      patch.alert_call_enabled = body.alertCallEnabled;
+    }
+    if (typeof body.alertSmsEnabled === "boolean") {
+      patch.alert_sms_enabled = body.alertSmsEnabled;
+    }
+    if (typeof body.alertWhatsappEnabled === "boolean") {
+      patch.alert_whatsapp_enabled = body.alertWhatsappEnabled;
+    }
 
     const { data, error } = await db
       .from("dispatch_org_settings")
@@ -170,6 +182,9 @@ export async function PATCH(req: NextRequest) {
         directWaitMinutes: data.direct_wait_minutes,
         premiumWaitMinutes: data.premium_wait_minutes,
         directToPremiumManual: data.direct_to_premium_manual,
+        alertCallEnabled: data.alert_call_enabled !== false,
+        alertSmsEnabled: data.alert_sms_enabled !== false,
+        alertWhatsappEnabled: data.alert_whatsapp_enabled !== false,
       },
     });
   } catch (err) {

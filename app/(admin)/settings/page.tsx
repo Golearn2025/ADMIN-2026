@@ -7,6 +7,7 @@ import {
   Users,
 } from "lucide-react";
 import { PageHeader } from "@/components/common";
+import { AlertChannelsCard } from "@/components/settings/AlertChannelsCard";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 const LINKS = [
@@ -67,20 +68,7 @@ export default function SettingsPage() {
             );
           })}
 
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="flex items-center gap-2 text-base">
-                <BellOff className="h-4 w-4 text-muted-foreground" />
-                Alerts
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-sm text-muted-foreground">
-                Mute and alert preferences are managed from the notification
-                bell. Per-channel mute controls will move here later.
-              </p>
-            </CardContent>
-          </Card>
+          <AlertChannelsCard />
 
           <Card className="sm:col-span-2 lg:col-span-2">
             <CardHeader className="pb-2">
