@@ -4,6 +4,8 @@
  * Rules stay OFF until cron is live — templates alone do not send push.
  */
 
+import { formatUkDate } from "@/lib/utils/uk-date";
+
 export const DOC_EXPIRY_DAYS = [30, 15, 1] as const;
 export const JOB_REMINDER_MINUTES = [180, 60] as const; // 3h + 1h
 
@@ -148,7 +150,9 @@ export function sampleDocExpiryMessage(
   const label = labelDocumentType(documentType);
   const expiry = new Date();
   expiry.setDate(expiry.getDate() + days);
-  const expiryStr = expiry.toISOString().slice(0, 10);
+  const expiryStr = formatUkDate(
+    `${expiry.getFullYear()}-${String(expiry.getMonth() + 1).padStart(2, "0")}-${String(expiry.getDate()).padStart(2, "0")}`
+  );
   return {
     title: t.title,
     body: t.body
@@ -212,7 +216,7 @@ export function interpolateDocExpiryBody(
     body: t.body
       .replaceAll("{document_label}", `${label}${plateBit}`)
       .replaceAll("{days}", String(days))
-      .replaceAll("{expiry_date}", opts.expiryDate)
+      .replaceAll("{expiry_date}", formatUkDate(opts.expiryDate, opts.expiryDate))
       .replaceAll("{entity}", opts.entityType || "driver")
       .replaceAll("{plate}", opts.licensePlate || ""),
     inbox_type: t.inbox_type,

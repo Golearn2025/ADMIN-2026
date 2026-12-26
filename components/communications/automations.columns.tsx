@@ -7,6 +7,7 @@ import type {
   AutomationRule,
   DocExpiryCandidate,
 } from "@/lib/features/communications";
+import { formatUkDate } from "@/lib/utils/uk-date";
 
 export function getAutomationRuleColumns(opts: {
   savingId: string | null;
@@ -105,7 +106,7 @@ export function getDocExpiryColumns(): DataTableColumn<DocExpiryCandidate>[] {
     {
       key: "expiry",
       header: "Expiry",
-      cell: (row) => row.expiry_date,
+      cell: (row) => formatUkDate(row.expiry_date),
     },
     {
       key: "days",

@@ -12,6 +12,7 @@ import { ReviewPanel } from "@/components/driver-profile/questionnaire/ReviewPan
 import { buildAdminAnswerPreview } from "@/lib/chauffeur-profile/questionnaire/admin-summary";
 import { SCORE_LABELS, type ScoreCode } from "@/lib/chauffeur-profile/scoring/v1";
 import { isPhase1Placeholder, validateDraft } from "@/lib/chauffeur-profile/questionnaire/validation";
+import { formatUkDateTime } from "@/lib/utils/uk-date";
 
 type ProfileDetail = {
   driverId: string;
@@ -240,7 +241,7 @@ export default function ChauffeurIntelligenceDetailPage() {
               label="Last submitted"
               value={
                 profile.lastSubmittedAt
-                  ? new Date(profile.lastSubmittedAt).toLocaleString()
+                  ? formatUkDateTime(profile.lastSubmittedAt)
                   : null
               }
             />
@@ -286,7 +287,7 @@ export default function ChauffeurIntelligenceDetailPage() {
                   <li key={row.id} className="rounded-md border px-3 py-2">
                     <p className="text-foreground">{row.note}</p>
                     <p className="mt-1 text-xs">
-                      {new Date(row.createdAt).toLocaleString()}
+                      {formatUkDateTime(row.createdAt)}
                     </p>
                   </li>
                 ))}
@@ -301,7 +302,7 @@ export default function ChauffeurIntelligenceDetailPage() {
             return (
               <section key={submission.id} className="space-y-3 rounded-lg border p-4">
                 <h2 className="font-medium">
-                  Submitted {new Date(submission.submittedAt).toLocaleString()}
+                  Submitted {formatUkDateTime(submission.submittedAt)}
                 </h2>
                 {placeholder ? (
                   <p className="text-sm text-muted-foreground">
@@ -325,7 +326,7 @@ export default function ChauffeurIntelligenceDetailPage() {
               <ul className="space-y-2 text-sm text-muted-foreground">
                 {profile.reopenHistory.map((row) => (
                   <li key={`${row.previousCycleId}-${row.createdAt}`}>
-                    {new Date(row.createdAt).toLocaleString()}
+                    {formatUkDateTime(row.createdAt)}
                     {row.reason ? ` — ${row.reason}` : ""}
                   </li>
                 ))}

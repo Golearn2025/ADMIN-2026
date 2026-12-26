@@ -62,7 +62,7 @@ export function DashboardTab() {
     {
       label: "Weekly checks",
       value: checks.length.toString(),
-      sub: latestCheck ? "Last: " + new Date(latestCheck.quote_datetime).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "None yet",
+      sub: latestCheck ? "Last: " + new Date(latestCheck.quote_datetime).toLocaleDateString("en-GB", { day: "2-digit", month: "2-digit", year: "numeric" }) : "None yet",
       icon: <Calendar className="h-5 w-5" />,
       color: "text-amber-400",
     },
@@ -111,7 +111,7 @@ export function DashboardTab() {
               >
                 <Calendar className="h-4 w-4 text-muted-foreground shrink-0" />
                 <span className="text-sm text-foreground flex-1 truncate">
-                  {c.label ?? new Date(c.quote_datetime).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}
+                  {c.label ?? new Date(c.quote_datetime).toLocaleDateString("en-GB", { day: "2-digit", month: "2-digit", year: "numeric" })}
                 </span>
                 <span className="text-xs text-muted-foreground shrink-0">
                   {new Date(c.quote_datetime).toLocaleString("en-GB", { hour: "2-digit", minute: "2-digit" })}

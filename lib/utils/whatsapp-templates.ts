@@ -75,17 +75,11 @@ function formatDateTime(dateString: string): string {
 
   const day = date.toLocaleString("en-GB", {
     timeZone: "Europe/London",
-    day: "numeric",
-  });
-  const month = date.toLocaleString("en-GB", {
-    timeZone: "Europe/London",
-    month: "short",
-  });
-  const year = date.toLocaleString("en-GB", {
-    timeZone: "Europe/London",
+    day: "2-digit",
+    month: "2-digit",
     year: "numeric",
   });
-  return `${day} ${month} ${year}, ${time}`;
+  return `${day}, ${time}`;
 }
 
 function formatDuration(minutes: number | null): string | null {

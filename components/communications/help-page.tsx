@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
+import { formatUkDateTime } from "@/lib/utils/uk-date";
 import {
   useCommunicationsHelpRealtime,
   useHelpTyping,
@@ -700,7 +701,7 @@ export function CommunicationsHelpPage() {
                             <div className="whitespace-pre-wrap">{caption}</div>
                           ) : null}
                           <div className="mt-0.5 text-[10px] opacity-70">
-                            {new Date(m.created_at).toLocaleString()}
+                            {formatUkDateTime(m.created_at)}
                           </div>
                         </div>
                       </div>

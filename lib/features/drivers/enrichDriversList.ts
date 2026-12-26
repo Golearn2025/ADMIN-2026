@@ -14,7 +14,8 @@ type RawDriver = Record<string, unknown> & {
 export function enrichDriverRow(
   driver: RawDriver,
   expiringSoonByDriverId?: Set<string>,
-  uploadedCountByDriverId?: Map<string, number>
+  uploadedCountByDriverId?: Map<string, number>,
+  lastActivityByDriverId?: Map<string, string>
 ): Driver {
   const expired =
     (driver.expired_driver_docs ?? 0) + (driver.expired_vehicle_docs ?? 0);
@@ -29,6 +30,10 @@ export function enrichDriverRow(
     documents_expiring_soon: expiringSoon,
     documents_required: driver.total_required_docs ?? 0,
     documents_uploaded: uploaded,
+    last_activity_at: [lastActivityByDriverId?.get(driver.id), driver.created_at]
+      .filter((value): value is string => Boolean(value))
+      .sort()
+      .at(-1) ?? null,
     member_since: driver.created_at,
   };
 }
@@ -36,9 +41,10 @@ export function enrichDriverRow(
 export function enrichDriversList(
   drivers: RawDriver[],
   expiringSoonByDriverId?: Set<string>,
-  uploadedCountByDriverId?: Map<string, number>
+  uploadedCountByDriverId?: Map<string, number>,
+  lastActivityByDriverId?: Map<string, string>
 ): Driver[] {
   return drivers.map((d) =>
-    enrichDriverRow(d, expiringSoonByDriverId, uploadedCountByDriverId)
+    enrichDriverRow(d, expiringSoonByDriverId, uploadedCountByDriverId, lastActivityByDriverId)
   );
 }

@@ -2,12 +2,15 @@ import type { Driver, DriverDocument, VehicleDocument } from "./drivers.types";
 
 export const DRIVER_DOC_LABELS: Record<string, string> = {
   driving_licence: "Driving Licence",
-  electronic_counterpart: "Electronic Counterpart",
+  electronic_counterpart: "Electronic Counterpart (optional)",
   pco_licence: "PCO Licence",
   bank_statement: "Bank Statement",
   proof_of_identity: "Proof of Identity",
   proof_of_address: "Proof of Address",
 };
+
+/** Counterpart stays visible, but it has no expiry and does not block compliance. */
+export const OPTIONAL_DRIVER_DOCUMENT_TYPES = new Set(["electronic_counterpart"]);
 
 /** Required vehicle paperwork (not photos). hire_agreement is optional. */
 export const VEHICLE_PAPER_LABELS: Record<string, string> = {
@@ -34,7 +37,9 @@ export const VEHICLE_DOC_LABELS: Record<string, string> = {
 /** Hire Agreement stays optional. Car photos count in the driver profile totals. */
 export const OPTIONAL_VEHICLE_DOCUMENT_TYPES = new Set(["hire_agreement"]);
 
-export const REQUIRED_DRIVER_DOC_TYPES = Object.keys(DRIVER_DOC_LABELS);
+export const REQUIRED_DRIVER_DOC_TYPES = Object.keys(DRIVER_DOC_LABELS).filter(
+  (type) => !OPTIONAL_DRIVER_DOCUMENT_TYPES.has(type)
+);
 export const REQUIRED_VEHICLE_PAPER_TYPES = Object.keys(VEHICLE_PAPER_LABELS);
 export const REQUIRED_VEHICLE_PHOTO_TYPES = Object.keys(VEHICLE_PHOTO_LABELS);
 /** Required vehicle docs for compliance totals: 4 papers + 4 photos. */
@@ -110,6 +115,18 @@ export function buildDriverComplianceRows(
       entity: "driver",
     };
   });
+
+  for (const type of OPTIONAL_DRIVER_DOCUMENT_TYPES) {
+    const doc = byType.get(type);
+    rows.push({
+      key: `driver-${type}`,
+      label: DRIVER_DOC_LABELS[type] || type.replace(/_/g, " "),
+      status: doc ? docStatus({ ...doc, expiry_date: null }) : "missing",
+      expiryDate: null,
+      entity: "driver",
+      optional: true,
+    });
+  }
 
   return countComplianceRows(rows);
 }
@@ -210,7 +227,8 @@ export type DocumentsOverviewSummary = {
  * Pending uploads count as "In review", not "Missing".
  *
  * Activation package assumes at least 1 vehicle:
- * 6 driver docs + 4 car papers + 4 car photos = 14.
+ * 5 driver docs + 4 car papers + 4 car photos = 13.
+ * electronic_counterpart is optional and never included in totals.
  * hire_agreement is optional and never included in totals.
  */
 export function buildDocumentsOverviewSummary(

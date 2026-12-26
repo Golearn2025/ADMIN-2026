@@ -225,6 +225,9 @@ export function DriverWorkspace({
               operatorLicenceAuthority={driver.operator_licence_authority}
               operatorLicenceNumber={driver.operator_licence_number}
               operatorLicenceExpiry={driver.operator_licence_expiry}
+              operatorLicenceHolderName={driver.operator_licence_holder_name}
+              operatorLicenceOperatingAddress={driver.operator_licence_operating_address}
+              operatorLicenceIssueDate={driver.operator_licence_issue_date}
               onRefresh={refetch}
             />
           </TabsContent>

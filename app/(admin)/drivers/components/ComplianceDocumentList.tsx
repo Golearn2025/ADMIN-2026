@@ -2,6 +2,7 @@
 
 import { Badge } from "@/components/ui/badge";
 import type { ComplianceDocRow } from "@/lib/features/drivers/compliance.utils";
+import { formatUkDate } from "@/lib/utils/uk-date";
 
 const STATUS_VARIANT: Record<
   ComplianceDocRow["status"],
@@ -60,7 +61,7 @@ export function ComplianceDocumentList({
             ) : null}
             {row.expiryDate ? (
               <p className="text-xs text-muted-foreground mt-0.5">
-                Exp: {new Date(row.expiryDate).toLocaleDateString("en-GB")}
+                Exp: {formatUkDate(row.expiryDate)}
               </p>
             ) : null}
           </div>

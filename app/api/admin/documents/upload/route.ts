@@ -7,6 +7,7 @@ import {
   requireDriverDocumentScope,
   requireVehicleDocumentScope,
 } from "@/lib/auth/document-staff";
+import { kickDocumentAutoReview } from "@/lib/document-intelligence/auto-review-runner";
 
 /**
  * Upload a new (or replace-by-type) driver/vehicle document from All Documents.
@@ -171,6 +172,7 @@ export async function POST(request: NextRequest) {
       if (error) {
         return NextResponse.json({ error: error.message }, { status: 500 });
       }
+      kickDocumentAutoReview();
       return NextResponse.json({ ok: true, id: existingId, replaced: true });
     }
 
@@ -206,6 +208,7 @@ export async function POST(request: NextRequest) {
       if (error) {
         return NextResponse.json({ error: error.message }, { status: 500 });
       }
+      kickDocumentAutoReview();
       return NextResponse.json({ ok: true, id: existing.id, replaced: true });
     }
 
@@ -243,6 +246,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: insertError.message }, { status: 500 });
     }
 
+    kickDocumentAutoReview();
     return NextResponse.json({ ok: true, id: inserted.id, replaced: false });
   } catch (error) {
     console.error("[documents/upload]", error);

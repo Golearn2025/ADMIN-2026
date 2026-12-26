@@ -8,7 +8,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { formatLicenceLine } from "@/lib/features/drivers/licence-authorities";
+import { formatDocumentIdentityLine } from "@/lib/document-intelligence/document-identity";
+import type { StructuredFields } from "@/lib/document-intelligence/types";
+import { formatUkDate } from "@/lib/utils/uk-date";
 
 interface Document {
   id: string;
@@ -28,6 +30,8 @@ interface Document {
   vehicle_license?: string | null;
   issuing_authority?: string | null;
   licence_number?: string | null;
+  vehicle_plate?: string | null;
+  identity_fields?: StructuredFields | null;
 }
 
 interface DocumentsTableProps {
@@ -111,7 +115,7 @@ export function DocumentsTable({
 
   const formatDate = (dateString: string | null) => {
     if (!dateString) return "N/A";
-    return new Date(dateString).toLocaleDateString('en-GB');
+    return formatUkDate(dateString, "N/A");
   };
 
   const isExpiringSoon = (expiryDate: string | null) => {
@@ -232,10 +236,23 @@ export function DocumentsTable({
                   </td>
                   <td className="p-3">
                     <span className="text-sm">{DOCUMENT_TYPE_LABELS[doc.document_type] || doc.document_type}</span>
-                    {(doc.document_type === "pco_licence" || doc.document_type === "phv_licence") && (
+                    {formatDocumentIdentityLine({
+                      documentType: doc.document_type,
+                      licenceNumber: doc.licence_number,
+                      issuingAuthority: doc.issuing_authority,
+                      expiryDate: doc.expiry_date,
+                      vehiclePlate: doc.vehicle_plate,
+                      fields: doc.identity_fields ?? undefined,
+                    }) && (
                       <p className="text-xs text-muted-foreground mt-0.5">
-                        {formatLicenceLine(doc.issuing_authority, doc.licence_number) ||
-                          "Authority / number not set"}
+                        {formatDocumentIdentityLine({
+                          documentType: doc.document_type,
+                          licenceNumber: doc.licence_number,
+                          issuingAuthority: doc.issuing_authority,
+                          expiryDate: doc.expiry_date,
+                          vehiclePlate: doc.vehicle_plate,
+                          fields: doc.identity_fields ?? undefined,
+                        })}
                       </p>
                     )}
                   </td>

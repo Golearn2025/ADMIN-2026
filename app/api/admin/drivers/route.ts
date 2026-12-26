@@ -90,8 +90,9 @@ async function fetchDriverIdsWithExpiringSoon(
 
   const { data: driverDocs } = await supabase
     .from("driver_documents")
-    .select("driver_id")
+    .select("driver_id, document_type")
     .in("driver_id", driverIds)
+    .neq("document_type", "electronic_counterpart")
     .not("expiry_date", "is", null)
     .gte("expiry_date", from)
     .lte("expiry_date", to);
@@ -129,24 +130,34 @@ async function fetchDriverIdsWithExpiringSoon(
   return expiring;
 }
 
-/** Count uploaded docs per driver (any status): driver_documents + vehicle_documents */
+function laterIso(current: string | undefined, candidate: string | null | undefined) {
+  if (!candidate) return current;
+  if (!current || candidate > current) return candidate;
+  return current;
+}
+
+/** Count uploaded docs and the latest upload time per driver. */
 async function fetchUploadedDocCounts(
   supabase: Awaited<ReturnType<typeof createClient>>,
   driverIds: string[]
-): Promise<Map<string, number>> {
+): Promise<{ counts: Map<string, number>; lastActivity: Map<string, string> }> {
   const counts = new Map<string, number>();
-  if (driverIds.length === 0) return counts;
+  const lastActivity = new Map<string, string>();
+  if (driverIds.length === 0) return { counts, lastActivity };
 
   for (const id of driverIds) counts.set(id, 0);
 
   const { data: driverDocs } = await supabase
     .from("driver_documents")
-    .select("driver_id")
+    .select("driver_id, created_at, updated_at")
     .in("driver_id", driverIds);
 
   for (const row of driverDocs ?? []) {
     if (!row.driver_id) continue;
     counts.set(row.driver_id, (counts.get(row.driver_id) ?? 0) + 1);
+    const stamp = laterIso(row.created_at, row.updated_at);
+    const next = laterIso(lastActivity.get(row.driver_id), stamp);
+    if (next) lastActivity.set(row.driver_id, next);
   }
 
   const { data: vehicles } = await supabase
@@ -163,17 +174,20 @@ async function fetchUploadedDocCounts(
   if (vehicleIds.length > 0) {
     const { data: vehicleDocs } = await supabase
       .from("vehicle_documents")
-      .select("vehicle_id")
+      .select("vehicle_id, created_at, updated_at")
       .in("vehicle_id", vehicleIds);
 
     for (const row of vehicleDocs ?? []) {
       const driverId = vehicleToDriver.get(row.vehicle_id);
       if (!driverId) continue;
       counts.set(driverId, (counts.get(driverId) ?? 0) + 1);
+      const stamp = laterIso(row.created_at, row.updated_at);
+      const next = laterIso(lastActivity.get(driverId), stamp);
+      if (next) lastActivity.set(driverId, next);
     }
   }
 
-  return counts;
+  return { counts, lastActivity };
 }
 
 export async function GET(request: NextRequest) {
@@ -221,7 +235,7 @@ export async function GET(request: NextRequest) {
     const { data: drivers, error } = await query;
 
     const driverIds = (drivers ?? []).map((d) => d.id);
-    const [expiringSoonIds, uploadedCounts] = await Promise.all([
+    const [expiringSoonIds, uploaded] = await Promise.all([
       fetchDriverIdsWithExpiringSoon(supabase, driverIds),
       fetchUploadedDocCounts(supabase, driverIds),
     ]);
@@ -229,7 +243,8 @@ export async function GET(request: NextRequest) {
     const enrichedDrivers = enrichDriversList(
       drivers ?? [],
       expiringSoonIds,
-      uploadedCounts
+      uploaded.counts,
+      uploaded.lastActivity
     );
 
     console.log('👨‍💼 DRIVERS API DEBUG (Backend-Controlled):');

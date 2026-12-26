@@ -17,6 +17,7 @@ import {
   UserCheck,
   UserX,
 } from "lucide-react";
+import { formatUkDate } from "@/lib/utils/uk-date";
 
 export type Customer = {
   customer_id: string;
@@ -50,7 +51,7 @@ export type CustomerColumnHandlers = {
 
 const formatDate = (dateString: string | null) => {
   if (!dateString) return "N/A";
-  return new Date(dateString).toLocaleDateString("en-GB");
+  return formatUkDate(dateString);
 };
 
 export function createColumns({

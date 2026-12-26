@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { formatUkDateTime } from "@/lib/utils/uk-date";
 import {
   Select,
   SelectContent,
@@ -98,13 +99,7 @@ function statusBadge(status: string) {
 }
 
 function formatWhen(value: string) {
-  const d = new Date(value);
-  return d.toLocaleString(undefined, {
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  return formatUkDateTime(value);
 }
 
 export function CommunicationsNotificationsPage() {
@@ -612,7 +607,7 @@ export function CommunicationsNotificationsPage() {
                 </div>
                 <div>
                   <span className="font-medium text-foreground">When: </span>
-                  {new Date(selected.created_at).toLocaleString()}
+                  {formatUkDateTime(selected.created_at)}
                 </div>
                 <div>
                   <span className="font-medium text-foreground">Event: </span>

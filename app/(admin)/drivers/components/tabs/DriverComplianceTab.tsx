@@ -19,6 +19,7 @@ import {
   getDriverComplianceBreakdown,
 } from "@/lib/features/drivers/compliance.utils";
 import { ComplianceDocumentList } from "../ComplianceDocumentList";
+import { DriverComplianceWorkspace } from "@/components/document-intelligence/DriverComplianceWorkspace";
 
 interface DriverComplianceTabProps {
   driver: Driver;
@@ -114,7 +115,7 @@ export function DriverComplianceTab({
       label: "Driver documents complete",
       met: driverRows.missing === 0 && driverRows.expired === 0 && driverRows.rejected === 0 && driverRows.pending === 0,
       icon: FileText,
-      detail: `${driverRows.approved}/${driverRows.rows.length} approved · ${driverRows.pending} in review · ${driverRows.missing} missing`,
+      detail: `${driverRows.approved}/${driverRows.rows.filter((row) => !row.optional).length} approved · ${driverRows.pending} in review · ${driverRows.missing} missing`,
     },
     {
       label: "Vehicle documents & photos complete",
@@ -175,6 +176,8 @@ export function DriverComplianceTab({
 
   return (
     <div className="space-y-6">
+      <DriverComplianceWorkspace driverId={driver.id} />
+
       <div className="grid gap-3 grid-cols-1 sm:grid-cols-3">
         <SummaryCard icon={Shield} title="Compliance status">
           {statusBadge(driver.compliance_status)}
@@ -204,7 +207,7 @@ export function DriverComplianceTab({
         </div>
 
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-          <StatCell label="Required" value={driverRows.rows.length} />
+          <StatCell label="Required" value={driverRows.rows.filter((row) => !row.optional).length} />
           <StatCell label="Approved" value={driverRows.approved} tone="green" />
           <StatCell label="In review" value={driverRows.pending} tone="orange" />
           <StatCell label="Missing" value={driverRows.missing} tone="red" />
@@ -335,7 +338,7 @@ export function DriverComplianceTab({
             <p className="font-semibold">Final result</p>
             <p className="text-sm text-muted-foreground">
               Total: {driverRows.approved + vehicleRows.approved}/
-              {driverRows.rows.length + vehicleRequiredCount} approved
+              {driverRows.rows.filter((row) => !row.optional).length + vehicleRequiredCount} approved
               {" · "}
               {driverRows.pending + vehicleRows.pending} in review
               {" · "}

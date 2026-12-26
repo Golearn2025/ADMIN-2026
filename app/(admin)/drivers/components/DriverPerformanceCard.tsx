@@ -42,7 +42,7 @@ export function DriverPerformanceCard({
     },
     {
       label: "Member Since",
-      value: memberSince ? new Date(memberSince).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }) : "N/A",
+      value: memberSince ? new Date(memberSince).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' }) : "N/A",
       subtext: "",
       icon: Calendar,
       color: "text-purple-600",

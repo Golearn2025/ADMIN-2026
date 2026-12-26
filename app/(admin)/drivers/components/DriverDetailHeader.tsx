@@ -71,7 +71,7 @@ export function DriverDetailHeader({ driver, onRefresh }: DriverDetailHeaderProp
                   {driver.full_name || 'Driver'}
                 </h1>
                 <p className="text-sm text-gray-400">
-                  {driver.driver_type || 'Driver'} • Member since {driver.created_at ? new Date(driver.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : 'N/A'}
+                  {driver.driver_type || 'Driver'} • Member since {driver.created_at ? new Date(driver.created_at).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' }) : 'N/A'}
                 </p>
               </div>
 

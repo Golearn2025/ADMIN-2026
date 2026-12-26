@@ -10,7 +10,11 @@ import {
   DRIVER_DOC_LABELS,
   VEHICLE_DOC_LABELS,
 } from "@/lib/features/drivers/compliance.utils";
-import { formatLicenceLine } from "@/lib/features/drivers/licence-authorities";
+import { formatDocumentIdentityLine } from "@/lib/document-intelligence/document-identity";
+import { formatUkDate } from "@/lib/utils/uk-date";
+import type { FieldComparison } from "@/lib/document-intelligence/types";
+import { DocumentThumbPreview } from "@/components/document-intelligence/DocumentThumbPreview";
+import { documentEntityType } from "@/lib/document-intelligence/preview-url";
 
 const DOCUMENT_LABELS: Record<string, string> = {
   profile_photo: "Profile Photo",
@@ -28,6 +32,8 @@ interface DocumentTableProps {
   onDocumentAction: (action: string, id: string) => void;
   isProcessing: boolean;
   isDownloading?: string | null;
+  identityFields?: Record<string, FieldComparison[]>;
+  vehiclePlates?: Record<string, string | null | undefined>;
 }
 
 export function DocumentTable({
@@ -40,6 +46,8 @@ export function DocumentTable({
   onDocumentAction,
   isProcessing,
   isDownloading,
+  identityFields,
+  vehiclePlates,
 }: DocumentTableProps) {
   if (documents.length === 0) {
     return <p className="p-6 text-sm text-muted-foreground">No documents found</p>;
@@ -93,6 +101,10 @@ export function DocumentTable({
               onDocumentAction={onDocumentAction}
               isProcessing={isProcessing}
               isDownloading={isDownloading}
+              identityFields={identityFields?.[doc.id]}
+              vehiclePlate={
+                "vehicle_id" in doc ? vehiclePlates?.[doc.vehicle_id] : undefined
+              }
             />
           ))}
         </tbody>
@@ -110,6 +122,8 @@ function DocumentRow({
   onDocumentAction,
   isProcessing,
   isDownloading,
+  identityFields,
+  vehiclePlate,
 }: {
   document: DriverDocument | VehicleDocument;
   isSelected: boolean;
@@ -119,6 +133,8 @@ function DocumentRow({
   onDocumentAction: (action: string, docId: string) => void;
   isProcessing: boolean;
   isDownloading?: string | null;
+  identityFields?: FieldComparison[];
+  vehiclePlate?: string | null;
 }) {
   const isExpired = (expiryDate: string | null): boolean => {
     if (!expiryDate) return false;
@@ -163,13 +179,12 @@ function DocumentRow({
       <td className="p-4">
         <div className="flex items-center justify-center">
           {document.file_url ? (
-            <div className="relative h-12 w-12 rounded-lg overflow-hidden border-2 border-border bg-muted">
-              <img
-                src={document.file_url}
-                alt={document.document_type || "Document"}
-                className="h-full w-full object-cover"
-              />
-            </div>
+            <DocumentThumbPreview
+              documentId={document.id}
+              entityType={documentEntityType(document)}
+              fileUrl={document.file_url}
+              label={document.document_type || "Document"}
+            />
           ) : (
             <div className="flex h-12 w-12 items-center justify-center rounded-lg border-2 border-dashed border-border bg-muted">
               {document.document_type === 'profile_photo' ? (
@@ -194,11 +209,23 @@ function DocumentRow({
                 ? DOCUMENT_LABELS[document.document_type] || document.document_type.replace(/_/g, " ")
                 : "Unknown Document"}
             </p>
-            {(document.document_type === "pco_licence" ||
-              document.document_type === "phv_licence") && (
+            {formatDocumentIdentityLine({
+              documentType: document.document_type,
+              licenceNumber: document.licence_number,
+              issuingAuthority: document.issuing_authority,
+              expiryDate: document.expiry_date,
+              fields: identityFields,
+              vehiclePlate,
+            }) && (
               <p className="text-xs text-muted-foreground mt-0.5">
-                {formatLicenceLine(document.issuing_authority, document.licence_number) ||
-                  "Authority / number not set"}
+                {formatDocumentIdentityLine({
+                  documentType: document.document_type,
+                  licenceNumber: document.licence_number,
+                  issuingAuthority: document.issuing_authority,
+                  expiryDate: document.expiry_date,
+                  fields: identityFields,
+                  vehiclePlate,
+                })}
               </p>
             )}
           </div>
@@ -217,14 +244,10 @@ function DocumentRow({
         </div>
       </td>
       <td className="p-4 text-center text-sm text-muted-foreground">
-        {document.expiry_date
-          ? new Date(document.expiry_date).toLocaleDateString()
-          : "N/A"}
+        {document.expiry_date ? formatUkDate(document.expiry_date, "N/A") : "N/A"}
       </td>
       <td className="p-4 text-center text-sm text-muted-foreground">
-        {document.created_at
-          ? new Date(document.created_at).toLocaleDateString()
-          : "-"}
+        {document.created_at ? formatUkDate(document.created_at, "-") : "-"}
       </td>
       <td className="p-4 text-center">
         {document.reviewed_by_name ? (

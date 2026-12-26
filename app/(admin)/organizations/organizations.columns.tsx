@@ -15,6 +15,7 @@ import {
   Trash2,
   Users,
 } from "lucide-react";
+import { formatUkDate } from "@/lib/utils/uk-date";
 
 export type Organization = {
   id: string;
@@ -47,8 +48,7 @@ const ORG_TYPE_LABELS: Record<string, string> = {
   partner: "Partner",
 };
 
-const formatDate = (dateString: string) =>
-  new Date(dateString).toLocaleDateString("en-GB");
+const formatDate = (dateString: string) => formatUkDate(dateString);
 
 export function createColumns({
   onView,

@@ -1,6 +1,6 @@
 import type { AdminAlertSound } from "./sound";
 
-export type AdminAlertKind = "message" | "job";
+export type AdminAlertKind = "message" | "job" | "document";
 
 export type AdminAlertItem = {
   id: string;
@@ -71,6 +71,12 @@ export function dismissAdminAlert(id: string) {
   const next = items.filter((i) => i.id !== id);
   if (next.length === items.length) return;
   items = next;
+  emit();
+}
+
+export function clearAllAdminAlerts() {
+  if (items.length === 0) return;
+  items = [];
   emit();
 }
 

@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { formatUkDate } from "@/lib/utils/uk-date";
 
 interface Customer {
   customer_id: string;
@@ -75,7 +76,7 @@ export function CustomersTable({
 
   const formatDate = (dateString: string | null) => {
     if (!dateString) return "N/A";
-    return new Date(dateString).toLocaleDateString('en-GB');
+    return formatUkDate(dateString, "N/A");
   };
 
   const activeCount = customers.filter(c => c.is_active).length;

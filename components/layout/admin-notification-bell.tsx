@@ -5,10 +5,12 @@ import {
   Bell,
   BellOff,
   Briefcase,
+  FileWarning,
   Megaphone,
   MessageSquare,
 } from "lucide-react";
 import { useAdminAlerts } from "@/lib/features/admin-alerts";
+import { useDocumentExpiryAlerts } from "@/lib/features/admin-alerts/use-document-expiry-alerts";
 import { useMessagesUnreadBadge } from "@/lib/features/communications";
 import { Button } from "@/components/ui/button";
 import {
@@ -45,17 +47,19 @@ export function AdminNotificationBell() {
     jobAlertCount,
     clearMessageAlerts,
     dismissAlert,
+    markAllRead,
   } = useAdminAlerts();
+  const { expiredCount, expiringCount, badgeCount: documentAlertCount } = useDocumentExpiryAlerts();
 
-  // Badge = real unread messages + undismissed job pings (not sticky session history)
-  const badgeCount = inboxUnread + jobAlertCount;
+  // Badge = unread messages + job pings + expired/expiring documents
+  const badgeCount = inboxUnread + jobAlertCount + documentAlertCount;
   const badge =
     badgeCount > 99 ? "99+" : badgeCount > 0 ? String(badgeCount) : null;
 
   // If inbox is fully read, hide stale message alerts from the list too
   const listAlerts =
     inboxUnread === 0
-      ? alerts.filter((a) => a.kind === "job")
+      ? alerts.filter((a) => a.kind === "job" || a.kind === "document")
       : alerts;
 
   return (
@@ -85,7 +89,7 @@ export function AdminNotificationBell() {
           )}
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-80">
+      <DropdownMenuContent align="end" className="w-96">
         <DropdownMenuLabel className="flex items-start justify-between gap-2 font-normal">
           <div>
             <div className="text-sm font-medium">Alerts</div>
@@ -94,7 +98,11 @@ export function AdminNotificationBell() {
                 ? `${inboxUnread} unread message${inboxUnread === 1 ? "" : "s"}`
                 : jobAlertCount > 0
                   ? `${jobAlertCount} new job${jobAlertCount === 1 ? "" : "s"}`
-                  : "All caught up"}
+                  : expiredCount > 0
+                    ? `${expiredCount} expired document${expiredCount === 1 ? "" : "s"}`
+                    : expiringCount > 0
+                      ? `${expiringCount} document${expiringCount === 1 ? "" : "s"} expiring soon`
+                      : "All caught up"}
             </div>
           </div>
           <div className="flex items-center gap-1">
@@ -122,14 +130,26 @@ export function AdminNotificationBell() {
             >
               {muted ? "Unmute" : "Mute"}
             </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-7 px-2 text-xs"
+              onClick={(e) => {
+                e.preventDefault();
+                markAllRead({ expired: expiredCount, expiring: expiringCount });
+              }}
+            >
+              Mark all read
+            </Button>
           </div>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
 
         {listAlerts.length === 0 ? (
           <div className="px-2 py-3 text-xs text-muted-foreground">
-            No open alerts. Open Messages to clear chat badges; job alerts clear
-            when you open them.
+            No open alerts. Mark all read clears this list. Messages stay unread
+            until you open them.
           </div>
         ) : (
           <div className="max-h-64 overflow-y-auto">
@@ -145,6 +165,8 @@ export function AdminNotificationBell() {
                 >
                   {a.kind === "job" ? (
                     <Briefcase className="mt-0.5 h-4 w-4 shrink-0" />
+                  ) : a.kind === "document" ? (
+                    <FileWarning className="mt-0.5 h-4 w-4 shrink-0" />
                   ) : (
                     <MessageSquare className="mt-0.5 h-4 w-4 shrink-0" />
                   )}
@@ -193,6 +215,17 @@ export function AdminNotificationBell() {
           <Link href="/bookings" className="cursor-pointer">
             <Briefcase className="mr-2 h-4 w-4" />
             All Bookings
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link href="/reports/extraction?filter=expired" className="cursor-pointer">
+            <FileWarning className="mr-2 h-4 w-4" />
+            <span className="flex-1">Expired documents</span>
+            {expiredCount > 0 && (
+              <span className="rounded-full bg-destructive px-1.5 py-0.5 text-[10px] font-medium text-destructive-foreground">
+                {expiredCount > 99 ? "99+" : expiredCount}
+              </span>
+            )}
           </Link>
         </DropdownMenuItem>
       </DropdownMenuContent>
