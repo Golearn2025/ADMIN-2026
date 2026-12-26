@@ -58,33 +58,85 @@ export async function extractPdfText(bytes: Buffer): Promise<string> {
 }
 
 export async function renderPdfPages(bytes: Buffer, maxPages = 2): Promise<Buffer[]> {
-  const { spawn } = await import("node:child_process");
+  const { mkdtemp, readFile, rm, writeFile } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
   const { join } = await import("node:path");
-  const pages: Buffer[] = [];
-  const first = await extractText(cloneBytes(bytes), { mergePages: true });
-  const total = Math.min(first.totalPages || 1, maxPages);
-  const script = join(process.cwd(), "lib/document-intelligence/render-pdf-preview.mjs");
+  const dir = await mkdtemp(join(tmpdir(), "vl-pdf-"));
+  const inputPath = join(dir, "document.pdf");
+  try {
+    await writeFile(inputPath, bytes);
+    return await renderPdfPagesFromFile(inputPath, maxPages);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
 
-  for (let page = 1; page <= total; page += 1) {
-    const image = await new Promise<Buffer>((resolve, reject) => {
-      const child = spawn(process.execPath, [script, "1400", String(page)], {
-        stdio: ["pipe", "pipe", "pipe"],
+export async function extractPdfTextFromFile(inputPath: string): Promise<string> {
+  const { spawn } = await import("node:child_process");
+  const { mkdtemp, readFile, rm } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const dir = await mkdtemp(join(tmpdir(), "vl-pdf-text-"));
+  const outputPath = join(dir, "text.txt");
+  const script = join(process.cwd(), "lib/document-intelligence/extract-pdf-text.mjs");
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const child = spawn(process.execPath, [script, inputPath, outputPath], {
+        stdio: ["ignore", "ignore", "pipe"],
       });
-      const stdout: Buffer[] = [];
       const stderr: Buffer[] = [];
-      child.stdout.on("data", (chunk) => stdout.push(Buffer.from(chunk)));
       child.stderr.on("data", (chunk) => stderr.push(Buffer.from(chunk)));
       child.on("error", reject);
       child.on("close", (code) => {
         if (code === 0) {
-          resolve(Buffer.concat(stdout));
+          resolve();
           return;
         }
-        reject(new Error(Buffer.concat(stderr).toString("utf8") || "PDF page render failed"));
+        reject(new Error(Buffer.concat(stderr).toString("utf8") || "PDF text extract failed"));
       });
-      child.stdin.end(bytes);
     });
-    pages.push(image);
+    return (await readFile(outputPath, "utf8")).trim();
+  } finally {
+    await rm(dir, { recursive: true, force: true });
   }
-  return pages;
+}
+
+export async function renderPdfPagesFromFile(inputPath: string, maxPages = 2): Promise<Buffer[]> {
+  const { spawn } = await import("node:child_process");
+  const { mkdtemp, readFile, rm } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const pages: Buffer[] = [];
+  const script = join(process.cwd(), "lib/document-intelligence/render-pdf-preview.mjs");
+  const dir = await mkdtemp(join(tmpdir(), "vl-pdf-page-"));
+
+  try {
+    for (let page = 1; page <= maxPages; page += 1) {
+      const outputPath = join(dir, `page-${page}.jpg`);
+      try {
+        await new Promise<void>((resolve, reject) => {
+          const child = spawn(process.execPath, [script, "1400", String(page), inputPath, outputPath], {
+            stdio: ["ignore", "ignore", "pipe"],
+          });
+          const stderr: Buffer[] = [];
+          child.stderr.on("data", (chunk) => stderr.push(Buffer.from(chunk)));
+          child.on("error", reject);
+          child.on("close", (code) => {
+            if (code === 0) {
+              resolve();
+              return;
+            }
+            reject(new Error(Buffer.concat(stderr).toString("utf8") || "PDF page render failed"));
+          });
+        });
+        pages.push(await readFile(outputPath));
+      } catch (error) {
+        if (page === 1) throw error;
+        break;
+      }
+    }
+    return pages;
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 }

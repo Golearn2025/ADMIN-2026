@@ -8,7 +8,12 @@ import {
   requireDriverDocumentScope,
 } from "@/lib/auth/document-staff";
 import { mergeDocumentIdentityFields } from "@/lib/document-intelligence/document-identity";
+import {
+  documentMatchesSearch,
+  listMissingDocumentRows,
+} from "@/lib/document-intelligence/missing-documents";
 import type { StructuredFields } from "@/lib/document-intelligence/types";
+import { londonDatePlusDays, londonTodayIso } from "@/lib/utils/uk-date";
 
 export async function GET(request: NextRequest) {
   try {
@@ -16,6 +21,7 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const entityType = searchParams.get("entityType"); // driver | vehicle | all
     const status = searchParams.get("status");
+    const filter = (searchParams.get("filter") || "").trim();
     const driverId = searchParams.get("driverId");
     const q = (searchParams.get("q") || "").trim();
     const page = Math.max(1, Number(searchParams.get("page") || 1));
@@ -24,7 +30,6 @@ export async function GET(request: NextRequest) {
       100
     );
     const from = (page - 1) * pageSize;
-    const to = from + pageSize - 1;
 
     const staffResult = await requireDocumentStaff();
     if (!staffResult.ok) return staffResult.response;
@@ -80,43 +85,93 @@ export async function GET(request: NextRequest) {
       vehicleIds = allVehicles?.map((v) => v.id) || [];
     }
 
-    let query = supabase
-      .from("admin_driver_documents_with_reviewer_v4_fix")
-      .select("*", { count: "exact" });
+    const today = londonTodayIso();
+    const soon = londonDatePlusDays(30);
+    const effectiveFilter =
+      filter ||
+      (status === "approved"
+        ? "verified"
+        : status === "pending"
+          ? "needs_review"
+          : status === "rejected"
+            ? "rejected"
+            : status === "expired"
+              ? "expired"
+              : "all");
 
-    if (driverId) {
-      query = query.eq("driver_id", driverId);
-    } else if (driverIds.length > 0 && vehicleIds.length > 0) {
-      query = query.or(
-        `driver_id.in.(${driverIds.join(",")}),vehicle_id.in.(${vehicleIds.join(",")})`
-      );
-    } else if (driverIds.length > 0) {
-      query = query.in("driver_id", driverIds);
-    } else if (vehicleIds.length > 0) {
-      query = query.in("vehicle_id", vehicleIds);
-    } else {
-      query = query.is("driver_id", null).is("vehicle_id", null);
+    if (effectiveFilter === "missing") {
+      const adminForMissing = createAdminClient() ?? supabase;
+      let missing = await listMissingDocumentRows(adminForMissing, driverIds, vehicleIds);
+      if (driverId) missing = missing.filter((row) => row.driver_id === driverId);
+      if (entityType === "driver") missing = missing.filter((row) => row.entity_type === "driver_document");
+      if (entityType === "vehicle") missing = missing.filter((row) => row.entity_type === "vehicle_document");
+      if (q) missing = missing.filter((row) => documentMatchesSearch(row, q));
+      return NextResponse.json({
+        documents: missing.slice(from, from + pageSize),
+        total: missing.length,
+        page,
+        pageSize,
+        counts: { missing: missing.length },
+      });
     }
 
-    if (entityType && entityType !== "all") {
-      query = query.eq("entity_type", entityType);
-    }
-    if (status && status !== "all") {
-      query = query.eq("status", status);
-    }
+    const buildDocumentsQuery = () => {
+      let query = supabase
+        .from("admin_driver_documents_with_reviewer_v4_fix")
+        .select("*");
 
-    query = query.order("created_at", { ascending: false }).range(from, to);
+      if (driverId) {
+        query = query.eq("driver_id", driverId);
+      } else if (driverIds.length > 0 && vehicleIds.length > 0) {
+        query = query.or(
+          `driver_id.in.(${driverIds.join(",")}),vehicle_id.in.(${vehicleIds.join(",")})`
+        );
+      } else if (driverIds.length > 0) {
+        query = query.in("driver_id", driverIds);
+      } else if (vehicleIds.length > 0) {
+        query = query.in("vehicle_id", vehicleIds);
+      } else {
+        query = query.is("driver_id", null).is("vehicle_id", null);
+      }
 
-    const { data: documents, error, count } = await query;
-    if (error) {
-      console.error("Error fetching documents:", error);
-      return NextResponse.json({ error: "Failed to fetch documents" }, { status: 500 });
+      if (entityType && entityType !== "all") {
+        query = query.eq("entity_type", entityType);
+      }
+
+      if (effectiveFilter === "verified") query = query.eq("status", "approved");
+      else if (effectiveFilter === "needs_review") query = query.eq("status", "pending");
+      else if (effectiveFilter === "rejected") query = query.eq("status", "rejected");
+      else if (effectiveFilter === "expired") {
+        query = query.not("expiry_date", "is", null).lt("expiry_date", today);
+      } else if (effectiveFilter === "expiring") {
+        query = query
+          .not("expiry_date", "is", null)
+          .gte("expiry_date", today)
+          .lte("expiry_date", soon);
+      } else if (status && status !== "all") {
+        query = query.eq("status", status);
+      }
+
+      return query;
+    };
+
+    const documents: any[] = [];
+    for (let offset = 0; offset < 5000; offset += 1000) {
+      const { data, error } = await buildDocumentsQuery()
+        .order("created_at", { ascending: false })
+        .range(offset, offset + 999);
+      if (error) {
+        console.error("Error fetching documents:", error);
+        return NextResponse.json({ error: "Failed to fetch documents" }, { status: 500 });
+      }
+      documents.push(...(data || []));
+      if (!data || data.length < 1000) break;
     }
 
     if (!documents?.length) {
       return NextResponse.json({
         documents: [],
-        total: count ?? 0,
+        total: 0,
         page,
         pageSize,
       });
@@ -356,37 +411,31 @@ export async function GET(request: NextRequest) {
     }));
 
     if (q) {
-      const needle = q.toLowerCase();
-      enriched = enriched.filter(
-        (doc) =>
-          doc.driver_name?.toLowerCase().includes(needle) ||
-          doc.driver_phone?.toLowerCase().includes(needle) ||
-          doc.driver_email?.toLowerCase().includes(needle) ||
-          doc.vehicle_plate?.toLowerCase().includes(needle) ||
-          doc.vehicle_model?.toLowerCase().includes(needle) ||
-          doc.vehicle_license?.toLowerCase().includes(needle) ||
-          (doc.vehicle_year != null &&
-            String(doc.vehicle_year).includes(needle)) ||
-          String(doc.document_type || "")
-            .toLowerCase()
-            .includes(needle) ||
-          String((doc as { licence_number?: string | null }).licence_number || "")
-            .toLowerCase()
-            .includes(needle) ||
-          Object.values(
-            ((doc as { identity_fields?: StructuredFields | null }).identity_fields ||
-              {}) as StructuredFields
-          ).some((value) =>
-            String(value || "")
-              .toLowerCase()
-              .includes(needle)
-          )
-      );
+      enriched = enriched.filter((doc) => {
+        const identity = ((doc as { identity_fields?: StructuredFields | null }).identity_fields || {}) as StructuredFields;
+        return (
+          documentMatchesSearch(
+            {
+              driver_name: doc.driver_name,
+              driver_phone: doc.driver_phone,
+              driver_email: doc.driver_email,
+              vehicle_plate: doc.vehicle_plate,
+              vehicle_model: doc.vehicle_model,
+              vehicle_license: doc.vehicle_license,
+              document_type: doc.document_type,
+              licence_number: (doc as { licence_number?: string | null }).licence_number,
+            },
+            q
+          ) ||
+          (doc.vehicle_year != null && String(doc.vehicle_year).includes(q)) ||
+          Object.values(identity).some((value) => String(value || "").toLowerCase().includes(q.toLowerCase()))
+        );
+      });
     }
 
     return NextResponse.json({
-      documents: enriched,
-      total: count ?? enriched.length,
+      documents: enriched.slice(from, from + pageSize),
+      total: enriched.length,
       page,
       pageSize,
     });

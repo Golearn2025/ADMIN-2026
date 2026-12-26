@@ -42,11 +42,8 @@ export const REQUIRED_DRIVER_DOC_TYPES = Object.keys(DRIVER_DOC_LABELS).filter(
 );
 export const REQUIRED_VEHICLE_PAPER_TYPES = Object.keys(VEHICLE_PAPER_LABELS);
 export const REQUIRED_VEHICLE_PHOTO_TYPES = Object.keys(VEHICLE_PHOTO_LABELS);
-/** Required vehicle docs for compliance totals: 4 papers + 4 photos. */
-export const REQUIRED_VEHICLE_DOC_TYPES = [
-  ...REQUIRED_VEHICLE_PAPER_TYPES,
-  ...REQUIRED_VEHICLE_PHOTO_TYPES,
-];
+/** Required vehicle docs for compliance totals: 4 papers. Photos stay optional. */
+export const REQUIRED_VEHICLE_DOC_TYPES = [...REQUIRED_VEHICLE_PAPER_TYPES];
 
 export type ComplianceDocRow = {
   key: string;
@@ -227,7 +224,7 @@ export type DocumentsOverviewSummary = {
  * Pending uploads count as "In review", not "Missing".
  *
  * Activation package assumes at least 1 vehicle:
- * 5 driver docs + 4 car papers + 4 car photos = 13.
+ * 5 driver docs + 4 car papers. Vehicle photos stay optional.
  * electronic_counterpart is optional and never included in totals.
  * hire_agreement is optional and never included in totals.
  */
@@ -248,28 +245,30 @@ export function buildDocumentsOverviewSummary(
   const vehiclePaperRequired =
     REQUIRED_VEHICLE_PAPER_TYPES.length * vehiclesForRequirement;
   const photoRows = vehicleRows.rows.filter((row) => row.kind === "photo");
-  const vehiclePhotoRequired =
-    REQUIRED_VEHICLE_PHOTO_TYPES.length * vehiclesForRequirement;
+  const vehiclePhotoRequired = 0;
   const vehiclePhotosUploaded = photoRows.filter((row) => row.status !== "missing").length;
   const vehiclePhotosMissing =
     vehiclesCount === 0
-      ? vehiclePhotoRequired
+      ? 0
       : photoRows.filter((row) => row.status === "missing").length;
-  const totalRequired = driverRequired + vehiclePaperRequired + vehiclePhotoRequired;
+  const totalRequired = driverRequired + vehiclePaperRequired;
 
-  const approved = driverRows.approved + vehicleRows.approved;
-  const pending = driverRows.pending + vehicleRows.pending;
-  const expired = driverRows.expired + vehicleRows.expired;
-  const rejected = driverRows.rejected + vehicleRows.rejected;
+  const requiredVehicleRows = vehicleRows.rows.filter((row) => row.kind !== "photo" && !row.optional);
+  const approved = driverRows.approved + requiredVehicleRows.filter((row) => row.status === "approved").length;
+  const pending = driverRows.pending + requiredVehicleRows.filter((row) => row.status === "pending").length;
+  const expired = driverRows.expired + requiredVehicleRows.filter((row) => row.status === "expired").length;
+  const rejected = driverRows.rejected + requiredVehicleRows.filter((row) => row.status === "rejected").length;
 
   // When no vehicle exists, required car paper and photo slots are missing
   const vehicleSlotsMissingWhenNoCar =
     vehiclesCount === 0
-      ? REQUIRED_VEHICLE_PAPER_TYPES.length + REQUIRED_VEHICLE_PHOTO_TYPES.length
+      ? REQUIRED_VEHICLE_PAPER_TYPES.length
       : 0;
 
   const missing =
-    driverRows.missing + vehicleRows.missing + vehicleSlotsMissingWhenNoCar;
+    driverRows.missing +
+    requiredVehicleRows.filter((row) => row.status === "missing").length +
+    vehicleSlotsMissingWhenNoCar;
 
   return {
     totalRequired,

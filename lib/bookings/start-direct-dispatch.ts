@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { evaluateDriverJobEligibility, firstBlockingReason } from "@/lib/eligibility/evaluate";
 
 type AdminClient = SupabaseClient;
 
@@ -37,6 +38,11 @@ export async function startDirectDispatchRuns(opts: {
   }
   if (driver.status !== "approved") {
     return { ok: false, error: "Only approved drivers can receive Direct jobs" };
+  }
+
+  const eligibility = await evaluateDriverJobEligibility(admin, { driverId: exclusiveDriverId });
+  if (!eligibility.ok) {
+    return { ok: false, error: firstBlockingReason(eligibility) };
   }
 
   const { data: legs, error: legsErr } = await admin

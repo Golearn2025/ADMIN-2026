@@ -40,6 +40,13 @@ export function DocumentThumbPreview({
     size: "preview",
   });
   const pdf = isPdfPreview(fileUrl, mimeType);
+  const pdfUrl =
+    documentPreviewHref({
+      entityType,
+      documentId,
+      fileUrl,
+      size: "full",
+    }) || fileUrl;
   const thumbRef = useRef<HTMLDivElement>(null);
   const closeTimer = useRef<number | null>(null);
   const [failed, setFailed] = useState(false);
@@ -106,7 +113,7 @@ export function DocumentThumbPreview({
           />
         )}
       </div>
-      {open && (pdf ? fileUrl : hoverUrl)
+      {open && (pdf ? pdfUrl : hoverUrl)
         ? createPortal(
             <div
               className="fixed z-[80] w-[min(520px,calc(100vw-24px))] rounded-lg border border-border bg-card p-2 shadow-xl"
@@ -117,7 +124,7 @@ export function DocumentThumbPreview({
               {pdf ? (
                 <iframe
                   title={label}
-                  src={fileUrl}
+                  src={pdfUrl}
                   className="h-[70vh] w-full rounded-md border border-border bg-background"
                 />
               ) : (

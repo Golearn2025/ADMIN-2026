@@ -5,6 +5,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { evaluateDriverJobEligibility } from "@/lib/eligibility/evaluate";
 
 export async function GET(req: NextRequest) {
   try {
@@ -33,12 +34,21 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
-    let rows = (data || []).map((d) => ({
-      id: d.id as string,
-      name: `${d.first_name || ""} ${d.last_name || ""}`.trim() || "Driver",
-      phone: (d.phone as string) || "",
-      status: d.status as string,
-    }));
+    const evaluated = await Promise.all(
+      (data || []).map(async (d) => {
+        const eligibility = await evaluateDriverJobEligibility(db, { driverId: d.id as string });
+        return {
+          id: d.id as string,
+          name: `${d.first_name || ""} ${d.last_name || ""}`.trim() || "Driver",
+          phone: (d.phone as string) || "",
+          status: d.status as string,
+          eligible: eligibility.ok,
+          reasons: eligibility.reasons,
+        };
+      })
+    );
+
+    let rows = evaluated.filter((d) => d.eligible);
 
     if (q) {
       rows = rows.filter(

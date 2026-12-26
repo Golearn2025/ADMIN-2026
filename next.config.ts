@@ -11,6 +11,14 @@ const nextConfig: NextConfig = {
     "heic-decode",
     "libheif-js",
   ],
+  async redirects() {
+    return [
+      { source: "/compliance/documents", destination: "/documents", permanent: false },
+      { source: "/reports/extraction", destination: "/documents", permanent: false },
+      { source: "/compliance/verification", destination: "/documents", permanent: false },
+      { source: "/chauffeur-intelligence", destination: "/drivers", permanent: false },
+    ];
+  },
   async headers() {
     return [
       {

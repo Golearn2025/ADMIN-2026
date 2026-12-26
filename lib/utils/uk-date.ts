@@ -35,6 +35,22 @@ export function looksLikeIsoDate(value: string | null | undefined): boolean {
   return Boolean(value && ISO_DATE.test(String(value).trim()));
 }
 
+export function londonTodayIso(base = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/London",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(base);
+}
+
+export function londonDatePlusDays(days: number, base = new Date()): string {
+  const today = londonTodayIso(base);
+  const [year, month, day] = today.split("-").map(Number);
+  const shifted = new Date(Date.UTC(year, month - 1, day + days));
+  return shifted.toISOString().slice(0, 10);
+}
+
 /** Accepts DD/MM/YYYY or YYYY-MM-DD and returns YYYY-MM-DD, or null if invalid. */
 export function parseUkDateInput(value: string): string | null {
   const trimmed = value.trim();

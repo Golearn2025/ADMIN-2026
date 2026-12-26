@@ -27,6 +27,8 @@ export function parseMotCertificate(text: string): StructuredFields {
     vehicle_registration: plateFrom(text),
     test_date: null,
     expiry_date: null,
+    test_result: /(?:pass|passed)/i.test(text) ? "PASS" : /(?:fail|failed)/i.test(text) ? "FAIL" : null,
+    mileage: text.match(/(?:mileage|odometer)[:\s]+([0-9,]+)/i)?.[1]?.replace(/,/g, "") ?? null,
   };
 
   const stacked = /date of the test[\s\S]{0,40}expiry date/i.test(text);
@@ -71,4 +73,6 @@ export function applyMotFields(text: string, fields: StructuredFields) {
   setIfPresent(fields, "vehicle_registration", parsed.vehicle_registration);
   setIfPresent(fields, "test_date", parsed.test_date);
   setIfPresent(fields, "expiry_date", parsed.expiry_date);
+  setIfPresent(fields, "test_result", parsed.test_result);
+  setIfPresent(fields, "mileage", parsed.mileage);
 }

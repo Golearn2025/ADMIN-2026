@@ -5,7 +5,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { isOcrSupportedDocumentType } from "../field-catalog";
 import { assertOcrDocumentAllowed, type OcrProvider, type OcrResult } from "./provider";
-import { detectMimeType, extractPdfText, isImageMime, renderPdfPages } from "./read-document";
+import {
+  detectMimeType,
+  extractPdfText,
+  extractPdfTextFromFile,
+  isImageMime,
+  renderPdfPages,
+  renderPdfPagesFromFile,
+} from "./read-document";
 
 const WORKER = join(process.cwd(), "scripts/rapidocr-worker.py");
 
@@ -120,7 +127,9 @@ export const rapidOcrProvider: OcrProvider = {
     const mimeType = detectMimeType(input.bytes, input.mimeType);
 
     if (mimeType === "application/pdf") {
-      const nativeText = await extractPdfText(input.bytes);
+      const nativeText = input.filePath
+        ? await extractPdfTextFromFile(input.filePath)
+        : await extractPdfText(input.bytes);
       if (nativeText.replace(/\s+/g, " ").length >= 40) {
         return {
           providerId: "rapidocr-ppocrv6",
@@ -131,7 +140,9 @@ export const rapidOcrProvider: OcrProvider = {
         };
       }
 
-      const pages = await renderPdfPages(input.bytes, 2);
+      const pages = input.filePath
+        ? await renderPdfPagesFromFile(input.filePath, 2)
+        : await renderPdfPages(input.bytes, 2);
       const texts: string[] = [];
       const scores: number[] = [];
       for (const page of pages) {
@@ -160,7 +171,9 @@ export const rapidOcrProvider: OcrProvider = {
       };
     }
 
-    const recognized = await recognizeImage(input.bytes);
+    const recognized = input.filePath
+      ? await recognizePath(input.filePath)
+      : await recognizeImage(input.bytes);
     return {
       providerId: "rapidocr-ppocrv6",
       text: recognized.text,

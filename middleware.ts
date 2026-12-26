@@ -17,6 +17,16 @@ function isAllowedOnProfileHost(pathname: string) {
   );
 }
 
+function isReadOnlyPreviewPost(pathname: string) {
+  return (
+    pathname === "/api/admin/drivers/filtered" ||
+    pathname === "/api/auth/signout" ||
+    pathname === "/api/auth/switch-organization" ||
+    pathname === "/api/auth/set-organization-context" ||
+    pathname === "/api/admin/switch-organization"
+  );
+}
+
 export async function middleware(request: NextRequest) {
   const host = request.headers.get("host") || "";
   const pathname = request.nextUrl.pathname;
@@ -24,6 +34,16 @@ export async function middleware(request: NextRequest) {
   if (pathname.startsWith("/api")) {
     if (isProfileHost(host) && !pathname.startsWith("/api/driver-profile")) {
       return NextResponse.json({ error: "Not found" }, { status: 404 });
+    }
+    if (
+      process.env.ADMIN_READ_ONLY === "1" &&
+      !["GET", "HEAD", "OPTIONS"].includes(request.method) &&
+      !(request.method === "POST" && isReadOnlyPreviewPost(pathname))
+    ) {
+      return NextResponse.json(
+        { error: "Read-only preview. Production was not changed." },
+        { status: 403 }
+      );
     }
     return NextResponse.next();
   }

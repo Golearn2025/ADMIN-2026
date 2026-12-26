@@ -2,7 +2,6 @@ import {
   DRIVER_DOC_LABELS,
   REQUIRED_DRIVER_DOC_TYPES,
   REQUIRED_VEHICLE_PAPER_TYPES,
-  REQUIRED_VEHICLE_PHOTO_TYPES,
   VEHICLE_DOC_LABELS,
 } from "@/lib/features/drivers/compliance.utils";
 import { expiryState } from "./expiry";
@@ -106,7 +105,7 @@ export function collectDriverNotifyItems(input: {
   for (const vehicle of input.vehicles) {
     const plate = vehicle.license_plate ? ` (${vehicle.license_plate})` : "";
     const motDue = input.motDueByVehicle?.[vehicle.id];
-    for (const type of [...REQUIRED_VEHICLE_PAPER_TYPES, ...REQUIRED_VEHICLE_PHOTO_TYPES]) {
+    for (const type of REQUIRED_VEHICLE_PAPER_TYPES) {
       if (type === "mot_certificate" && motDue?.exempt) continue;
       const doc = vehicleDocsByKey.get(`${vehicle.id}:${type}`);
       if (type === "mot_certificate" && motDue && hasFile(doc) && doc?.status !== "rejected") {

@@ -59,7 +59,25 @@ export function DocumentTable({
     selectableDocs.every((d) => selectedIds.includes(d.id));
 
   return (
-    <div className="overflow-x-auto">
+    <>
+      <div className="space-y-3 p-3 md:hidden">
+        {documents.map((doc) => (
+          <DocumentMobileCard
+            key={doc.id}
+            document={doc}
+            isSelected={selectedIds.includes(doc.id)}
+            onToggleSelect={() => onToggleSelect(doc.id)}
+            onApprove={() => onApprove(doc.id)}
+            onReject={() => onReject(doc.id)}
+            onDocumentAction={onDocumentAction}
+            isProcessing={isProcessing}
+            isDownloading={isDownloading}
+            identityFields={identityFields?.[doc.id]}
+            vehiclePlate={"vehicle_id" in doc ? vehiclePlates?.[doc.vehicle_id] : undefined}
+          />
+        ))}
+      </div>
+    <div className="hidden overflow-x-auto md:block">
       <table className="w-full table-fixed">
         <colgroup>
           <col className="w-[5%]" />
@@ -109,6 +127,122 @@ export function DocumentTable({
           ))}
         </tbody>
       </table>
+    </div>
+    </>
+  );
+}
+
+function documentStatusMeta(document: DriverDocument | VehicleDocument) {
+  const isMissing = document.status === "missing" || document.id.startsWith("missing-");
+  const isExpired = Boolean(document.expiry_date && new Date(document.expiry_date) < new Date());
+  const label = isMissing ? "missing" : isExpired ? "expired" : document.status;
+  const variant = isMissing || isExpired || document.status === "rejected" ? "destructive" : document.status === "approved" ? "default" : "outline";
+  return { isMissing, label, variant } as const;
+}
+
+function DocumentMobileCard({
+  document,
+  isSelected,
+  onToggleSelect,
+  onApprove,
+  onReject,
+  onDocumentAction,
+  isDownloading,
+  identityFields,
+  vehiclePlate,
+}: {
+  document: DriverDocument | VehicleDocument;
+  isSelected: boolean;
+  onToggleSelect: () => void;
+  onApprove: () => void;
+  onReject: () => void;
+  onDocumentAction: (action: string, docId: string) => void;
+  isProcessing: boolean;
+  isDownloading?: string | null;
+  identityFields?: FieldComparison[];
+  vehiclePlate?: string | null;
+}) {
+  const { isMissing, label, variant } = documentStatusMeta(document);
+  const identity = formatDocumentIdentityLine({
+    documentType: document.document_type,
+    licenceNumber: document.licence_number,
+    issuingAuthority: document.issuing_authority,
+    expiryDate: document.expiry_date,
+    fields: identityFields,
+    vehiclePlate,
+  });
+
+  return (
+    <div className="rounded-lg border border-border p-3">
+      <div className="flex items-start gap-3">
+        {!isMissing && <Checkbox checked={isSelected} onCheckedChange={onToggleSelect} className="mt-1" />}
+        <div className="flex h-12 w-12 shrink-0 items-center justify-center">
+          {document.file_url ? (
+            <DocumentThumbPreview
+              documentId={document.id}
+              entityType={documentEntityType(document)}
+              fileUrl={document.file_url}
+              label={document.document_type || "Document"}
+            />
+          ) : (
+            <div className="flex h-12 w-12 items-center justify-center rounded-lg border-2 border-dashed border-border bg-muted">
+              <FileText className="h-6 w-6 text-muted-foreground" />
+            </div>
+          )}
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="break-words font-medium">
+            {document.document_type
+              ? DOCUMENT_LABELS[document.document_type] || document.document_type.replace(/_/g, " ")
+              : "Unknown Document"}
+          </p>
+          {identity && <p className="mt-0.5 break-words text-xs text-muted-foreground">{identity}</p>}
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <Badge variant={variant}>{label}</Badge>
+            <span className="text-xs text-muted-foreground">
+              {document.expiry_date ? formatUkDate(document.expiry_date, "N/A") : "No expiry"}
+            </span>
+          </div>
+        </div>
+      </div>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {isMissing ? (
+          <Button
+            size="sm"
+            variant="outline"
+            className="w-full"
+            disabled={isDownloading === document.id}
+            onClick={() => onDocumentAction("upload", document.id)}
+          >
+            Upload
+          </Button>
+        ) : (
+          <>
+            <Button size="sm" className="min-w-[7rem] flex-1" onClick={() => onDocumentAction("view", document.id)}>
+              Review
+            </Button>
+            <DocumentActions
+              documentId={document.id}
+              documentStatus={document.status}
+              onView={() => onDocumentAction("view", document.id)}
+              onDownload={() => onDocumentAction("download", document.id)}
+              onReplace={() => onDocumentAction("replace", document.id)}
+              onViewHistory={() => onDocumentAction("history", document.id)}
+              onEditExpiry={() => onDocumentAction("edit-expiry", document.id)}
+              onEditLicence={
+                document.document_type === "pco_licence" || document.document_type === "phv_licence"
+                  ? () => onDocumentAction("edit-licence", document.id)
+                  : undefined
+              }
+              onApprove={onApprove}
+              onReject={onReject}
+              onDelete={() => onDocumentAction("delete", document.id)}
+              disabled={isDownloading === document.id}
+              showDelete={false}
+            />
+          </>
+        )}
+      </div>
     </div>
   );
 }

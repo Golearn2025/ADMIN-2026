@@ -28,6 +28,7 @@ export type AutoReviewInput = {
   knownSurname?: string | null;
   knownDateOfBirth?: string | null;
   vehiclePlate?: string | null;
+  classificationMismatch?: boolean;
   driverAuthority?: string | null;
   vehicleAuthority?: string | null;
   firstRegistrationDate?: string | null;
@@ -66,6 +67,14 @@ export function decideDocumentAutoReview(input: AutoReviewInput): AutoReviewDeci
       action: "skip",
       reason: "This document type stays on manual review.",
       expiryDate: null,
+    };
+  }
+
+  if (input.classificationMismatch) {
+    return {
+      action: "manual",
+      reason: "The uploaded file does not match the selected document type.",
+      expiryDate: isoDate(field(input.extracted, "expiry_date")),
     };
   }
 

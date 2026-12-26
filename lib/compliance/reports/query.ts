@@ -63,9 +63,18 @@ async function loadView(
   if (q && searchColumns.length) {
     builder = builder.or(searchColumns.map((column) => `${column}.ilike.%${q}%`).join(","));
   }
-  const { data, error, count } = await builder.range(from, to);
+  const fetchAll = query.pageSize >= 1000;
+  const { data, error, count } = fetchAll ? await builder.limit(5000) : await builder.range(from, to);
   if (error) throw new Error(error.message);
   return { rows: (data || []) as Array<Record<string, unknown>>, total: count || 0 };
+}
+
+function paginateRows(rows: Array<Record<string, unknown>>, query: ReportQuery) {
+  const from = (query.page - 1) * query.pageSize;
+  return {
+    rows: rows.slice(from, from + query.pageSize),
+    total: rows.length,
+  };
 }
 
 export async function runReport(staff: ComplianceStaff, query: ReportQuery): Promise<ReportResult> {
@@ -133,7 +142,11 @@ export async function runReport(staff: ComplianceStaff, query: ReportQuery): Pro
   }
 
   if (query.reportId === "vehicle-register" || query.reportId === "tfl-weekly-vehicles" || query.reportId.startsWith("vehicles-") || query.reportId === "all-vehicles") {
-    const loaded = await loadView(staff, "admin_vehicle_register_v1", query, [
+    const loaded = await loadView(
+      staff,
+      "admin_vehicle_register_v1",
+      query.reportId === "vehicles-expired-docs" ? { ...query, page: 1, pageSize: 1000 } : query,
+      [
       "registration_number",
       "make",
       "model",
@@ -148,11 +161,14 @@ export async function runReport(staff: ComplianceStaff, query: ReportQuery): Pro
     let rows = loaded.rows;
     if (query.reportId === "vehicles-expired-docs") {
       const today = new Date().toISOString().slice(0, 10);
-      rows = rows.filter((row) =>
+      const filtered = rows.filter((row) =>
         [row.mot_expiry, row.insurance_expiry, row.phv_licence_expiry].some(
           (value) => value && String(value).slice(0, 10) < today
         )
       );
+      const paged = paginateRows(filtered, query);
+      rows = paged.rows;
+      loaded.total = paged.total;
     }
     if (query.reportId === "tfl-weekly-vehicles") {
       const csvRows = rows.map((row) => [
@@ -182,15 +198,18 @@ export async function runReport(staff: ComplianceStaff, query: ReportQuery): Pro
   }
 
   if (query.reportId === "booking-register" || query.reportId === "booking-activity") {
-    const loaded = await loadView(staff, "admin_booking_register_v1", query, [
+    const loaded = await loadView(staff, "admin_booking_register_v1", { ...query, page: 1, pageSize: 1000 }, [
       "booking_reference",
       "customer_name",
       "driver_full_name",
       "vehicle_registration",
     ]);
-    const rows = loaded.rows.filter((row) =>
+    const filtered = loaded.rows.filter((row) =>
       inDateRange(String(row.date_of_journey || row.date_of_booking || ""), period.from, period.to)
     );
+    const paged = paginateRows(filtered, query);
+    const rows = paged.rows;
+    loaded.total = paged.total;
     return finish(
       ["Accepted by", "Booked", "Journey", "Customer", "Phone", "Pickup", "Destination", "Fare pence", "Dispatched by", "Driver", "PHV", "Vehicle", "Subcontract"],
       ["person_accepting_booking", "date_of_booking", "date_of_journey", "customer_name", "telephone_number", "place_of_collection", "main_destination", "fare_quoted_pence", "person_dispatching_booking", "driver_full_name", "driver_phv_licence_number", "vehicle_registration", "subcontract_operator_name"],

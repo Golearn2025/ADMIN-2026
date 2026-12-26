@@ -1,26 +1,26 @@
 import { authorityMatchStatus, readableLicenceAuthority } from "./authority";
 import { fieldsForDocumentType } from "./field-catalog";
+import { looksUnreadable, normaliseComparable } from "./normalize";
 import type { FieldComparison, FieldValue, MatchStatus, StructuredFields } from "./types";
 
-export function normaliseComparable(value: FieldValue): string | null {
-  if (!value) return null;
-  return value.trim().replace(/\s+/g, " ").toUpperCase();
-}
+export { normaliseComparable };
 
 export function matchStatus(
   declared: FieldValue,
-  extracted: FieldValue
+  extracted: FieldValue,
+  key?: string
 ): MatchStatus {
-  const left = normaliseComparable(declared);
-  const right = normaliseComparable(extracted);
+  if (looksUnreadable(extracted)) return "not_checked";
+  const left = normaliseComparable(declared, key);
+  const right = normaliseComparable(extracted, key);
   if (!right) return "not_checked";
-  if (!left) return "mismatch";
+  if (!left) return "missing";
   return left === right ? "match" : "mismatch";
 }
 
-export function humanAcceptedField(declared: FieldValue, confirmed: FieldValue): boolean {
-  const saved = normaliseComparable(declared);
-  const accepted = normaliseComparable(confirmed);
+export function humanAcceptedField(declared: FieldValue, confirmed: FieldValue, key?: string): boolean {
+  const saved = normaliseComparable(declared, key);
+  const accepted = normaliseComparable(confirmed, key);
   return Boolean(saved && accepted && saved === accepted);
 }
 
@@ -40,7 +40,7 @@ export function compareFieldLayers(input: {
     const rawStatus =
       definition.kind === "authority"
         ? authorityMatchStatus(declared, extracted)
-        : matchStatus(declared, extracted);
+        : matchStatus(declared, extracted, definition.key);
     return {
       key: definition.key,
       label: definition.label,
@@ -49,7 +49,7 @@ export function compareFieldLayers(input: {
       confirmed,
       official: input.official[definition.key] ?? null,
       matchStatus:
-        rawStatus === "mismatch" && humanAcceptedField(declared, confirmed) ? "accepted" : rawStatus,
+        rawStatus === "mismatch" && humanAcceptedField(declared, confirmed, definition.key) ? "accepted" : rawStatus,
       section: definition.section,
     };
   });

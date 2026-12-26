@@ -26,7 +26,6 @@ import {
     BarChart3,
     Wallet,
     Zap,
-    Sparkles,
     type LucideIcon
 } from "lucide-react";
 
@@ -142,11 +141,6 @@ export const navConfig: NavGroup[] = [
         href: "/documents",
         icon: FileText,
       },
-      {
-        title: "Chauffeur Intelligence",
-        href: "/chauffeur-intelligence",
-        icon: Sparkles,
-      },
     ],
   },
   {
@@ -223,17 +217,15 @@ export const navConfig: NavGroup[] = [
     icon: ShieldCheck,
     items: [
       { title: "Compliance Overview", href: "/compliance", icon: ShieldCheck },
-      { title: "Document Intelligence", href: "/compliance/documents", icon: FileText },
-      { title: "Licence Verification", href: "/compliance/verification", icon: ClipboardList },
-      { title: "Driver Register", href: "/compliance/drivers", icon: UserCircle },
-      { title: "Vehicle Register", href: "/compliance/vehicles", icon: Car },
       { title: "Staff & DBS", href: "/compliance/staff", icon: Users },
       { title: "Complaints & Compliments", href: "/compliance/complaints", icon: MessageSquare },
       { title: "Lost & Found", href: "/compliance/lost-found", icon: Briefcase },
-      { title: "Incidents", href: "/compliance/incidents", icon: Bell },
-      { title: "Subcontractors", href: "/compliance/subcontractors", icon: Building2 },
+      { title: "Incidents", href: "/compliance/incidents", icon: ShieldCheck },
+      { title: "Subcontractors", href: "/compliance/subcontractors", icon: Users },
       { title: "Operator Compliance", href: "/compliance/operator", icon: ClipboardList },
-      { title: "Inspections", href: "/compliance/inspections", icon: FileText },
+      { title: "Inspections", href: "/compliance/inspections", icon: Car },
+      { title: "Driver Register", href: "/compliance/drivers", icon: UserCircle },
+      { title: "Vehicle Register", href: "/compliance/vehicles", icon: Car },
     ],
   },
   {
@@ -247,7 +239,6 @@ export const navConfig: NavGroup[] = [
       { title: "Vehicle Reports", href: "/reports/vehicles", icon: Car },
       { title: "Operational Reports", href: "/reports/operational", icon: Calendar },
       { title: "Report History", href: "/reports/history", icon: ClipboardList },
-      { title: "Document extraction", href: "/reports/extraction", icon: FileText },
     ],
   },
 ];

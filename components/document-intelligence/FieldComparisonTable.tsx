@@ -19,8 +19,9 @@ function matchVariant(status: FieldComparison["matchStatus"]) {
 function matchLabel(status: FieldComparison["matchStatus"], extracted: string | null) {
   if (status === "match") return "Match";
   if (status === "accepted") return "Confirmed";
-  if (status === "mismatch") return "Mismatch";
-  return extracted ? "Not checked" : "OCR missing";
+  if (status === "mismatch") return "Different";
+  if (status === "missing") return "Extracted";
+  return extracted ? "Not checked" : "Unreadable";
 }
 
 export function FieldComparisonTable({ fields }: { fields: FieldComparison[] }) {

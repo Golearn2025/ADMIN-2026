@@ -3,6 +3,7 @@ import {
   requireDriverDocumentScope,
 } from "@/lib/auth/document-staff";
 import { kickDocumentAutoReview } from "@/lib/document-intelligence/auto-review-runner";
+import { kickDocumentPreviews } from "@/lib/document-intelligence/preview-ensure";
 import { createClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -164,6 +165,7 @@ export async function POST(
       // Don't fail the request
     }
 
+    kickDocumentPreviews(publicUrl, file.type || null);
     kickDocumentAutoReview();
     return NextResponse.json({ 
       success: true,

@@ -6,6 +6,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getCurrentOrg } from "@/lib/auth/org";
+import { evaluateDriverJobEligibility, firstBlockingReason } from "@/lib/eligibility/evaluate";
 
 const FALLBACK_ORG = "9a5caade-4791-4860-93b5-12b1c4fa9830";
 
@@ -52,6 +53,14 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         { error: "Only approved drivers can be added to premium" },
         { status: 400 }
+      );
+    }
+
+    const eligibility = await evaluateDriverJobEligibility(ctx.admin, { driverId });
+    if (!eligibility.ok) {
+      return NextResponse.json(
+        { error: firstBlockingReason(eligibility), code: "NOT_ELIGIBLE", eligibility },
+        { status: 409 }
       );
     }
 

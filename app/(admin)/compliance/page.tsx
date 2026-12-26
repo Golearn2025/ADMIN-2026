@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/common";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { QuickActions } from "@/components/compliance/quick-actions";
 import { COMPANY_LEGAL_NAME, LICENSED_VEHICLE_CAPACITY, TFL_OPERATOR_LICENCE } from "@/lib/compliance/company";
+import { formatUkDateTime } from "@/lib/utils/uk-date";
 
 type Overview = {
   drivers?: number;
@@ -29,6 +30,7 @@ type Capacity = {
 export default function ComplianceOverviewPage() {
   const [overview, setOverview] = useState<Overview | null>(null);
   const [capacity, setCapacity] = useState<Capacity | null>(null);
+  const [ineligible, setIneligible] = useState<Array<{ booking_id: string; booking_reference: string | null; scheduled_at: string | null; reasons: string[] }>>([]);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -40,6 +42,12 @@ export default function ComplianceOverviewPage() {
         setCapacity(payload.capacity || {});
       })
       .catch((err) => setError(err instanceof Error ? err.message : "Failed to load overview"));
+    void fetch("/api/admin/compliance/ineligible-bookings")
+      .then(async (response) => {
+        const payload = await response.json().catch(() => ({}));
+        if (response.ok) setIneligible(payload.bookings || []);
+      })
+      .catch(() => setIneligible([]));
   }, []);
 
   const cards = [
@@ -65,19 +73,54 @@ export default function ComplianceOverviewPage() {
         )}
         <QuickActions />
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {cards.map(([label, value]) => (
-            <Card key={label}>
-              <CardHeader className="p-4">
-                <CardTitle className="text-sm">{label}</CardTitle>
-              </CardHeader>
-              <CardContent className="p-4 pt-0 text-2xl font-bold">{value ?? "—"}</CardContent>
-            </Card>
-          ))}
+          {cards.map(([label, value]) => {
+            const href =
+              label === "Drivers" ? "/drivers" :
+              label === "Ready" ? "/drivers" :
+              label === "Expired" ? "/documents?filter=expired" :
+              label === "Verification open" ? "/documents?filter=needs_review" :
+              label === "Open complaints" ? "/compliance/complaints" :
+              label === "Open lost & found" ? "/compliance/lost-found" :
+              label === "Open incidents" ? "/compliance/incidents" :
+              "/compliance/vehicles";
+            return (
+              <Link key={label} href={href}>
+                <Card>
+                  <CardHeader className="p-4">
+                    <CardTitle className="text-sm">{label}</CardTitle>
+                  </CardHeader>
+                  <CardContent className="p-4 pt-0 text-2xl font-bold">{value ?? "—"}</CardContent>
+                </Card>
+              </Link>
+            );
+          })}
+        </div>
+        <div className="rounded-lg border border-border bg-card p-4">
+          <h2 className="text-sm font-semibold">Future bookings needing a new driver</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            These upcoming journeys stay assigned. They are flagged because the current driver is no longer eligible.
+          </p>
+          {ineligible.length === 0 ? (
+            <p className="mt-3 text-sm text-muted-foreground">No future bookings are flagged.</p>
+          ) : (
+            <div className="mt-3 space-y-2">
+              {ineligible.map((booking) => (
+                <Link
+                  key={booking.booking_id}
+                  href="/bookings"
+                  className="block rounded-md border border-border p-3 text-sm hover:bg-muted"
+                >
+                  <p className="font-medium">{booking.booking_reference || "Booking"}</p>
+                  <p className="text-muted-foreground">{booking.scheduled_at ? formatUkDateTime(booking.scheduled_at) : "Time not set"}</p>
+                  {booking.reasons[0] && <p className="mt-1 break-words">{booking.reasons[0]}</p>}
+                </Link>
+              ))}
+            </div>
+          )}
         </div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {[
-            ["/compliance/documents", "Document Intelligence"],
-            ["/compliance/verification", "Licence Verification"],
+            ["/documents", "Documents"],
             ["/compliance/drivers", "Driver Register"],
             ["/compliance/vehicles", "Vehicle Register"],
             ["/reports", "Reports Centre"],

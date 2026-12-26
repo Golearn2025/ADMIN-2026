@@ -29,7 +29,7 @@ export const OCR_DOCUMENT_TYPES = [
   "operator_licence",
 ] as const;
 
-export type MatchStatus = "match" | "mismatch" | "accepted" | "not_checked";
+export type MatchStatus = "match" | "mismatch" | "accepted" | "not_checked" | "missing";
 
 export type DocumentEntityType = "driver_document" | "vehicle_document" | "operator_licence";
 
@@ -86,6 +86,8 @@ export type DocumentComplianceRecord = {
   extractedAt: string | null;
   sourceDocumentId: string | null;
   ocrConfidence: number | null;
+  classificationMismatch?: boolean;
+  classifiedAs?: string | null;
   motDue?: MotOperatorDue | null;
   autoReviewStatus?: string | null;
   autoReviewReason?: string | null;

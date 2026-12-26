@@ -4,6 +4,7 @@ export type DriverFilterTab =
   | "all"
   | "pending"
   | "approved"
+  | "incomplete"
   | "ready"
   | "cannot_work"
   | "suspended"
@@ -48,18 +49,31 @@ export function isApprovedDriver(driver: Driver): boolean {
  * Pending Review — șoferi neactivați / în așteptarea deciziei admin.
  * NU include șoferi deja is_approved (chiar dacă onboarding_status e încă „review”).
  */
+export function isDraftApplication(driver: Driver): boolean {
+  if (TERMINAL_STATUSES.has(driver.status) || isApprovedDriver(driver)) return false;
+  return driver.status === "draft" || driver.onboarding_status === "draft";
+}
+
 export function isPendingReview(driver: Driver): boolean {
   if (TERMINAL_STATUSES.has(driver.status)) return false;
-  if (isApprovedDriver(driver)) return false;
+  if (isApprovedDriver(driver) || isDraftApplication(driver)) return false;
 
   return (
     driver.status === "pending_review" ||
     driver.status === "pending_approval" ||
-    driver.status === "draft" ||
     driver.onboarding_status === "review" ||
-    driver.onboarding_status === "submitted" ||
-    !driver.is_approved ||
-    !driver.is_active
+    driver.onboarding_status === "submitted"
+  );
+}
+
+export function isIncompleteDriver(driver: Driver): boolean {
+  if (TERMINAL_STATUSES.has(driver.status)) return false;
+  return (
+    isDraftApplication(driver) ||
+    isCannotWork(driver) ||
+    isMissingDocuments(driver) ||
+    isExpiredDocuments(driver) ||
+    driver.compliance_status === "no_vehicle"
   );
 }
 
@@ -131,6 +145,8 @@ export function filterDriversByTab(
       return drivers.filter(isPendingReview);
     case "approved":
       return drivers.filter(isApprovedDriver);
+    case "incomplete":
+      return drivers.filter(isIncompleteDriver);
     case "ready":
       return drivers.filter(isReadyToWork);
     case "cannot_work":
@@ -157,6 +173,7 @@ export function countDriversByTab(drivers: Driver[]) {
     all: drivers.length,
     pending: drivers.filter(isPendingReview).length,
     approved: drivers.filter(isApprovedDriver).length,
+    incomplete: drivers.filter(isIncompleteDriver).length,
     ready: drivers.filter(isReadyToWork).length,
     cannot_work: drivers.filter(isCannotWork).length,
     suspended: drivers.filter(isSuspendedDriver).length,

@@ -47,6 +47,9 @@ export function parseDocumentText(
     setIfPresent(fields, "surname", capture(source, /surname[:\s]+([A-Za-z '-]+)/i));
     setIfPresent(fields, "date_of_birth", parseUkDate(capture(source, /date of birth[:\s]+([0-9\/.\-]+)/i)));
     setIfPresent(fields, "address", capture(source, /address[:\s]+(.+)/i));
+    setIfPresent(fields, "postcode", capture(source, /\b([A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2})\b/i));
+    setIfPresent(fields, "issuing_authority", /dvla/i.test(source) ? "DVLA" : null);
+    setIfPresent(fields, "categories", capture(source, /(?:categor(?:y|ies)|entitlement)[:\s]+([A-Z0-9, /]+)/i));
     setIfPresent(fields, "issue_date", dateAfter(source, /issue(?:d)?\s*date/i));
     setIfPresent(fields, "expiry_date", dateAfter(source, /expir(?:y|es|ation)\s*date/i));
     applyUkPhotocardFields(source, fields);
@@ -62,7 +65,10 @@ export function parseDocumentText(
     );
     setIfPresent(fields, "vehicle_make", capture(source, /(?:manufacturer'?s\s+)?make[:\s]+([A-Za-z0-9 -]+)/i));
     setIfPresent(fields, "vehicle_model", capture(source, /(?:manufacturer'?s\s+)?model[:\s]+([A-Za-z0-9 -]+)/i));
+    setIfPresent(fields, "vehicle_colour", capture(source, /colou?r[:\s]+([A-Za-z]+)/i));
+    setIfPresent(fields, "passenger_capacity", capture(source, /(?:passenger|seating)\s*(?:capacity|seats?)[:\s]+(\d+)/i));
     setIfPresent(fields, "issue_date", dateAfter(source, /(?:issue(?:d)?\s*date|date of issue|date of grant|start date)/i));
+    setIfPresent(fields, "licence_start_date", dateAfter(source, /(?:licence\s*)?start date/i));
     setIfPresent(fields, "expiry_date", dateAfter(source, /expir(?:y|es|ation)\s*date/i));
   }
 
@@ -80,6 +86,8 @@ export function parseDocumentText(
     setIfPresent(fields, "vehicle_make", fields.vehicle_make || capture(source, /make[:\s]+([A-Za-z0-9 -]+)/i));
     setIfPresent(fields, "vehicle_model", fields.vehicle_model || capture(source, /model[:\s]+([A-Za-z0-9 -]+)/i));
     setIfPresent(fields, "vehicle_colour", fields.vehicle_colour || capture(source, /colou?r[:\s]+([A-Za-z]+)/i));
+    setIfPresent(fields, "year_of_manufacture", capture(source, /(?:year of manufacture|year)[:\s]+(\d{4})/i));
+    setIfPresent(fields, "fuel_type", capture(source, /fuel(?: type)?[:\s]+([A-Za-z]+)/i));
     setIfPresent(fields, "keeper_name", fields.keeper_name || capture(source, /^keeper[:\s]+([A-Za-z][A-Za-z '-]+)$/im));
     setIfPresent(fields, "keeper_address", fields.keeper_address || capture(source, /^address[:\s]+(.+)$/im));
   }

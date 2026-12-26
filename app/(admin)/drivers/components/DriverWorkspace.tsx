@@ -165,7 +165,7 @@ export function DriverWorkspace({
         {/* Hero Section */}
         <DriverDetailHeader driver={driver} onRefresh={onRefresh} />
 
-      {/* Documents Summary — driver + car papers + car photos */}
+      {/* Documents Summary — driver + car papers; car photos optional */}
       {documentsSummary && (
         <CompactDocumentsSummary
           totalRequired={documentsSummary.totalRequired}
@@ -214,6 +214,8 @@ export function DriverWorkspace({
           <TabsContent value="documents">
             <DriverDocumentsTab 
               driverId={driver.id}
+              driverName={driver.full_name || null}
+              phone={driver.phone || null}
               profilePhotoUrl={driver.profile_photo_url}
               profilePhotoStatus={driver.profile_photo_status || "pending"}
               profilePhotoReviewedBy={driver.profile_photo_reviewed_by}

@@ -26,6 +26,8 @@ import { useDocumentCompliance } from "@/lib/document-intelligence/hooks/useDocu
 import type { FieldComparison } from "@/lib/document-intelligence/types";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
+import { UnifiedDocumentReview } from "@/components/document-review/UnifiedDocumentReview";
+import type { DocumentComplianceRecord } from "@/lib/document-intelligence/types";
 
 function isVehiclePhotoDoc(doc: VehicleDocument): boolean {
   return Boolean(VEHICLE_PHOTO_LABELS[doc.document_type]);
@@ -79,6 +81,8 @@ function vehicleLabel(v: DocumentsVehicle): string {
 
 interface DriverDocumentsTabProps {
   driverId: string;
+  driverName?: string | null;
+  phone?: string | null;
   profilePhotoUrl: string | null;
   profilePhotoStatus: "pending" | "approved" | "rejected";
   profilePhotoReviewedBy?: string | null;
@@ -98,6 +102,8 @@ interface DriverDocumentsTabProps {
 
 export function DriverDocumentsTab({ 
   driverId,
+  driverName = null,
+  phone = null,
   profilePhotoUrl,
   profilePhotoStatus,
   profilePhotoReviewedBy,
@@ -131,6 +137,7 @@ export function DriverDocumentsTab({
     entityType: "driver" | "vehicle";
   } | null>(null);
   const [selectedVehicleId, setSelectedVehicleId] = useState<string | null>(null);
+  const [reviewRecord, setReviewRecord] = useState<DocumentComplianceRecord | null>(null);
   
   const { toast } = useToast();
   const actions = useDriverActions({ onSuccess: onRefresh });
@@ -320,11 +327,16 @@ export function DriverDocumentsTab({
     }
     
     const entityType = documentEntityType(doc);
+    const record = compliance.data?.documents.find((item) => item.documentId === doc.id);
+    if (record) {
+      setReviewRecord(record);
+      return;
+    }
     const previewUrl = documentPreviewHref({
       entityType,
       documentId: doc.id,
       fileUrl: doc.file_url,
-      size: "preview",
+      size: "full",
     });
     window.open(previewUrl || doc.file_url, "_blank");
   };
@@ -863,6 +875,21 @@ export function DriverDocumentsTab({
         onSave={handleSaveLicence}
         isProcessing={actions.isProcessing}
       />
+      {reviewRecord && (
+        <UnifiedDocumentReview
+          driverId={driverId}
+          driverName={driverName}
+          phone={phone}
+          record={reviewRecord}
+          queue={compliance.data?.documents || []}
+          onClose={() => setReviewRecord(null)}
+          onApprovedNext={(next) => {
+            setReviewRecord(next);
+            onRefresh();
+            void compliance.reload();
+          }}
+        />
+      )}
     </div>
   );
 }

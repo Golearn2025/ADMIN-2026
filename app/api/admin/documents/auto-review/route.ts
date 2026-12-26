@@ -1,13 +1,10 @@
 import { requireDocumentStaff } from "@/lib/auth/document-staff";
-import {
-  kickDocumentAutoReview,
-  processDocumentAutoReviewQueue,
-} from "@/lib/document-intelligence/auto-review-runner";
+import { kickDocumentAutoReview } from "@/lib/document-intelligence/auto-review-runner";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { NextResponse } from "next/server";
 
 export const runtime = "nodejs";
-export const maxDuration = 180;
+export const maxDuration = 30;
 
 export async function GET() {
   const staff = await requireDocumentStaff();
@@ -33,6 +30,5 @@ export async function POST() {
   const staff = await requireDocumentStaff();
   if (!staff.ok) return staff.response;
   kickDocumentAutoReview();
-  const result = await processDocumentAutoReviewQueue(1);
-  return NextResponse.json(result);
+  return NextResponse.json({ queued: true });
 }

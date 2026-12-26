@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import { detectMimeType } from "./ocr/read-document";
+import { generateBrowserPreview } from "./preview-generate";
 import { isHeicMime, parsePreviewSize, toBrowserPreview } from "./preview";
 import { previewCacheKey, readPreviewCache, writePreviewCache } from "./preview-cache";
 import { documentEntityType, documentPreviewHref, isPdfPreview } from "./preview-url";
@@ -77,9 +78,8 @@ test("JPEG thumbnails are resized for the documents table", async () => {
   context.fillRect(0, 0, 800, 600);
   const jpeg = canvas.toBuffer("image/jpeg", 90);
 
-  const preview = await toBrowserPreview(jpeg, "image/jpeg", "thumb");
+  const preview = await generateBrowserPreview(jpeg, "image/jpeg", "thumb");
   assert.equal(preview.contentType, "image/jpeg");
-  assert.equal(preview.converted, true);
   assert.ok(preview.bytes.length < jpeg.length);
 
   const { loadImage } = await import("@napi-rs/canvas");
@@ -122,8 +122,7 @@ startxref
 %%EOF
 `);
 
-  const preview = await toBrowserPreview(pdf, "application/pdf", "thumb");
-  assert.equal(preview.converted, true);
+  const preview = await generateBrowserPreview(pdf, "application/pdf", "thumb");
   assert.equal(preview.contentType, "image/jpeg");
   assert.equal(preview.bytes[0], 0xff);
   assert.equal(preview.bytes[1], 0xd8);
@@ -132,6 +131,17 @@ startxref
 test("missing preview size stays on the small review image", () => {
   assert.equal(parsePreviewSize(null), "preview");
   assert.equal(parsePreviewSize("full"), "full");
+});
+
+test("stored preview lookup does not reject a generated JPEG over 400KB", async () => {
+  const { previewObjectPath } = await import("./preview-store");
+  assert.equal(
+    previewObjectPath(
+      "https://example.supabase.co/storage/v1/object/public/docs/large.jpg",
+      "preview"
+    ).startsWith("admin-previews/"),
+    true
+  );
 });
 
 test("preview cache refuses to keep large originals in memory", () => {

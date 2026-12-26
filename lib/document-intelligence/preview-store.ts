@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { parseStorageObject } from "./ocr/download-document";
 
@@ -7,19 +8,60 @@ export function previewObjectPath(fileUrl: string, size: string) {
   return `admin-previews/${hash}.jpg`;
 }
 
-export async function readStoredPreview(fileUrl: string, size: string) {
+async function storedPreviewExists(signedUrl: string) {
+  const ranged = await fetch(signedUrl, {
+    method: "GET",
+    headers: { Range: "bytes=0-0" },
+  });
+  if (ranged.ok || ranged.status === 206) return true;
+  if (ranged.status === 400 || ranged.status === 405 || ranged.status === 416) {
+    const full = await fetch(signedUrl, { method: "GET" });
+    return full.ok;
+  }
+  return false;
+}
+
+export async function createSignedStoredPreviewUrl(
+  fileUrl: string,
+  size: string,
+  expiresIn = 60
+): Promise<string | null> {
   const admin = createAdminClient();
   const source = parseStorageObject(fileUrl);
   if (!admin || !source) return null;
 
+  const objectPath = previewObjectPath(fileUrl, size);
   const { data, error } = await admin.storage
     .from(source.bucket)
-    .download(previewObjectPath(fileUrl, size));
-  if (error || !data) return null;
+    .createSignedUrl(objectPath, expiresIn);
+  if (error || !data?.signedUrl) return null;
+  if (!(await storedPreviewExists(data.signedUrl))) return null;
+  return data.signedUrl;
+}
 
-  const bytes = Buffer.from(await data.arrayBuffer());
-  if (bytes.length === 0 || bytes.length > 400 * 1024) return null;
-  return { bytes, contentType: "image/jpeg" };
+export async function writeStoredPreviewFile(
+  fileUrl: string,
+  size: string,
+  outputPath: string
+) {
+  const admin = createAdminClient();
+  const source = parseStorageObject(fileUrl);
+  if (!admin || !source) {
+    throw new Error("Document preview could not be stored");
+  }
+
+  const bytes = await readFile(outputPath);
+  if (bytes.length === 0) {
+    throw new Error("Document preview is empty");
+  }
+
+  const { error } = await admin.storage
+    .from(source.bucket)
+    .upload(previewObjectPath(fileUrl, size), bytes, {
+      contentType: "image/jpeg",
+      upsert: true,
+    });
+  if (error) throw new Error(error.message);
 }
 
 export async function writeStoredPreview(
@@ -29,14 +71,15 @@ export async function writeStoredPreview(
 ) {
   const admin = createAdminClient();
   const source = parseStorageObject(fileUrl);
-  if (!admin || !source) return;
+  if (!admin || !source) {
+    throw new Error("Document preview could not be stored");
+  }
 
-  try {
-    await admin.storage.from(source.bucket).upload(previewObjectPath(fileUrl, size), bytes, {
+  const { error } = await admin.storage
+    .from(source.bucket)
+    .upload(previewObjectPath(fileUrl, size), bytes, {
       contentType: "image/jpeg",
       upsert: true,
     });
-  } catch {
-    // The generated preview can still be served if storage write fails.
-  }
+  if (error) throw new Error(error.message);
 }

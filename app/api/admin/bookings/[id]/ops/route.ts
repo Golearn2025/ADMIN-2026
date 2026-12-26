@@ -10,6 +10,8 @@ import { ADMIN_STATUS_OPTIONS } from "@/lib/bookings/admin-ops";
 import { logBookingAdminActivity } from "@/lib/bookings/log-admin-activity";
 import { createStripeAddonInvoice } from "@/lib/bookings/create-stripe-addon-invoice";
 import { londonLocalToUtcIso } from "@/lib/utils/london-datetime";
+import { evaluateDriverJobEligibility, firstBlockingReason } from "@/lib/eligibility/evaluate";
+import { writeBookingJourneySnapshot } from "@/lib/compliance/write-journey-snapshot";
 
 const OPS_ACTIONS = [
   "assign",
@@ -180,6 +182,22 @@ export async function POST(
         return NextResponse.json({ success: false, error: "Driver not found" }, { status: 404 });
       }
 
+      const eligibility = await evaluateDriverJobEligibility(admin, {
+        driverId,
+        legId: mainLeg?.id ?? null,
+      });
+      if (!eligibility.ok) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: firstBlockingReason(eligibility),
+            code: "NOT_ELIGIBLE",
+            eligibility,
+          },
+          { status: 409 }
+        );
+      }
+
       const { data: vehicle } = await admin
         .from("vehicles")
         .select("id, plate, make, model")
@@ -205,6 +223,14 @@ export async function POST(
           })
           .eq("id", leg.id);
       }
+
+      await writeBookingJourneySnapshot(admin, {
+        bookingId,
+        organizationId: booking.organization_id,
+        reason: actionType,
+        actorUserId: actor.actorUserId ?? null,
+        actorName: actor.actorName ?? null,
+      }).catch(() => null);
 
       await logBookingAdminActivity(admin, {
         bookingId,

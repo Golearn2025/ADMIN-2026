@@ -96,7 +96,7 @@ export function CompactDocumentsSummary({
         Activation package:{" "}
         <span className="font-medium text-foreground">{totalRequired} required</span>
         {" = "}
-        {driverRequired} driver docs + {vehiclePaperRequired} car docs + {vehiclePhotoRequired} car photos
+        {driverRequired} driver docs + {vehiclePaperRequired} car docs
         {vehicles === 0 ? " · no vehicle yet (car slots count as missing)" : ""}
         {" · "}
         <span className="font-medium text-foreground">
@@ -108,9 +108,9 @@ export function CompactDocumentsSummary({
       <p className="mb-4 text-center text-xs text-muted-foreground sm:text-left">
         Car photos:{" "}
         <span className="font-medium text-foreground">
-          {vehiclePhotosUploaded}/{vehiclePhotoRequired} uploaded
+          {vehiclePhotosUploaded} uploaded
         </span>
-        {vehiclePhotosMissing > 0 ? ` · ${vehiclePhotosMissing} missing` : " · complete"}
+        {" · optional"}
       </p>
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
@@ -119,7 +119,7 @@ export function CompactDocumentsSummary({
           iconClass="bg-blue-500/10 text-blue-500"
           label="Total required"
           value={totalRequired}
-          sub="driver + car + photos"
+          sub="driver + car papers"
         />
         <StatCard
           icon={CheckCircle}

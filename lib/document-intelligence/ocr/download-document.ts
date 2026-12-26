@@ -1,5 +1,5 @@
 import { createWriteStream } from "node:fs";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
@@ -29,10 +29,12 @@ export function parseStorageObject(fileUrl: string): { bucket: string; path: str
 export function isAllowedDocumentUrl(fileUrl: string) {
   try {
     const url = new URL(fileUrl);
+    if (!url.pathname.includes("/storage/v1/object/")) return false;
+    if (url.protocol === "https:" && url.hostname.endsWith(".supabase.co")) return true;
+    if (process.env.NODE_ENV === "production") return false;
     return (
-      url.protocol === "https:" &&
-      url.hostname.endsWith(".supabase.co") &&
-      url.pathname.includes("/storage/v1/object/")
+      url.protocol === "http:" &&
+      (url.hostname === "127.0.0.1" || url.hostname === "localhost")
     );
   } catch {
     return false;
@@ -87,10 +89,39 @@ export async function downloadDocumentBytes(fileUrl: string): Promise<Buffer> {
   }
 }
 
+async function streamResponseToFile(response: Response, filePath: string): Promise<number> {
+  const length = Number(response.headers.get("content-length") || 0);
+  if (length > MAX_DOCUMENT_BYTES) throw new Error("Document file is too large to scan");
+  if (!response.body) throw new Error("Document file could not be downloaded");
+
+  await pipeline(Readable.fromWeb(response.body as never), createWriteStream(filePath));
+  const { stat } = await import("node:fs/promises");
+  const info = await stat(filePath);
+  if (info.size > MAX_DOCUMENT_BYTES) throw new Error("Document file is too large to scan");
+  return info.size;
+}
+
 export async function downloadDocumentToFile(fileUrl: string, filePath: string): Promise<number> {
-  const bytes = await downloadDocumentBytes(fileUrl);
-  await writeFile(filePath, bytes);
-  return bytes.length;
+  if (!isAllowedDocumentUrl(fileUrl)) {
+    throw new Error("Document file location is not allowed");
+  }
+
+  const signedUrl = await createSignedDocumentUrl(fileUrl, 60);
+  const response = await fetch(signedUrl || fileUrl);
+  if (!response.ok) throw new Error("Document file could not be downloaded");
+  return streamResponseToFile(response, filePath);
+}
+
+export async function readDocumentHeader(filePath: string, length = 32): Promise<Buffer> {
+  const { open } = await import("node:fs/promises");
+  const handle = await open(filePath, "r");
+  try {
+    const bytes = Buffer.alloc(length);
+    const result = await handle.read(bytes, 0, length, 0);
+    return bytes.subarray(0, result.bytesRead);
+  } finally {
+    await handle.close();
+  }
 }
 
 export async function createSignedDocumentUrl(fileUrl: string, expiresIn = 60): Promise<string | null> {

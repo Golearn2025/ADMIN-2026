@@ -34,8 +34,9 @@ export function normalizeLicenceAuthority(
 
   const looksLikeCouncil =
     raw.length <= 40 &&
+    raw.split(/\s+/).length >= 2 &&
     /^[A-Za-z][A-Za-z .'-]+$/.test(raw) &&
-    !/\b(the|this|please|licence|vehicle|holder|note|following)\b/i.test(raw);
+    !/\b(the|this|please|licence|vehicle|holder|note|following|further|important)\b/i.test(raw);
   if (looksLikeCouncil) return "Other";
 
   return "unclear";
@@ -79,6 +80,7 @@ export function readableLicenceAuthority(
     return bucket;
   }
   if (bucket === "Other") return raw;
+  if (/council|borough|district/i.test(raw) && raw.length <= 40) return raw;
   return null;
 }
 
@@ -89,7 +91,7 @@ export function authorityMatchStatus(
   const readableExtracted = readableLicenceAuthority(extracted);
   if (!readableExtracted) return "not_checked";
   const readableDeclared = readableLicenceAuthority(declared) || String(declared || "").trim() || null;
-  if (!readableDeclared) return "mismatch";
+  if (!readableDeclared) return "not_checked";
   const left = normalizeLicenceAuthority(readableDeclared);
   const right = normalizeLicenceAuthority(readableExtracted);
   if (left === right && left !== "Other" && left !== "unclear" && left !== "missing") {

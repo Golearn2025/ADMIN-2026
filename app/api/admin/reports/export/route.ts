@@ -16,7 +16,7 @@ export async function GET(request: NextRequest) {
     const result = await runReport(staffResult.staff, {
       reportId: searchParams.get("reportId") || "",
       page: 1,
-      pageSize: 100,
+      pageSize: 1000,
       q: searchParams.get("q") || "",
       preset: searchParams.get("preset"),
       from: searchParams.get("from"),

@@ -127,11 +127,11 @@ export function ProfilePhotoCard({
   };
 
   return (
-    <div className="rounded-lg border border-border bg-card p-6">
-      <div className="flex items-start gap-6">
+    <div className="rounded-lg border border-border bg-card p-4 sm:p-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:gap-6">
         {/* Photo Preview */}
-        <div className="flex-shrink-0">
-          <div className="relative h-32 w-32 rounded-lg overflow-hidden border-2 border-border bg-muted">
+        <div className="w-full shrink-0 sm:w-auto">
+          <div className="relative mx-auto h-32 w-32 rounded-lg overflow-hidden border-2 border-border bg-muted sm:mx-0">
             {photoUrl ? (
               <img
                 src={photoUrl}
@@ -185,16 +185,16 @@ export function ProfilePhotoCard({
 
         {/* Info & Actions */}
         <div className="flex-1 min-w-0">
-          <div className="flex items-start justify-between gap-4 mb-4">
-            <div>
-              <h3 className="text-lg font-semibold text-foreground mb-1">
+          <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div className="min-w-0">
+              <h3 className="mb-1 text-lg font-semibold text-foreground">
                 Profile Photo
               </h3>
               <p className="text-sm text-muted-foreground">
                 Driver's profile picture for identification
               </p>
             </div>
-            {getStatusBadge()}
+            <div className="shrink-0">{getStatusBadge()}</div>
           </div>
 
           {/* Review Info */}
@@ -225,7 +225,7 @@ export function ProfilePhotoCard({
           {status === "pending" && photoUrl && (
             <div className="space-y-3">
               {!showRejectInput ? (
-                <div className="flex items-center gap-2">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                   <Button
                     onClick={onApprove}
                     disabled={isProcessing || isSubmitting}

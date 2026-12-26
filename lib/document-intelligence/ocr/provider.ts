@@ -5,6 +5,7 @@ export type OcrInput = {
   bytes: Buffer;
   mimeType: string;
   documentType: string;
+  filePath?: string;
 };
 
 export type OcrResult = {

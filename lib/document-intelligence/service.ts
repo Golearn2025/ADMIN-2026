@@ -1,3 +1,4 @@
+import { documentTypeMismatch } from "./classify";
 import { compareFieldLayers } from "./comparison";
 import { encryptSensitiveValue } from "./crypto";
 import {
@@ -38,7 +39,7 @@ import type {
   StructuredFields,
 } from "./types";
 import { parseDvlaCheckCode, parseStructuredFields } from "./validation";
-import { downloadDocumentBytes } from "./ocr/download-document";
+import { downloadDocumentToFile, readDocumentHeader } from "./ocr/download-document";
 import { withHeavyWorkSlot } from "./preview-queue";
 import {
   authorityMatchStatus,
@@ -234,6 +235,12 @@ function buildRecord(input: {
       const value = raw == null ? NaN : Number(raw);
       return Number.isFinite(value) ? value : null;
     })(),
+    classificationMismatch:
+      (input.extractedRow?.fields as Record<string, unknown> | undefined)?._classification_mismatch === "true",
+    classifiedAs:
+      typeof (input.extractedRow?.fields as Record<string, unknown> | undefined)?._classified_as === "string"
+        ? String((input.extractedRow?.fields as Record<string, unknown>)._classified_as)
+        : null,
   };
 }
 
@@ -873,14 +880,26 @@ export async function scanDocumentOcr(
 
   try {
     const recognized = await withHeavyWorkSlot(async () => {
-      const bytes = await downloadDocumentBytes(fileUrl);
-      const mimeType = detectMimeType(bytes, document.mime_type);
-      const provider = createOcrProvider();
-      return provider.recognize({
-        bytes,
-        mimeType,
-        documentType: input.documentType,
-      });
+      const { mkdtemp, rm } = await import("node:fs/promises");
+      const { tmpdir } = await import("node:os");
+      const { join } = await import("node:path");
+      const dir = await mkdtemp(join(tmpdir(), "vl-ocr-src-"));
+      const filePath = join(dir, "document.bin");
+      try {
+        await downloadDocumentToFile(fileUrl, filePath);
+        const header = await readDocumentHeader(filePath);
+        const mimeType = detectMimeType(header, document.mime_type);
+        const bytes = header;
+        const provider = createOcrProvider();
+        return await provider.recognize({
+          bytes,
+          mimeType,
+          documentType: input.documentType,
+          filePath,
+        });
+      } finally {
+        await rm(dir, { recursive: true, force: true });
+      }
     });
 
     if (recognized.skipped) {
@@ -895,10 +914,13 @@ export async function scanDocumentOcr(
     }
 
     const extracted = parseDocumentText(input.documentType, recognized.text);
+    const classification = documentTypeMismatch(input.documentType, recognized.text);
     const extractedWithMeta = {
       ...extracted,
       _ocr_confidence:
         recognized.confidence == null ? null : recognized.confidence.toFixed(4),
+      _classification_mismatch: classification.mismatch ? "true" : "false",
+      _classified_as: classification.likelyType,
     };
     await upsertFieldSet(supabase, {
       organization_id: driver.organization_id,

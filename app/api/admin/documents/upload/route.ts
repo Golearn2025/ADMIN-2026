@@ -8,6 +8,7 @@ import {
   requireVehicleDocumentScope,
 } from "@/lib/auth/document-staff";
 import { kickDocumentAutoReview } from "@/lib/document-intelligence/auto-review-runner";
+import { kickDocumentPreviews } from "@/lib/document-intelligence/preview-ensure";
 
 /**
  * Upload a new (or replace-by-type) driver/vehicle document from All Documents.
@@ -130,10 +131,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Document file is too large" }, { status: 400 });
     }
 
-    const bytes = Buffer.from(await file.arrayBuffer());
     const { error: uploadError } = await admin.storage
       .from(bucket)
-      .upload(filePath, bytes, {
+      .upload(filePath, file, {
         contentType: file.type || "application/octet-stream",
         upsert: true,
       });
@@ -141,7 +141,7 @@ export async function POST(request: NextRequest) {
     if (uploadError) {
       // fallback bucket name used in replace-document
       const altBucket = "documents";
-      const retry = await admin.storage.from(altBucket).upload(filePath, bytes, {
+      const retry = await admin.storage.from(altBucket).upload(filePath, file, {
         contentType: file.type || "application/octet-stream",
         upsert: true,
       });
@@ -176,6 +176,7 @@ export async function POST(request: NextRequest) {
       if (error) {
         return NextResponse.json({ error: error.message }, { status: 500 });
       }
+      kickDocumentPreviews(fileUrl, file.type || null);
       kickDocumentAutoReview();
       return NextResponse.json({ ok: true, id: existingId, replaced: true });
     }
@@ -212,6 +213,7 @@ export async function POST(request: NextRequest) {
       if (error) {
         return NextResponse.json({ error: error.message }, { status: 500 });
       }
+      kickDocumentPreviews(fileUrl, file.type || null);
       kickDocumentAutoReview();
       return NextResponse.json({ ok: true, id: existing.id, replaced: true });
     }
@@ -250,6 +252,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: insertError.message }, { status: 500 });
     }
 
+    kickDocumentPreviews(fileUrl, file.type || null);
     kickDocumentAutoReview();
     return NextResponse.json({ ok: true, id: inserted.id, replaced: false });
   } catch (error) {

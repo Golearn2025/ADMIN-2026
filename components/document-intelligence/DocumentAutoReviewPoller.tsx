@@ -4,6 +4,7 @@ import { useEffect } from "react";
 
 export function DocumentAutoReviewPoller() {
   useEffect(() => {
+    if (process.env.NEXT_PUBLIC_DISABLE_AUTO_REVIEW === "1") return;
     let cancelled = false;
 
     const tick = async () => {

@@ -119,7 +119,7 @@ export function DocumentDetailsPanel({
               entityType: record.entityType,
               documentId: record.documentId,
               fileUrl: record.fileUrl,
-              size: "preview",
+              size: "full",
             }) ?? record.fileUrl
           }
           target="_blank"

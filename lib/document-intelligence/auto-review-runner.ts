@@ -11,6 +11,7 @@ import {
   saveDeclaredFields,
   scanDocumentOcr,
 } from "./service";
+import { kickDocumentPreviews } from "./preview-ensure";
 import type { DocumentEntityType, StructuredFields } from "./types";
 
 type ReviewJob = {
@@ -182,6 +183,7 @@ export async function reviewScannedDocument(
     knownSurname: record.fields.find((field) => field.key === "surname")?.confirmed || null,
     knownDateOfBirth: record.fields.find((field) => field.key === "date_of_birth")?.confirmed || null,
     vehiclePlate: vehicleRow?.license_plate || vehiclesPlate,
+    classificationMismatch: record.classificationMismatch === true,
     driverAuthority: bestRecordField(pco, "issuing_authority"),
     vehicleAuthority: bestRecordField(vehicle, "issuing_authority"),
     firstRegistrationDate: bestRecordField(v5c, "first_registration_date"),
@@ -292,6 +294,9 @@ export async function processDocumentAutoReviewQueue(limit = 1) {
         await finishJob(supabase, job.id, "skipped", "The document is no longer pending.");
         continue;
       }
+
+      kickDocumentPreviews(document.file_url);
+
       if (!isAutoReviewDocumentType(job.document_type)) {
         await finishJob(supabase, job.id, "skipped", "This document type stays on manual review.");
         continue;
@@ -343,6 +348,7 @@ export async function processDocumentAutoReviewQueue(limit = 1) {
 }
 
 export function kickDocumentAutoReview() {
+  if (process.env.DISABLE_AUTO_REVIEW === "1") return;
   const state = runnerState();
   if (state.running) return;
   state.running = true;
