@@ -8,8 +8,8 @@ import { assertOcrDocumentAllowed, type OcrProvider, type OcrResult } from "./pr
 import { prepareImageForOcr } from "./prepare-document";
 import {
   detectMimeType,
-  extractPdfText,
-  extractPdfTextFromFile,
+  extractPdfPageTexts,
+  extractPdfPageTextsFromFile,
   getPdfPageCount,
   getPdfPageCountFromFile,
   isImageMime,
@@ -129,72 +129,97 @@ export function stopRapidOcrWorker() {
   waiting.length = 0;
 }
 
-export const rapidOcrProvider: OcrProvider = {
-  id: "rapidocr-ppocrv6",
-  supports(documentType: string, mimeType: string) {
-    return (
-      isOcrSupportedDocumentType(documentType) &&
-      (isImageMime(mimeType) || mimeType === "application/pdf")
-    );
-  },
-  async recognize(input): Promise<OcrResult> {
-    assertOcrDocumentAllowed(input.documentType);
+const SHADOW_OCR_TYPES = new Set([
+  "pco_licence",
+  "driving_licence",
+  "phv_licence",
+  "insurance_certificate",
+  "mot_certificate",
+  "v5c_logbook",
+  "operator_licence",
+  "electronic_counterpart",
+  "hire_agreement",
+]);
+
+export async function recognizeShadowDocument(input: {
+  bytes: Buffer;
+  mimeType: string;
+  documentType: string;
+  filePath?: string;
+}): Promise<OcrResult> {
+  if (!SHADOW_OCR_TYPES.has(input.documentType)) {
+    throw new Error(`Shadow OCR is not allowed for document type ${input.documentType}`);
+  }
+  return recognizePrepared(input);
+}
+
+async function recognizePrepared(input: {
+  bytes: Buffer;
+  mimeType: string;
+  documentType: string;
+  filePath?: string;
+}): Promise<OcrResult> {
     const mimeType = detectMimeType(input.bytes, input.mimeType);
 
     if (mimeType === "application/pdf") {
       const pageCount = input.filePath
         ? await getPdfPageCountFromFile(input.filePath)
         : await getPdfPageCount(input.bytes);
-      const nativeText = input.filePath
-        ? await extractPdfTextFromFile(input.filePath)
-        : await extractPdfText(input.bytes);
-      if (nativeText.replace(/\s+/g, " ").length >= 40) {
-        return {
-          providerId: "rapidocr-ppocrv6",
-          text: nativeText,
-          confidence: 1,
-          skipped: false,
-          reason: null,
-          pageCount,
-          pages: [
-            {
-              page: 1,
-              status: "EXTRACTED",
-              textLength: nativeText.length,
-              confidence: 1,
-              blank: false,
-              flags: ["native_pdf_text"],
-              error: null,
-            },
-          ],
-        };
-      }
+      const nativePages = input.filePath
+        ? await extractPdfPageTextsFromFile(input.filePath)
+        : await extractPdfPageTexts(input.bytes);
+      const limit = Math.min(pageCount, PDF_PAGE_SAFETY_LIMIT);
+      const needsOcr = Array.from({ length: limit }, (_, index) => {
+        const native = nativePages[index] || "";
+        return native.replace(/\s+/g, " ").length < 40;
+      }).some(Boolean);
 
-      const rendered = input.filePath
-        ? await renderPdfPageResultsFromFile(input.filePath, PDF_PAGE_SAFETY_LIMIT)
-        : await renderPdfPageResults(input.bytes, PDF_PAGE_SAFETY_LIMIT);
+      const rendered = needsOcr
+        ? input.filePath
+          ? await renderPdfPageResultsFromFile(input.filePath, PDF_PAGE_SAFETY_LIMIT)
+          : await renderPdfPageResults(input.bytes, PDF_PAGE_SAFETY_LIMIT)
+        : [];
+      const renderedByPage = new Map(rendered.map((page) => [page.page, page]));
       const texts: string[] = [];
       const scores: number[] = [];
       const pages: OcrPageEvidence[] = [];
-      for (const page of rendered) {
-        if (page.renderFailed || page.blank) {
+
+      for (let pageNumber = 1; pageNumber <= limit; pageNumber += 1) {
+        const native = nativePages[pageNumber - 1] || "";
+        if (native.replace(/\s+/g, " ").length >= 40) {
+          texts.push(`---PAGE ${pageNumber}---\n${native}`);
+          scores.push(1);
           pages.push({
-            page: page.page,
+            page: pageNumber,
+            status: "EXTRACTED",
+            textLength: native.length,
+            confidence: 1,
+            blank: false,
+            flags: ["native_pdf_text"],
+            error: null,
+          });
+          continue;
+        }
+
+        const page = renderedByPage.get(pageNumber);
+        if (!page || page.renderFailed || page.blank) {
+          pages.push({
+            page: pageNumber,
             status: "PROCESSING_ERROR",
             textLength: 0,
             confidence: null,
-            blank: page.blank,
-            flags: page.blank ? ["blank_render"] : ["render_failed"],
-            error: page.error,
+            blank: Boolean(page?.blank),
+            flags: page?.blank ? ["blank_render"] : ["render_failed"],
+            error: page?.error || "PDF page could not be rendered",
           });
           continue;
         }
         const recognized = await recognizeImage(page.bytes);
         const text = recognized.text.trim();
-        if (text) texts.push(text);
+        if (text) texts.push(`---PAGE ${pageNumber}---\n${text}`);
         if (recognized.confidence != null) scores.push(recognized.confidence);
         pages.push({
-          page: page.page,
+          page: pageNumber,
           status: text ? "EXTRACTED" : "UNREADABLE",
           textLength: text.length,
           confidence: recognized.confidence,
@@ -203,15 +228,16 @@ export const rapidOcrProvider: OcrProvider = {
           error: null,
         });
       }
-      if (pageCount > rendered.length) {
+
+      if (pageCount > limit) {
         pages.push({
-          page: rendered.length + 1,
+          page: limit + 1,
           status: "PROCESSING_ERROR",
           textLength: 0,
           confidence: null,
           blank: false,
           flags: ["page_limit"],
-          error: `PDF has ${pageCount} pages; OCR processed the first ${rendered.length}`,
+          error: `PDF has ${pageCount} pages; OCR processed the first ${limit}`,
         });
       }
       const usable = pages.some((page) => page.status === "EXTRACTED");
@@ -268,5 +294,18 @@ export const rapidOcrProvider: OcrProvider = {
         },
       ],
     };
+}
+
+export const rapidOcrProvider: OcrProvider = {
+  id: "rapidocr-ppocrv6",
+  supports(documentType: string, mimeType: string) {
+    return (
+      isOcrSupportedDocumentType(documentType) &&
+      (isImageMime(mimeType) || mimeType === "application/pdf")
+    );
+  },
+  async recognize(input): Promise<OcrResult> {
+    assertOcrDocumentAllowed(input.documentType);
+    return recognizePrepared(input);
   },
 };

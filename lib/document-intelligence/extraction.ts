@@ -4,7 +4,7 @@ import { normaliseComparable } from "./normalize";
 import { parseDocumentText } from "./parsers";
 import type { StructuredFields } from "./types";
 
-export const TEMPLATE_VERSION = "2026-12-27.2c";
+export const TEMPLATE_VERSION = "2026-12-28.3b";
 export const OCR_ENGINE_VERSION = "rapidocr-ppocrv6";
 
 export const EXTRACTION_STATUSES = [
@@ -47,7 +47,12 @@ export type DocumentExtraction = {
 const NOT_APPLICABLE: Record<string, string[]> = {
   "hertsmere-driver-certificate": [],
   "hertsmere-badge": ["issue_date", "forenames", "surname", "address"],
-  "tfl-driver-badge": ["issue_date", "address"],
+  "tfl-driver-badge": ["issue_date", "address", "forenames", "surname", "expiry_date"],
+  "reigate-banstead-driver": ["forenames", "surname"],
+  "surrey-heath-phv": ["vehicle_make", "vehicle_model", "vehicle_colour"],
+  "surrey-heath-driver": ["forenames", "surname", "address"],
+  "reigate-banstead-phv": ["vehicle_colour"],
+  "reigate-banstead-driver": ["forenames", "surname"],
 };
 
 function sourceLabelFor(key: string) {
@@ -65,8 +70,17 @@ function sourceLabelFor(key: string) {
 }
 
 function pageForEvidence(text: string, value: string | null) {
-  if (!value) return 1;
-  return text.toUpperCase().includes(value.toUpperCase()) ? 1 : 1;
+  if (!value) return null;
+  const needle = value.toUpperCase();
+  const pages = text.split(/---PAGE\s+(\d+)---/i);
+  if (pages.length > 1) {
+    for (let index = 1; index < pages.length; index += 2) {
+      const page = Number(pages[index]);
+      const body = pages[index + 1] || "";
+      if (body.toUpperCase().includes(needle)) return page;
+    }
+  }
+  return text.toUpperCase().includes(needle) ? 1 : null;
 }
 
 export function extractDocument(input: {

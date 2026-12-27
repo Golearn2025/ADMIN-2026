@@ -35,7 +35,9 @@ function limitationsClause(text: string) {
     return labelled[1];
   }
   const fallback = /(?:^|\n)\s*(?:\d+\.\s*)?limitations(?: as to use)?[:.\s]*([\s\S]{0,700})/i.exec(text);
-  return fallback?.[1] || labelled?.[1] || "";
+  if (fallback?.[1] || labelled?.[1]) return fallback?.[1] || labelled?.[1] || "";
+  const printedUse = /use for social[\s\S]{0,500}(?:private hire|public hire|hire and reward|hire or reward)[\s\S]{0,240}/i.exec(text);
+  return printedUse?.[0] || "";
 }
 
 export function evaluateHireAndReward(text: string): {

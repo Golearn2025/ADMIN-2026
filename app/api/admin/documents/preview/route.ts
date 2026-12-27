@@ -28,10 +28,11 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "Document preview is invalid" }, { status: 400 });
     }
 
-    const access = await requireDocumentAccess(
-      entityType === "driver_document" ? "driver" : "vehicle",
-      documentId
-    );
+    const requestedType = entityType === "driver_document" ? "driver" : "vehicle";
+    let access = await requireDocumentAccess(requestedType, documentId);
+    if (!access.ok && access.response.status === 404) {
+      access = await requireDocumentAccess(requestedType === "driver" ? "vehicle" : "driver", documentId);
+    }
     if (!access.ok) return access.response;
 
     const admin = createAdminClient();
@@ -40,11 +41,14 @@ export async function GET(request: NextRequest) {
     }
 
     const table = entityType === "driver_document" ? "driver_documents" : "vehicle_documents";
-    const { data, error } = await admin
-      .from(table)
-      .select("file_url, mime_type")
-      .eq("id", documentId)
-      .maybeSingle();
+    const fallbackTable = table === "driver_documents" ? "vehicle_documents" : "driver_documents";
+    const primary = await admin.from(table).select("file_url, mime_type").eq("id", documentId).maybeSingle();
+    const fallback =
+      primary.data?.file_url
+        ? primary
+        : await admin.from(fallbackTable).select("file_url, mime_type").eq("id", documentId).maybeSingle();
+    const data = fallback.data;
+    const error = primary.error || fallback.error;
 
     if (error) {
       return NextResponse.json({ error: "Document preview failed" }, { status: 500 });

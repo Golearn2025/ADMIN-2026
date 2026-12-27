@@ -57,6 +57,20 @@ export async function extractPdfText(bytes: Buffer): Promise<string> {
   return typeof result.text === "string" ? result.text.trim() : "";
 }
 
+export async function extractPdfPageTexts(bytes: Buffer): Promise<string[]> {
+  const result = await extractText(cloneBytes(bytes), { mergePages: false });
+  const pages = result.text as unknown;
+  if (Array.isArray(pages)) {
+    return pages.map((page) => String(page || "").trim());
+  }
+  return typeof pages === "string" && pages.trim() ? [pages.trim()] : [];
+}
+
+export async function extractPdfPageTextsFromFile(inputPath: string): Promise<string[]> {
+  const { readFile } = await import("node:fs/promises");
+  return extractPdfPageTexts(await readFile(inputPath));
+}
+
 export const PDF_PAGE_SAFETY_LIMIT = 20;
 
 export type RenderedPdfPage = {

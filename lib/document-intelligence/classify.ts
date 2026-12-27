@@ -137,6 +137,7 @@ const RULES: Rule[] = [
       /licensed london\s+private hire driver/i,
       /private hire driver badge/i,
       /driver badge/i,
+      /badge to be worn when working/i,
     ],
   },
   {
@@ -146,7 +147,9 @@ const RULES: Rule[] = [
     patterns: [
       /private hire vehicle licence/i,
       /to act as a private hire vehicle/i,
-      /licence for private hire/i,
+      /licence for private hire vehicle/i,
+      /licence for private hire(?!\s+driver)/i,
+      /\b\d{2}\/\d+\/PHV\b/i,
       /restricted private hire vehicle/i,
       /this licence authorises the vehicle/i,
     ],
@@ -157,6 +160,7 @@ const RULES: Rule[] = [
     weight: 3,
     patterns: [
       /private hire driver licence/i,
+      /licence for private hire driver/i,
       /to act as a private hire(?: vehicle)? driver/i,
       /licensed driver on the tfl/i,
       /private hire driver/i,
@@ -166,7 +170,7 @@ const RULES: Rule[] = [
     type: "hire_agreement",
     template: "hire-agreement",
     weight: 2,
-    patterns: [/hire agreement/i, /rental agreement/i, /vehicle hire agreement/i],
+    patterns: [/hire agreement/i, /rental agreement/i, /vehicle hire agreement/i, /permission letter/i],
   },
 ];
 
@@ -183,10 +187,13 @@ function detectTemplate(type: ClassifiedDocumentType, text: string): string {
   }
   if (type === "pco_licence") {
     if (/castle point/i.test(text) && /restricted/i.test(text)) return "castle-point-restricted-driver";
+    if (/hertsmere/i.test(text) && /badge to be worn/i.test(text)) return "hertsmere-badge";
     if (/hertsmere/i.test(text) && /private hire driver licence\s*[-–]/i.test(text)) {
       return "hertsmere-driver-certificate";
     }
     if (/hertsmere/i.test(text) && /licence number/i.test(text)) return "hertsmere-driver-paper";
+    if (/reigate/i.test(text) && /private hire driver/i.test(text)) return "reigate-banstead-driver";
+    if (/surrey heath/i.test(text) && /private hire driver/i.test(text)) return "surrey-heath-driver";
     if (/transport for london|mayor of london/i.test(text)) return "tfl-driver-certificate";
     return "pco-generic";
   }
@@ -203,7 +210,10 @@ function detectTemplate(type: ClassifiedDocumentType, text: string): string {
     if (/registered keeper/i.test(text)) return "v5c-keeper";
     return "v5c-vehicle-details";
   }
-  if (type === "driver_badge") return /tfl|transport for london|licensed london/i.test(text) ? "tfl-driver-badge" : "driver-badge";
+  if (type === "driver_badge") {
+    if (/hertsmere/i.test(text)) return "hertsmere-badge";
+    return /tfl|transport for london|licensed london/i.test(text) ? "tfl-driver-badge" : "driver-badge";
+  }
   if (type === "grant_letter") return /hertsmere/i.test(text) ? "hertsmere-grant-letter" : "grant-letter";
   return RULES.find((rule) => rule.type === type)?.template || "unknown";
 }
@@ -224,6 +234,39 @@ function supportingFromText(text: string, primary: ClassifiedDocumentType): stri
 
 export function classifyDocumentText(text: string): DocumentClassification {
   const source = String(text || "");
+  if (
+    /vantage lane/i.test(source) &&
+    /confirm ride|select car|book a ride|premium chauffeur/i.test(source) &&
+    !/private hire|driving licence|mot test|v5c|certificate of motor insurance/i.test(source)
+  ) {
+    return {
+      likelyType: null,
+      documentType: "unknown",
+      authority: null,
+      template: "unknown",
+      confidence: 0.2,
+      reasons: ["app_screenshot"],
+      evidence: ["vantage lane app screenshot"],
+      supportingDocuments: [],
+      exception: true,
+    };
+  }
+  if (
+    /permission letter|rent-to-buy|rent to buy|hire agreement|rental agreement|this hire agreement is made/i.test(source) &&
+    /private hire|rent-to-buy|rent to buy|hire agreement|rental agreement|owner\s*\/\s*registered keeper|permission letter/i.test(source)
+  ) {
+    return {
+      likelyType: "hire_agreement",
+      documentType: "hire_agreement",
+      authority: null,
+      template: /permission letter/i.test(source) ? "permission-letter" : "hire-agreement",
+      confidence: 0.86,
+      reasons: ["permission_letter"],
+      evidence: ["permission letter"],
+      supportingDocuments: [],
+      exception: false,
+    };
+  }
   if (!source.trim()) {
     return {
       likelyType: null,
@@ -304,6 +347,25 @@ export function classifyDocumentText(text: string): DocumentClassification {
   };
 }
 
+function slotEvidencePresent(slotType: string, text: string) {
+  const patterns: Record<string, RegExp[]> = {
+    driving_licence: [/\b4a\b/i, /\b4b\b/i, /\b5\.\s*[A-Z0-9]{16}/i],
+    pco_licence: [/private hire driver/i, /to act as a private hire(?: vehicle)? driver/i, /licensed london/i],
+    phv_licence: [
+      /private hire vehicle licence/i,
+      /to act as a private hire vehicle/i,
+      /licence for private hire(?!\s+driver)/i,
+      /\b\d{2}\/\d+\/PHV\b/i,
+    ],
+    mot_certificate: [/mot test certificate/i, /\bvt20\b/i, /mot test number/i],
+    v5c_logbook: [/registration certificate/i, /\bv5c\b/i, /registered keeper/i],
+    insurance_certificate: [/certificate of motor insurance/i, /policy schedule/i, /hire and reward/i],
+    electronic_counterpart: [/licence summary/i, /check code/i, /view driving licence/i],
+    hire_agreement: [/hire agreement/i, /rental agreement/i, /permission letter/i, /rent-to-buy/i],
+  };
+  return (patterns[slotType] || []).some((pattern) => pattern.test(text));
+}
+
 export function documentTypeMismatch(
   slotType: string,
   text: string
@@ -311,13 +373,13 @@ export function documentTypeMismatch(
   const classified = classifyDocumentText(text);
   const expected = SLOT_TO_CLASS[slotType] || slotType;
   if (classified.documentType === "unknown" || classified.confidence < 0.55) {
+    const confirmedWrongUpload = classified.reasons.includes("app_screenshot");
     return {
-      mismatch: classified.documentType === "unknown",
+      mismatch: confirmedWrongUpload,
       likelyType: classified.likelyType,
-      message:
-        classified.documentType === "unknown"
-          ? "The uploaded file could not be identified as the selected document type."
-          : null,
+      message: confirmedWrongUpload
+        ? "The uploaded file could not be identified as the selected document type."
+        : null,
     };
   }
 
@@ -328,9 +390,10 @@ export function documentTypeMismatch(
     classified.documentType === expected ||
     (slotType === "pco_licence" && classified.documentType === "driver_badge") ||
     (slotType === "insurance_certificate" && classified.documentType === "insurance_schedule");
+  const slotEvidence = slotEvidencePresent(slotType, text);
 
-  if (compatible && !grantOnly) {
-    return { mismatch: false, likelyType: classified.likelyType, message: null };
+  if ((compatible && !grantOnly) || (slotEvidence && !grantOnly && !badgeForVehicle && !dealerAsMot)) {
+    return { mismatch: false, likelyType: classified.likelyType || expected, message: null };
   }
 
   return {

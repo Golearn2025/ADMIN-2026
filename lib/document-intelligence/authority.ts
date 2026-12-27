@@ -21,6 +21,7 @@ const TFL_PATTERNS = [
   /holder is entitled to car+y out private hire/i,
   /licensee with the provisions of the private hire/i,
   /this licence authorises the vehic/i,
+  /licensed london/i,
 ];
 
 export function normalizeLicenceAuthority(
