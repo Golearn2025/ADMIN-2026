@@ -1,4 +1,5 @@
 import { documentTypeMismatch } from "./classify";
+import { confirmedContradiction, extractDocument } from "./extraction";
 import { compareFieldLayers } from "./comparison";
 import { encryptSensitiveValue } from "./crypto";
 import {
@@ -39,7 +40,8 @@ import type {
   StructuredFields,
 } from "./types";
 import { parseDvlaCheckCode, parseStructuredFields } from "./validation";
-import { downloadDocumentToFile, readDocumentHeader } from "./ocr/download-document";
+import { downloadDocumentToFile } from "./ocr/download-document";
+import { withOcrTimeout } from "./ocr/ocr-job-recovery";
 import { withHeavyWorkSlot } from "./preview-queue";
 import {
   authorityMatchStatus,
@@ -50,7 +52,6 @@ import {
   type AuthorityBucket,
 } from "./authority";
 import { detectMimeType } from "./ocr/read-document";
-import { parseDocumentText } from "./parsers";
 import {
   buildDriverWhatsAppMessage,
   collectDriverNotifyItems,
@@ -106,7 +107,6 @@ function fillEmptyFields(current: StructuredFields, seeded: StructuredFields): {
   const fields = { ...current };
   let changed = false;
   for (const [key, value] of Object.entries(seeded)) {
-    if (key === "mot_test_number") continue;
     if (!fields[key] && value) {
       fields[key] = value;
       changed = true;
@@ -887,16 +887,18 @@ export async function scanDocumentOcr(
       const filePath = join(dir, "document.bin");
       try {
         await downloadDocumentToFile(fileUrl, filePath);
-        const header = await readDocumentHeader(filePath);
-        const mimeType = detectMimeType(header, document.mime_type);
-        const bytes = header;
+        const { readFile } = await import("node:fs/promises");
+        const bytes = await readFile(filePath);
+        const mimeType = detectMimeType(bytes, document.mime_type);
         const provider = createOcrProvider();
-        return await provider.recognize({
-          bytes,
-          mimeType,
-          documentType: input.documentType,
-          filePath,
-        });
+        return await withOcrTimeout(
+          provider.recognize({
+            bytes,
+            mimeType,
+            documentType: input.documentType,
+            filePath,
+          })
+        );
       } finally {
         await rm(dir, { recursive: true, force: true });
       }
@@ -913,14 +915,30 @@ export async function scanDocumentOcr(
       throw skipped;
     }
 
-    const extracted = parseDocumentText(input.documentType, recognized.text);
+    const extraction = extractDocument({
+      slotType: input.documentType,
+      text: recognized.text,
+      pageCount: recognized.pageCount,
+    });
+    const extracted = extraction.fields;
     const classification = documentTypeMismatch(input.documentType, recognized.text);
     const extractedWithMeta = {
       ...extracted,
       _ocr_confidence:
         recognized.confidence == null ? null : recognized.confidence.toFixed(4),
       _classification_mismatch: classification.mismatch ? "true" : "false",
-      _classified_as: classification.likelyType,
+      _classified_as: extraction.classification.documentType,
+      _classification_authority: extraction.classification.authority,
+      _classification_template: extraction.template,
+      _classification_confidence: extraction.classification.confidence.toFixed(4),
+      _classification_evidence: extraction.classification.evidence.join(" | "),
+      _supporting_documents: extraction.classification.supportingDocuments.join(","),
+      _template_version: extraction.templateVersion,
+      _ocr_engine: extraction.ocrEngineVersion,
+      _field_evidence: JSON.stringify(extraction.evidence),
+      _ocr_page_count: recognized.pageCount == null ? null : String(recognized.pageCount),
+      _ocr_pages: recognized.pages ? JSON.stringify(recognized.pages) : null,
+      _ocr_quality_flags: recognized.qualityFlags?.length ? recognized.qualityFlags.join(",") : null,
     };
     await upsertFieldSet(supabase, {
       organization_id: driver.organization_id,
@@ -937,15 +955,17 @@ export async function scanDocumentOcr(
       confirmed_at: null,
     });
 
-    await applyExtractedFields(supabase, {
-      driverId: input.driverId,
-      actorId: input.actorId,
-      entityType: input.entityType,
-      documentId: input.documentId,
-      documentType: input.documentType,
-      extracted,
-      confidence: recognized.confidence,
-    });
+    if (!classification.mismatch) {
+      await applyExtractedFields(supabase, {
+        driverId: input.driverId,
+        actorId: input.actorId,
+        entityType: input.entityType,
+        documentId: input.documentId,
+        documentType: input.documentType,
+        extracted,
+        confidence: recognized.confidence,
+      });
+    }
 
     await insertFieldAudit(supabase, [
       {
@@ -1012,7 +1032,7 @@ function hasExtractedValue(fields: StructuredFields) {
 
 function extractedConflictsDeclared(declared: StructuredFields, extracted: StructuredFields) {
   return Object.entries(extracted).some(([key, value]) => {
-    if (key.startsWith("_") || key === "mot_test_number" || !value) return false;
+    if (key.startsWith("_") || !value) return false;
     const current = declared[key];
     if (!current) return false;
     if (key === "issuing_authority") {
@@ -1057,9 +1077,13 @@ async function applyExtractedFields(
   }
 
   const nextDeclared = filled.fields;
+  const confirmed = Object.fromEntries(
+    record.fields.map((field) => [field.key, field.confirmed])
+  ) as StructuredFields;
   const canAutoConfirm =
     (input.confidence ?? 0) >= AUTO_CONFIRM_CONFIDENCE &&
-    !extractedConflictsDeclared(nextDeclared, input.extracted);
+    !extractedConflictsDeclared(nextDeclared, input.extracted) &&
+    !confirmedContradiction(confirmed, input.extracted);
 
   if (canAutoConfirm) {
     await confirmDeclaredFields(supabase, {

@@ -10,6 +10,14 @@ function setIfPresent(fields: StructuredFields, key: string, value: string | nul
   if (value) fields[key] = value;
 }
 
+function motTestNumberFrom(text: string) {
+  const labelled = /mot test number|test number/i.exec(text);
+  if (!labelled || labelled.index == null) return null;
+  const window = text.slice(labelled.index, labelled.index + 120);
+  const match = window.match(/\b(\d{4}\s?\d{4}\s?\d{4})\b/);
+  return match?.[1]?.replace(/\s+/g, "") ?? null;
+}
+
 function plateFrom(text: string) {
   const labelled = text.match(
     /(?:2a\s*)?registration(?:\s*number)?[:\s]*([A-Z0-9]{2,4}\s?[A-Z0-9]{3,4})/i
@@ -27,8 +35,9 @@ export function parseMotCertificate(text: string): StructuredFields {
     vehicle_registration: plateFrom(text),
     test_date: null,
     expiry_date: null,
-    test_result: /(?:pass|passed)/i.test(text) ? "PASS" : /(?:fail|failed)/i.test(text) ? "FAIL" : null,
+    test_result: /(?:^|\n)\s*pass\s*(?:\n|$)/i.test(text) || /\bpass\b/i.test(text) ? "PASS" : /(?:fail|failed)/i.test(text) ? "FAIL" : null,
     mileage: text.match(/(?:mileage|odometer)[:\s]+([0-9,]+)/i)?.[1]?.replace(/,/g, "") ?? null,
+    mot_test_number: motTestNumberFrom(text),
   };
 
   const stacked = /date of the test[\s\S]{0,40}expiry date/i.test(text);
@@ -71,6 +80,7 @@ export function parseMotCertificate(text: string): StructuredFields {
 export function applyMotFields(text: string, fields: StructuredFields) {
   const parsed = parseMotCertificate(text);
   setIfPresent(fields, "vehicle_registration", parsed.vehicle_registration);
+  setIfPresent(fields, "mot_test_number", parsed.mot_test_number);
   setIfPresent(fields, "test_date", parsed.test_date);
   setIfPresent(fields, "expiry_date", parsed.expiry_date);
   setIfPresent(fields, "test_result", parsed.test_result);

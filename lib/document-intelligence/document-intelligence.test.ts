@@ -100,11 +100,11 @@ test("synthetic parsers extract only printed fields and never invent missing val
   }
 
   const incomplete = parseDocumentText("mot_certificate", "MOT CERTIFICATE\nRegistration: VL22 TST");
-  assert.equal(incomplete.mot_test_number, undefined);
+  assert.equal(incomplete.mot_test_number, null);
   assert.equal(
     parseDocumentText("mot_certificate", "MOT CERTIFICATE\nTest number: 1234 5678 9012\nRegistration: VL22 TST")
       .mot_test_number,
-    undefined
+    "123456789012"
   );
   assert.equal(incomplete.vehicle_registration, "VL22 TST");
   assert.equal(incomplete.expiry_date, null);
@@ -129,7 +129,7 @@ test("synthetic parsers extract only printed fields and never invent missing val
   assert.equal(realMot.vehicle_registration?.replace(/\s+/g, ""), "VL22TST");
   assert.equal(realMot.test_date, "2026-08-27");
   assert.equal(realMot.expiry_date, "2027-08-26");
-  assert.equal(realMot.mot_test_number, undefined);
+  assert.equal(realMot.mot_test_number, "123456789012");
 
   const haven = parseDocumentText(
     "insurance_certificate",
@@ -272,17 +272,20 @@ test("licence parsers read month-name expiry dates from TfL and council certific
   assert.equal(phv.vehicle_make, "Mercedes");
 });
 
-test("MOT payloads sent to Admin omit the MOT test number", () => {
+test("MOT payloads sent to Admin keep the MOT test number", () => {
   assert.deepEqual(
     omitMotTestNumber({
       mot_test_number: "123456789012",
       vehicle_registration: "VL22TST",
     }),
-    { vehicle_registration: "VL22TST" }
+    {
+      mot_test_number: "123456789012",
+      vehicle_registration: "VL22TST",
+    }
   );
 });
 
-test("MOT review compares dates and registration, without the MOT test number", () => {
+test("MOT review compares dates, registration and MOT test number", () => {
   const compared = compareFieldLayers({
     documentType: "mot_certificate",
     declared: {
@@ -300,7 +303,7 @@ test("MOT review compares dates and registration, without the MOT test number", 
     confirmed: {},
     official: {},
   });
-  assert.equal(compared.some((field) => field.key === "mot_test_number"), false);
+  assert.equal(compared.some((field) => field.key === "mot_test_number"), true);
   assert.equal(compared.find((field) => field.key === "vehicle_registration")?.matchStatus, "match");
   assert.equal(compared.find((field) => field.key === "expiry_date")?.matchStatus, "match");
 });

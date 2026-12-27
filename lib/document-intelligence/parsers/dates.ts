@@ -44,7 +44,11 @@ function isoDate(year: string, month: string, day: string) {
 
 export function parseUkDate(value: string | null | undefined): string | null {
   if (!value) return null;
-  const text = value.replace(/,/g, " ").replace(/\s+/g, " ").trim();
+  const text = value
+    .replace(/,/g, " ")
+    .replace(/\b(\d{1,2})(st|nd|rd|th)\b/gi, "$1")
+    .replace(/\s+/g, " ")
+    .trim();
   if (!text) return null;
 
   const iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(text);

@@ -8,12 +8,25 @@ export type OcrInput = {
   filePath?: string;
 };
 
+export type OcrPageEvidence = {
+  page: number;
+  status: "EXTRACTED" | "UNREADABLE" | "PROCESSING_ERROR" | "NOT_PRESENT";
+  textLength: number;
+  confidence: number | null;
+  blank: boolean;
+  flags: string[];
+  error: string | null;
+};
+
 export type OcrResult = {
   providerId: string;
   text: string;
   confidence: number | null;
   skipped: boolean;
   reason: string | null;
+  pages?: OcrPageEvidence[];
+  pageCount?: number;
+  qualityFlags?: string[];
 };
 
 export interface OcrProvider {

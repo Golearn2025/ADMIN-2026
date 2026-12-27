@@ -1,0 +1,69 @@
+export const OCR_JOB_TIMEOUT_MS = 4 * 60 * 1000;
+export const OCR_STALE_AFTER_MS = 15 * 60 * 1000;
+export const OCR_MAX_ATTEMPTS = 3;
+
+export function isStaleOcrJob(updatedAt: string | null | undefined, now = Date.now()) {
+  if (!updatedAt) return true;
+  const stamp = Date.parse(updatedAt);
+  if (!Number.isFinite(stamp)) return true;
+  return now - stamp >= OCR_STALE_AFTER_MS;
+}
+
+export function nextOcrAttempt(attempt: number | null | undefined) {
+  return Math.max(1, Number(attempt) || 1) + 1;
+}
+
+export function canRetryOcrJob(attempt: number | null | undefined) {
+  return Math.max(1, Number(attempt) || 1) < OCR_MAX_ATTEMPTS;
+}
+
+export async function withOcrTimeout<T>(work: Promise<T>, timeoutMs = OCR_JOB_TIMEOUT_MS): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  try {
+    return await Promise.race([
+      work,
+      new Promise<T>((_, reject) => {
+        timer = setTimeout(() => {
+          reject(new Error("OCR timed out"));
+        }, timeoutMs);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+/**
+ * Marks stale processing jobs as failed so they can be retried later.
+ * Does not rescan documents and must not be run against production without approval.
+ */
+export async function recoverStaleOcrJobs(
+  supabase: {
+    from: (table: string) => any;
+  },
+  now = new Date()
+) {
+  const staleBefore = new Date(now.getTime() - OCR_STALE_AFTER_MS).toISOString();
+  const { data, error } = await supabase
+    .from("document_ocr_jobs")
+    .select("id, attempt, updated_at, status")
+    .eq("status", "processing")
+    .lt("updated_at", staleBefore);
+  if (error) throw new Error(error.message);
+
+  const recovered: string[] = [];
+  for (const job of data || []) {
+    const { error: updateError } = await supabase
+      .from("document_ocr_jobs")
+      .update({
+        status: "failed",
+        error_message: "OCR job timed out while processing",
+        updated_at: now.toISOString(),
+      })
+      .eq("id", job.id)
+      .eq("status", "processing");
+    if (updateError) throw new Error(updateError.message);
+    recovered.push(job.id);
+  }
+  return recovered;
+}

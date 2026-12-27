@@ -188,10 +188,10 @@ export function decideDocumentAutoReview(input: AutoReviewInput): AutoReviewDeci
   }
 
   const hireAndReward = String(field(input.extracted, "hire_and_reward") || "").toLowerCase();
-  if (input.documentType === "insurance_certificate" && (hireAndReward === "false" || hireAndReward === "no")) {
+  if (input.documentType === "insurance_certificate" && hireAndReward !== "yes" && hireAndReward !== "true") {
     return {
       action: "manual",
-      reason: "The insurance certificate does not show hire and reward cover.",
+      reason: "Hire and Reward cover could not be established from the certificate alone.",
       expiryDate,
     };
   }

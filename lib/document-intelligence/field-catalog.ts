@@ -5,6 +5,7 @@ export const FIELD_CATALOG: Record<StructuredDocumentType, FieldDefinition[]> = 
   pco_licence: [
     { key: "licence_number", label: "Licence number", kind: "text", existingColumn: "licence_number" },
     { key: "issuing_authority", label: "Issuing authority", kind: "authority", existingColumn: "issuing_authority" },
+    { key: "full_name", label: "Full name", kind: "text" },
     { key: "forenames", label: "Forenames", kind: "text" },
     { key: "surname", label: "Surname", kind: "text" },
     { key: "address", label: "Address", kind: "text" },
@@ -39,16 +40,22 @@ export const FIELD_CATALOG: Record<StructuredDocumentType, FieldDefinition[]> = 
     { key: "policy_number", label: "Certificate number", kind: "text" },
     { key: "certificate_number", label: "Policy or certificate reference", kind: "text" },
     { key: "insurance_provider", label: "Insurance provider", kind: "text" },
+    { key: "insurer", label: "Insurer", kind: "text" },
+    { key: "underwriter", label: "Underwriter", kind: "text" },
+    { key: "broker", label: "Broker", kind: "text" },
     { key: "policyholder", label: "Policyholder", kind: "text" },
     { key: "covered_driver_names", label: "Covered driver names", kind: "text" },
     { key: "covered_vehicle_registrations", label: "Covered vehicle registrations", kind: "text" },
+    { key: "permitted_use", label: "Permitted use", kind: "text" },
     { key: "hire_and_reward", label: "Hire and Reward coverage", kind: "boolean" },
     { key: "restrictions", label: "Restrictions", kind: "text" },
+    { key: "exclusions", label: "Exclusions", kind: "text" },
     { key: "policy_start_date", label: "Policy start date", kind: "date" },
     { key: "expiry_date", label: "Policy expiry date", kind: "date", existingColumn: "expiry_date" },
   ],
   mot_certificate: [
     { key: "vehicle_registration", label: "Vehicle registration mark", kind: "text" },
+    { key: "mot_test_number", label: "MOT test number", kind: "text" },
     { key: "test_date", label: "Test date", kind: "date" },
     { key: "expiry_date", label: "Expiry date", kind: "date", existingColumn: "expiry_date" },
     { key: "test_result", label: "Test result", kind: "text" },
@@ -99,8 +106,5 @@ export function emptyFieldsForType(documentType: string): Record<string, string 
 }
 
 export function omitMotTestNumber<T extends Record<string, unknown>>(fields: T): T {
-  if (!fields || !("mot_test_number" in fields)) return fields;
-  const next = { ...fields };
-  delete next.mot_test_number;
-  return next;
+  return fields;
 }

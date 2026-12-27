@@ -102,10 +102,43 @@ export function applyV5cFields(source: string, fields: StructuredFields) {
   }
 
   if (!fields.vehicle_registration) {
-    setIfPresent(fields, "vehicle_registration", plateFrom(source.toUpperCase()));
+    const labelled = source.match(
+      /(?:\[?A\]?\s*)?registration(?:\s*number)?[:\s]+([A-Z]{2}\d{2}\s?[A-Z]{3})/i
+    );
+    if (labelled?.[1]) setIfPresent(fields, "vehicle_registration", plateFrom(labelled[1]));
   }
 
-  applyKeeperFromPostcode(lines, fields);
+  if (!fields.vehicle_registration) {
+    const withoutReference = source.replace(/document reference number[\s\S]{0,40}/gi, " ");
+    setIfPresent(fields, "vehicle_registration", plateFrom(withoutReference.toUpperCase()));
+  }
+
+  applyKeeperFromRegisteredSection(lines, fields);
+  if (!fields.keeper_name && !fields.keeper_address) {
+    applyKeeperFromPostcode(lines, fields);
+  }
+}
+
+function applyKeeperFromRegisteredSection(lines: string[], fields: StructuredFields) {
+  const keeperIndex = findKeeperHeading(lines);
+  if (keeperIndex < 0) return;
+  const block: string[] = [];
+  for (let index = keeperIndex + 1; index < lines.length && block.length < 8; index += 1) {
+    const line = lines[index];
+    if (/document reference|this document is not proof|special notes|registration certificate translations/i.test(line)) {
+      break;
+    }
+    if (/you must make sure|don't share|keep it safe/i.test(line)) continue;
+    if (!usefulLine(line)) continue;
+    block.push(line);
+  }
+  if (!block.length) return;
+  const postcodeIndex = block.findIndex((line) => UK_POSTCODE.test(line) && !DVLA_POSTCODE.test(line));
+  const name = block.find((line) => !/\d/.test(line) && !UK_POSTCODE.test(line) && usefulLine(line)) || null;
+  const addressLines =
+    postcodeIndex >= 0 ? block.slice(name ? 1 : 0, postcodeIndex + 1) : block.slice(name ? 1 : 0);
+  if (name) setIfPresent(fields, "keeper_name", clean(name));
+  if (addressLines.length) setIfPresent(fields, "keeper_address", clean(addressLines.join(", ")));
 }
 
 function findKeeperHeading(lines: string[]) {
@@ -137,6 +170,7 @@ function applyKeeperFromPostcode(lines: string[], fields: StructuredFields) {
   for (let index = preferred.index; index >= 0 && block.length < 5; index -= 1) {
     const line = lines[index];
     if (/registered keeper/i.test(line)) break;
+    if (/new keeper|selling or transferring|document reference/i.test(line)) break;
     if (!usefulLine(line)) {
       if (block.length) break;
       continue;

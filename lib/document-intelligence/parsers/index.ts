@@ -32,13 +32,7 @@ export function parseDocumentText(
   const source = text.replace(/\r/g, "");
 
   if (documentType === "pco_licence") {
-    setIfPresent(fields, "licence_number", capture(source, /licence\s*(?:no|number)[:\s]+([A-Z0-9-]+)/i));
-    setIfPresent(fields, "issuing_authority", parseLicenceAuthority(source));
-    setIfPresent(fields, "forenames", capture(source, /forenames?[:\s]+([A-Za-z '-]+)/i));
-    setIfPresent(fields, "surname", capture(source, /surname[:\s]+([A-Za-z '-]+)/i));
-    setIfPresent(fields, "address", capture(source, /address[:\s]+(.+)/i));
-    setIfPresent(fields, "issue_date", dateAfter(source, /(?:issue(?:d)?\s*date|date of issue|start date)/i));
-    setIfPresent(fields, "expiry_date", dateAfter(source, /expir(?:y|es|ation)\s*date/i));
+    applyPrivateHireDriverFields(source, fields);
   }
 
   if (documentType === "driving_licence") {
@@ -56,20 +50,7 @@ export function parseDocumentText(
   }
 
   if (documentType === "phv_licence") {
-    setIfPresent(fields, "licence_number", capture(source, /licence\s*(?:no|number)?[:\s-]+([A-Z0-9-]+)/i));
-    setIfPresent(fields, "issuing_authority", parseLicenceAuthority(source));
-    setIfPresent(
-      fields,
-      "vehicle_registration",
-      capture(source, /(?:vrm|reg(?:istration)?)[:\s]+([A-Z0-9 ]+)/i)
-    );
-    setIfPresent(fields, "vehicle_make", capture(source, /(?:manufacturer'?s\s+)?make[:\s]+([A-Za-z0-9 -]+)/i));
-    setIfPresent(fields, "vehicle_model", capture(source, /(?:manufacturer'?s\s+)?model[:\s]+([A-Za-z0-9 -]+)/i));
-    setIfPresent(fields, "vehicle_colour", capture(source, /colou?r[:\s]+([A-Za-z]+)/i));
-    setIfPresent(fields, "passenger_capacity", capture(source, /(?:passenger|seating)\s*(?:capacity|seats?)[:\s]+(\d+)/i));
-    setIfPresent(fields, "issue_date", dateAfter(source, /(?:issue(?:d)?\s*date|date of issue|date of grant|start date)/i));
-    setIfPresent(fields, "licence_start_date", dateAfter(source, /(?:licence\s*)?start date/i));
-    setIfPresent(fields, "expiry_date", dateAfter(source, /expir(?:y|es|ation)\s*date/i));
+    applyPrivateHireVehicleFields(source, fields);
   }
 
   if (documentType === "insurance_certificate") {
@@ -93,7 +74,7 @@ export function parseDocumentText(
   }
 
   if (documentType === "operator_licence") {
-    setIfPresent(fields, "licence_number", capture(source, /licence\s*(?:no|number)[:\s]+([A-Z0-9-]+)/i));
+    setIfPresent(fields, "licence_number", capture(source, /licence\s*(?:no\.?|number)[:\s]+([A-Z0-9\/-]+)/i));
     setIfPresent(fields, "issuing_authority", parseLicenceAuthority(source));
     setIfPresent(fields, "holder_name", capture(source, /(?:holder|company)[:\s]+([A-Za-z0-9 &.'-]+)/i));
     setIfPresent(fields, "operating_address", capture(source, /address[:\s]+(.+)/i));
@@ -127,10 +108,10 @@ function applyUkPhotocardFields(source: string, fields: StructuredFields) {
 
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index];
-    const surname = capture(line, /^1\.\s*([A-Za-z][A-Za-z '-]+)$/);
-    if (surname) setIfPresent(fields, "surname", surname);
+    const surname = capture(line, /^1\.\s*([A-Za-z][A-Za-z '-]+)$/) || (/^1\.$/.test(line) ? lines[index + 1] : null);
+    if (surname && /^[A-Za-z][A-Za-z '-]+$/.test(surname)) setIfPresent(fields, "surname", surname);
 
-    const forenames = capture(line, /^2\.\s*(.+)$/);
+    const forenames = capture(line, /^2\.\s*(.+)$/) || (/^2\.$/.test(line) ? lines[index + 1] : null);
     if (forenames) setIfPresent(fields, "forenames", stripTitle(forenames));
 
     const dob = capture(line, /^3\.\s*(\d{2}[./-]\d{2}[./-]\d{4})/);
@@ -156,6 +137,101 @@ function applyUkPhotocardFields(source: string, fields: StructuredFields) {
       setIfPresent(fields, "address", address || null);
     }
   }
+}
+
+function splitCombinedName(fullName: string | null): { fullName: string | null; forenames: string | null; surname: string | null } {
+  const cleaned = stripTitle(String(fullName || "").replace(/\s+/g, " ").trim());
+  if (!cleaned) return { fullName: null, forenames: null, surname: null };
+  const parts = cleaned.split(" ").filter(Boolean);
+  if (parts.length < 2) return { fullName: cleaned, forenames: null, surname: null };
+  if (parts.length === 2) {
+    return { fullName: cleaned, forenames: parts[0], surname: parts[1] };
+  }
+  return { fullName: cleaned, forenames: null, surname: null };
+}
+
+function applyPrivateHireDriverFields(source: string, fields: StructuredFields) {
+  setIfPresent(
+    fields,
+    "licence_number",
+    capture(source, /licence\s*(?:no\.?|number)[:\s-]+([A-Z0-9\/-]+)/i) ||
+      capture(source, /private hire driver licence\s*[-–]\s*([A-Z0-9-]+)/i) ||
+      capture(source, /\b(PHRD\d+)\b/i)
+  );
+  setIfPresent(fields, "issuing_authority", parseLicenceAuthority(source));
+  setIfPresent(fields, "forenames", capture(source, /forenames?[:\s]+([A-Za-z '-]+)/i));
+  setIfPresent(fields, "surname", capture(source, /surname[:\s]+([A-Za-z '-]+)/i));
+
+  const combined =
+    capture(source, /(?:^|\n)\s*name[:\s]+([A-Za-z][A-Za-z .'-]+)/i) ||
+    capture(source, /name\s*&\s*address of licence holder[:\s]+([A-Za-z][A-Za-z .'-]+)/i);
+  const split = splitCombinedName(combined);
+  setIfPresent(fields, "full_name", split.fullName);
+  if (!fields.forenames) setIfPresent(fields, "forenames", split.forenames);
+  if (!fields.surname) setIfPresent(fields, "surname", split.surname);
+
+  if (!fields.full_name && /hertsmere/i.test(source)) {
+    const lines = source.split("\n").map((line) => line.trim()).filter(Boolean);
+    const licenceLine = lines.findIndex((line) => /private hire driver licence/i.test(line));
+    const candidate = lines.slice(Math.max(0, licenceLine), licenceLine + 8).find((line) =>
+      /^[A-Z][A-Z' -]{4,}$/.test(line) && !/LICENCE|COUNCIL|HERTSMERE|ADDRESS|MARCH|FORCE/i.test(line)
+    );
+    const hertsmereSplit = splitCombinedName(candidate || null);
+    setIfPresent(fields, "full_name", hertsmereSplit.fullName);
+    if (!fields.forenames) setIfPresent(fields, "forenames", hertsmereSplit.forenames);
+    if (!fields.surname) setIfPresent(fields, "surname", hertsmereSplit.surname);
+  }
+
+  setIfPresent(fields, "address", capture(source, /(?:current address of licensee|address)[:\s]+(.+)/i));
+  setIfPresent(fields, "issue_date", dateAfter(source, /(?:issue(?:d)?\s*date|date of issue|date of grant|commences|start date)/i));
+  setIfPresent(
+    fields,
+    "expiry_date",
+    dateAfter(source, /(?:expir(?:y|es|ation)\s*date|expires|remain in force until(?: the expiry date of)?|\buntil\b)/i)
+  );
+  if (!fields.expiry_date && /remain in force/i.test(source)) {
+    const dates = source
+      .split(/remain in force/i)[1]
+      ?.match(/\d{1,2}(?:st|nd|rd|th)?\s+[A-Za-z]{3,9}\s+\d{4}|\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{4}/gi);
+    const parsed = (dates || []).map((value) => parseUkDate(value)).filter(Boolean) as string[];
+    if (parsed.length) setIfPresent(fields, "expiry_date", parsed[parsed.length - 1]);
+  }
+}
+
+function applyPrivateHireVehicleFields(source: string, fields: StructuredFields) {
+  setIfPresent(
+    fields,
+    "licence_number",
+    capture(source, /licence\s*(?:no\.?|number)[:\s-]+([A-Z0-9\/-]+)/i) ||
+      capture(source, /private hire vehicle licence\s*[-–]\s*([A-Z0-9-]+)/i) ||
+      capture(source, /\b(RPH\d+)\b/i) ||
+      capture(source, /plate no[:\s]+([A-Z0-9-]+)/i)
+  );
+  setIfPresent(fields, "issuing_authority", parseLicenceAuthority(source));
+  setIfPresent(
+    fields,
+    "vehicle_registration",
+    capture(source, /(?:vrm|vehicle registration(?: no)?|registration(?: number)?|reg)[:\s]+([A-Z0-9 ]{5,10})/i)
+  );
+  setIfPresent(
+    fields,
+    "vehicle_make",
+    capture(source, /(?:manufacturer'?s\s+make|make(?: and body type)?|manufacturer)[:\s]+([A-Za-z0-9 -]+)/i)
+  );
+  setIfPresent(fields, "vehicle_model", capture(source, /(?:manufacturer'?s\s+)?model[:\s]+([A-Za-z0-9 -]+)/i));
+  setIfPresent(fields, "vehicle_colour", capture(source, /colou?r[:\s]+([A-Za-z]+)/i));
+  setIfPresent(
+    fields,
+    "passenger_capacity",
+    capture(source, /(?:licensed to carry|maximum permitted number of passengers|passenger(?:s)?|seating)\s*(?:capacity|seats?)?[:\s]+(\d+)/i)
+  );
+  setIfPresent(fields, "issue_date", dateAfter(source, /(?:issue(?:d)?\s*date|date of issue|date of grant|commences|effect from)/i));
+  setIfPresent(fields, "licence_start_date", dateAfter(source, /(?:licence\s*)?start date|commences|effect from/i));
+  setIfPresent(
+    fields,
+    "expiry_date",
+    dateAfter(source, /(?:expir(?:y|es|ation)\s*date|expires|shall expire on|remain in force until(?: the expiry date of)?)/i)
+  );
 }
 
 function applyFallbacks(documentType: string, text: string, fields: StructuredFields) {

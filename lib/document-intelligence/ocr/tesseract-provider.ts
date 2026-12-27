@@ -48,7 +48,7 @@ export const tesseractOcrProvider: OcrProvider = {
         };
       }
 
-      const pages = await renderPdfPages(input.bytes, 2);
+      const pages = await renderPdfPages(input.bytes);
       const texts: string[] = [];
       const scores: number[] = [];
       for (const page of pages) {
