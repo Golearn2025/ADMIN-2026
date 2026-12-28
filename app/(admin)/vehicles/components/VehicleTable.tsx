@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { VEHICLE_CATEGORY_LABELS, VEHICLE_MODEL_LABELS } from "@/lib/vehicles/catalog";
+import { vehicleColorLabel } from "@/lib/vehicles/colors";
 
 interface Vehicle {
   id: string;
@@ -63,20 +64,6 @@ const STATUS_LABELS: { [key: string]: string } = {
   maintenance: "Maintenance",
   available: "Available",
   pending: "Pending"
-};
-
-const COLORS: { [key: string]: string } = {
-  black: "Black",
-  white: "White",
-  silver: "Silver",
-  gray: "Gray",
-  blue: "Blue",
-  red: "Red",
-  green: "Green",
-  yellow: "Yellow",
-  orange: "Orange",
-  brown: "Brown",
-  champagne: "Champagne"
 };
 
 export function VehicleTable({ 
@@ -260,7 +247,7 @@ export function VehicleTable({
                     <span className="text-sm">{vehicle.year}</span>
                   </td>
                   <td className="p-3">
-                    <span className="text-sm">{COLORS[vehicle.color_id] || vehicle.color_id}</span>
+                    <span className="text-sm">{vehicleColorLabel(vehicle.color_id)}</span>
                   </td>
                   <td className="p-3">
                     <div className="flex items-center gap-2">

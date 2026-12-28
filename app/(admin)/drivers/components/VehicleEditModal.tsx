@@ -10,6 +10,13 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Car, Tag, Hash, Palette, Activity } from "lucide-react";
 import { VEHICLE_CATEGORIES, VEHICLE_MODELS } from "@/lib/vehicles/catalog";
+import { APPROVED_VEHICLE_COLORS, normalizeVehicleColorId } from "@/lib/vehicles/colors";
+import {
+  canKeepExistingVehicleYear,
+  londonCalendarYear,
+  vehicleYearValidationMessage,
+  yearsForVehicleEdit,
+} from "@/lib/vehicles/year-policy";
 
 interface Vehicle {
   id: string;
@@ -49,24 +56,8 @@ interface VehicleFormData {
 
 const AVAILABLE_CATEGORIES = VEHICLE_CATEGORIES;
 
-// Colors actually used in the system
-const COLORS = [
-  { id: 'black', name: 'Black', hex: '#000000' },
-  { id: 'white', name: 'White', hex: '#FFFFFF' },
-  { id: 'silver', name: 'Silver', hex: '#C0C0C0' },
-  { id: 'gray', name: 'Gray', hex: '#808080' },
-  { id: 'blue', name: 'Blue', hex: '#2563EB' },
-  { id: 'champagne', name: 'Champagne', hex: '#F7E7CE' },
-  { id: 'red', name: 'Red', hex: '#DC2626' },
-  { id: 'green', name: 'Green', hex: '#16A34A' },
-  { id: 'yellow', name: 'Yellow', hex: '#EAB308' },
-  { id: 'orange', name: 'Orange', hex: '#EA580C' },
-  { id: 'brown', name: 'Brown', hex: '#92400E' },
-];
-
-// Generate valid years (max 3 years old per store rules)
-const currentYear = new Date().getFullYear();
-const VALID_YEARS = [currentYear, currentYear - 1, currentYear - 2, currentYear - 3]; // 2026, 2025, 2024, 2023
+const COLORS = APPROVED_VEHICLE_COLORS;
+const currentYear = londonCalendarYear();
 
 const STATUSES = [
   { value: 'active', label: 'Active' },
@@ -86,8 +77,8 @@ export function VehicleEditModal({
   const [formData, setFormData] = useState<VehicleFormData>({
     license_plate: vehicle?.license_plate || '',
     model_id: vehicle?.model_id || '',
-    year: (vehicle?.year && VALID_YEARS.includes(vehicle.year)) ? vehicle.year : currentYear,
-    color_id: vehicle?.color_id || '',
+    year: vehicle?.year || currentYear,
+    color_id: normalizeVehicleColorId(vehicle?.color_id) || vehicle?.color_id || '',
     status: vehicle?.status || 'pending',
     status_reason: vehicle?.status_reason || '',
     allowed_categories: vehicle?.allowed_categories || [],
@@ -99,8 +90,8 @@ export function VehicleEditModal({
       setFormData({
         license_plate: vehicle.license_plate,
         model_id: vehicle.model_id,
-        year: (vehicle.year && VALID_YEARS.includes(vehicle.year)) ? vehicle.year : currentYear,
-        color_id: vehicle.color_id,
+        year: vehicle.year || currentYear,
+        color_id: normalizeVehicleColorId(vehicle.color_id) || vehicle.color_id,
         status: vehicle.status,
         status_reason: vehicle.status_reason || '',
         allowed_categories: vehicle.allowed_categories || [],
@@ -117,9 +108,8 @@ export function VehicleEditModal({
       return;
     }
 
-    // Validate year (must be from allowed years - max 3 years old)
-    if (!VALID_YEARS.includes(formData.year)) {
-      alert(`Year must be between ${VALID_YEARS[VALID_YEARS.length - 1]} and ${VALID_YEARS[0]} (max 3 years old per store rules)`);
+    if (!canKeepExistingVehicleYear(formData.year, vehicle.year)) {
+      alert(vehicleYearValidationMessage());
       return;
     }
 
@@ -282,7 +272,7 @@ export function VehicleEditModal({
                   <SelectValue placeholder="Select year" />
                 </SelectTrigger>
                 <SelectContent>
-                  {VALID_YEARS.map((year) => (
+                  {yearsForVehicleEdit(vehicle.year).map((year) => (
                     <SelectItem key={year} value={year.toString()}>
                       {year}
                     </SelectItem>

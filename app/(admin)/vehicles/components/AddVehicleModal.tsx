@@ -9,6 +9,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { VEHICLE_CATEGORY_LABELS, VEHICLE_MODELS } from "@/lib/vehicles/catalog";
+import { APPROVED_VEHICLE_COLORS } from "@/lib/vehicles/colors";
+import {
+  acceptedVehicleYears,
+  londonCalendarYear,
+  vehicleYearValidationMessage,
+} from "@/lib/vehicles/year-policy";
 
 interface Driver {
   id: string;
@@ -32,23 +38,9 @@ interface AddVehicleData {
 }
 
 
-const COLORS = [
-  { id: 'black', name: 'Black', hex: '#000000' },
-  { id: 'white', name: 'White', hex: '#FFFFFF' },
-  { id: 'silver', name: 'Silver', hex: '#C0C0C0' },
-  { id: 'gray', name: 'Gray', hex: '#808080' },
-  { id: 'blue', name: 'Blue', hex: '#2563EB' },
-  { id: 'champagne', name: 'Champagne', hex: '#F7E7CE' },
-  { id: 'red', name: 'Red', hex: '#DC2626' },
-  { id: 'green', name: 'Green', hex: '#16A34A' },
-  { id: 'yellow', name: 'Yellow', hex: '#EAB308' },
-  { id: 'orange', name: 'Orange', hex: '#EA580C' },
-  { id: 'brown', name: 'Brown', hex: '#92400E' },
-];
-
-// Generate valid years (max 3 years old per store rules)
-const currentYear = new Date().getFullYear();
-const VALID_YEARS = [currentYear, currentYear - 1, currentYear - 2, currentYear - 3]; // 2026, 2025, 2024, 2023
+const COLORS = APPROVED_VEHICLE_COLORS;
+const currentYear = londonCalendarYear();
+const VALID_YEARS = acceptedVehicleYears();
 
 const CATEGORY_LABELS = VEHICLE_CATEGORY_LABELS;
 
@@ -75,9 +67,8 @@ export function AddVehicleModal({
       return;
     }
 
-    // Validate year (must be from allowed years - max 3 years old)
     if (!VALID_YEARS.includes(formData.year)) {
-      alert(`Year must be between ${VALID_YEARS[VALID_YEARS.length - 1]} and ${VALID_YEARS[0]} (max 3 years old per store rules)`);
+      alert(vehicleYearValidationMessage());
       return;
     }
 
@@ -114,7 +105,7 @@ export function AddVehicleModal({
               Vehicle Model
             </Label>
             <Select
-              value={formData.model_id}
+              value={formData.model_id || undefined}
               onValueChange={(value) => setFormData(prev => ({ ...prev, model_id: value }))}
               required
             >
@@ -181,7 +172,7 @@ export function AddVehicleModal({
                 Color
               </Label>
               <Select
-                value={formData.color_id}
+                value={formData.color_id || undefined}
                 onValueChange={(value) => setFormData(prev => ({ ...prev, color_id: value }))}
                 required
               >
@@ -210,14 +201,14 @@ export function AddVehicleModal({
                 Assign Driver
               </Label>
               <Select
-                value={formData.driver_id || ""}
-                onValueChange={(value) => setFormData(prev => ({ ...prev, driver_id: value || null }))}
+                value={formData.driver_id || "unassigned"}
+                onValueChange={(value) => setFormData(prev => ({ ...prev, driver_id: value === "unassigned" ? null : value }))}
               >
                 <SelectTrigger>
                   <SelectValue placeholder="Select driver (optional)" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="">Unassigned</SelectItem>
+                  <SelectItem value="unassigned">Unassigned</SelectItem>
                   {drivers.map((driver) => (
                     <SelectItem key={driver.id} value={driver.id}>
                       {driver.name}

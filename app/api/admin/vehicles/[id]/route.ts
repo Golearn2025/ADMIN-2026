@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getUserRole } from "@/lib/auth/roles";
 import { createClient } from "@/lib/supabase/server";
+import { normalizeVehicleColorId } from "@/lib/vehicles/colors";
+import {
+  canKeepExistingVehicleYear,
+  vehicleYearValidationMessage,
+} from "@/lib/vehicles/year-policy";
 
 export async function PATCH(
   request: NextRequest,
@@ -35,13 +40,27 @@ export async function PATCH(
       );
     }
 
-    // Validate year (max 3 years old per store rules)
-    const currentYear = new Date().getFullYear();
-    const minYear = currentYear - 3; // 2026 - 3 = 2023
-    
-    if (year < minYear || year > currentYear) {
+    const { data: existingVehicle, error: existingError } = await supabase
+      .from("vehicles")
+      .select("id, year")
+      .eq("id", id)
+      .maybeSingle();
+
+    if (existingError || !existingVehicle) {
+      return NextResponse.json({ error: "Vehicle not found" }, { status: 404 });
+    }
+
+    if (!canKeepExistingVehicleYear(Number(year), existingVehicle.year)) {
       return NextResponse.json(
-        { error: `Year must be between ${minYear} and ${currentYear} (max 3 years old)` },
+        { error: vehicleYearValidationMessage() },
+        { status: 400 }
+      );
+    }
+
+    const normalizedColorId = normalizeVehicleColorId(color_id);
+    if (!normalizedColorId) {
+      return NextResponse.json(
+        { error: "Invalid vehicle colour" },
         { status: 400 }
       );
     }
@@ -67,7 +86,7 @@ export async function PATCH(
         license_plate,
         model_id,
         year,
-        color_id,
+        color_id: normalizedColorId,
         status,
         status_reason,
         allowed_categories,

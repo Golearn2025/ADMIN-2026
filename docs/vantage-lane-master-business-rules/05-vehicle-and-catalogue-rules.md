@@ -1,0 +1,93 @@
+# 05 — Reguli vehicul și catalog
+
+Catalogul operațional Vantage Lane se păstrează. Catalogul customer-facing nu se modifică în această fază.
+
+## Catalog live reverificat
+
+19 modele active, toate `max_age_years = 3`. Corespunde VL-BR-025.
+
+| Categorie | Modele | Electric catalog |
+|---|---|---|
+| Executive | E-Class, 5 Series, i5, EQE, EQS | i5, EQE, EQS |
+| Luxury | S-Class, 7 Series, i7 | i7 |
+| Elite | Flying Spur, Maybach S-Class, Ghost, Phantom | nu |
+| Elite SUV | Bentayga, Cullinan | nu |
+| SUV | Range Rover | nu |
+| MPV | V-Class, EQV | EQV |
+| Jet Class | Jet Class | nu |
+| Sprinter | Sprinter | nu |
+
+Vehicule nedeletate: 114. Folosire: 7 Series 27, V-Class 26, S-Class 24, E-Class 17, 5 Series 7, EQE 6, EQS 4, Range Rover 2, i7 1. 0 mismatch model/categorie.
+
+Obiecte: `vehicle_models`, `vehicle_categories`, `vehicle_category_catalog`, `vehicle_model_catalog`, `driver_app_vehicle_catalog`, `driver_app_vehicle_years`, `driver_app_vehicle`, `vehicle_category_year_rules`, `vehicle_colors`, `vehicle_category_allowed_colors`.
+
+Logică duplicată: DB + view-uri Driver App + listă statică Admin `lib/vehicles/catalog.ts` + hardcode ani Admin. Website/pricing neinspectate; orice unificare customer-facing se coordonează cu Cristi.
+
+## Selecție
+
+Șoferul alege modelul; categoria se derivă. Make este umplut cu numele modelului. Culoare din `vehicle_colors`. An din `max_age_years` / years view. Electric este etichetă de model; nu se scrie pe `vehicles`. VL-BR-027, VL-BR-018.
+
+## Identitate vs compatibilitate
+
+Identitatea rămâne exactă: un i7 este i7, un EQS este EQS. VL-BR-030.
+
+Compatibilitate confirmată:
+- Luxury general → orice Luxury eligibil. VL-BR-028.
+- S-Class → S-Class compatibil. VL-BR-029.
+- BMW 7 Series booking → 7 Series sau i7. VL-BR-015. **Neimplementat** dacă booking-ul setează `vehicle_model_id`.
+- EQS nu substituie S-Class. VL-BR-017.
+- Fără alte substituții. VL-BR-064.
+
+Ofertele live: model exact dacă `vehicle_model_id` e setat; altfel categorie. Notificările locale de job folosesc aceeași potrivire exactă de model.
+
+Contractele de booking (`vehicle_category_id`, `vehicle_model_id`) se păstrează. Orice tabel de compatibilitate se coordonează cu Cristi.
+
+## Culori
+
+Confirmate: Black, White, Silver, Grey, Blue, Green, Brown, Champagne, Red. Live toate active. Folosite: black 105, grey 6, silver 2, blue 1.
+
+`vehicle_category_allowed_colors` gol = nicio restricție pe categorie. Verificat: 0 rânduri; FK permite orice culoare activă. VL-BR-054.
+
+Grey vs Gray: DB `grey`; unele ecrane Admin `gray`; OCR acceptă ambele aliasuri. VL-BR-055.
+
+Comparare declarat vs V5C vs poze: MISSING. VL-BR-056.
+
+Nu se introduc restricții suplimentare de culoare fără aprobare.
+
+## Vârstă
+
+Până la 31/12/2026: 2023–2026. CONSISTENT. VL-BR-014.
+
+Hardcodări 3 ani: CHECK `vehicles_year_valid`; trigger `validate_vehicle_year`; view years `year-3`; `max_age_years=3`; Admin API și modale; fallback App 3.
+
+Trigger-ul rulează la **orice** UPDATE. Un vehicul devenit prea vechi poate bloca dezactivarea sau alte update-uri. VL-BR-058.
+
+`vehicles.year` este tratat ca an de model/fabricație. First registration V5C este folosit separat în MOT local. Nu se echivalează tăcut. VL-BR-059, VL-DEC-015.
+
+### Rollover 01/01/2027 — implementare locală Faza 1, neaplicată în producție
+
+- Până la 31/12/2026: 2023–2026.
+- 2027 acceptă 2023–2027.
+- 2028 acceptă 2024–2028.
+- Politica este efectivă pe dată Europe/London. Nu s-a trecut imediat la lookback 4, ca 2022 să nu fie acceptat în 2026.
+- Local: `lib/vehicles/year-policy.ts`, API Admin, dropdown-uri, Driver App, migrarea `20261228120000_vehicle_age_policy_v1.sql`.
+- Trigger-ul local nu mai rulează pe orice UPDATE; un an neschimbat rămâne editabil.
+- `vehicles.first_registration_date` este pregătit separat de `vehicles.year`.
+- Producția încă folosește `year-3` până la o migrare autorizată.
+- Teste locale: 8/8 pe limitele de dată, Grey/Gray, catalog și EV. Funcțiile și trigger-ele SQL au fost verificate pe un Postgres izolat. Schema de producție nu a fost modificată.
+
+## EV
+
+Modele full electric așteptate: i5, i7, EQE, EQS, EQV. Live toate marcate `is_electric`. Înregistrate electrice după model: 11; active: 6.
+
+Hybrid/PHEV nu se clasifică automat EV. VL-BR-031.
+
+V5C `fuel_type` poate fi extras; nu actualizează identitatea EV. VL-BR-018.
+
+Rapoarte cerute, neimplementate ca pachet: EV înregistrate / aprobate / conforme / eligibile, pe model și categorie. VL-BR-062.
+
+Nu se creează categorii electrice customer.
+
+## Înregistrare și aprobare
+
+Driver App: catalog DB. Admin: create/update API cu validare an și model. Activarea vehiculului este independentă ca flag `vehicles.status`, dar eligibilitatea combinată pe șofer contrazice VL-BR-008.

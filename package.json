@@ -12,6 +12,7 @@
     "ocr:shadow-audit": "tsx scripts/shadow-ocr-audit.ts",
     "ocr:shadow-reextract": "tsx scripts/shadow-reextract.ts",
     "test:compliance": "tsx --test lib/compliance/compliance.test.ts lib/compliance/mot-due.test.ts lib/features/admin-alerts/expiry-ack.test.ts",
+    "test:vehicles": "tsx --test lib/vehicles/year-policy.test.ts",
     "ocr:scan-all": "tsx scripts/scan-all-document-ocr.ts",
     "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,css,md}\"",
     "google-ads-oauth": "node scripts/google-ads-oauth.mjs",

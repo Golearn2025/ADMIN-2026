@@ -1,5 +1,6 @@
 import { DataTableColumn } from "@/components/table/data-table";
 import { VEHICLE_CATEGORY_LABELS, VEHICLE_MODEL_LABELS } from "@/lib/vehicles/catalog";
+import { vehicleColorLabel } from "@/lib/vehicles/colors";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -62,20 +63,6 @@ const STATUS_LABELS: Record<string, string> = {
   maintenance: "Maintenance",
   available: "Available",
   pending: "Pending",
-};
-
-const COLORS: Record<string, string> = {
-  black: "Black",
-  white: "White",
-  silver: "Silver",
-  gray: "Gray",
-  blue: "Blue",
-  red: "Red",
-  green: "Green",
-  yellow: "Yellow",
-  orange: "Orange",
-  brown: "Brown",
-  champagne: "Champagne",
 };
 
 const getCategoryIcon = (category: string) => {
@@ -151,7 +138,7 @@ export function createColumns({
       key: "color",
       header: "Color",
       cell: (row) => (
-        <span className="text-sm">{COLORS[row.color_id] || row.color_id}</span>
+        <span className="text-sm">{vehicleColorLabel(row.color_id)}</span>
       ),
       width: "8%",
     },

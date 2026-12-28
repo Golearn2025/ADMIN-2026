@@ -11,6 +11,8 @@ import { AddVehicleModal } from "./components/AddVehicleModal";
 import { VehicleEditModal } from "../drivers/components/VehicleEditModal";
 import { createColumns, type Vehicle } from "./vehicles.columns";
 import { VEHICLE_CATEGORIES, VEHICLE_MODELS } from "@/lib/vehicles/catalog";
+import { isCatalogFullyElectric } from "@/lib/vehicles/electric";
+import { isAcceptedVehicleYear } from "@/lib/vehicles/year-policy";
 
 interface Driver {
   id: string;
@@ -41,6 +43,7 @@ export default function VehiclesPage() {
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [drivers, setDrivers] = useState<Driver[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [inventory, setInventory] = useState<Vehicle[]>([]);
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [editModalOpen, setEditModalOpen] = useState(false);
   const [selectedVehicle, setSelectedVehicle] = useState<Vehicle | null>(null);
@@ -68,6 +71,18 @@ export default function VehiclesPage() {
       console.error("Error fetching vehicles:", error);
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const fetchInventory = async () => {
+    try {
+      const response = await apiFetch("/api/admin/vehicles?includeDrivers=true");
+      const data = await response.json();
+      if (response.ok) {
+        setInventory(data.vehicles || []);
+      }
+    } catch (error) {
+      console.error("Error fetching vehicle inventory:", error);
     }
   };
 
@@ -112,8 +127,28 @@ export default function VehiclesPage() {
       years[vehicle.year] = (years[vehicle.year] || 0) + 1;
     });
 
-    return { categories, models, years };
-  }, [vehicles]);
+    const electricVehicles = inventory.filter((vehicle) => isCatalogFullyElectric(vehicle.model_id));
+    const electric = {
+      registered: electricVehicles.length,
+      approved: electricVehicles.filter((vehicle) => vehicle.status === "active").length,
+      compliant: electricVehicles.filter((vehicle) => isAcceptedVehicleYear(vehicle.year)).length,
+      eligible: vehicles.filter((vehicle) => isCatalogFullyElectric(vehicle.model_id)).length,
+      byModel: Object.fromEntries(
+        VEHICLE_MODELS.filter((model) => isCatalogFullyElectric(model.id)).map((model) => [
+          model.id,
+          electricVehicles.filter((vehicle) => vehicle.model_id === model.id).length,
+        ])
+      ),
+      byCategory: Object.fromEntries(
+        VEHICLE_CATEGORIES.map((category) => [
+          category.id,
+          electricVehicles.filter((vehicle) => vehicle.category_id === category.id).length,
+        ])
+      ),
+    };
+
+    return { categories, models, years, electric };
+  }, [vehicles, inventory]);
 
   const filteredVehicles = useMemo(() => {
     const q = debouncedSearch.trim().toLowerCase();
@@ -150,6 +185,7 @@ export default function VehiclesPage() {
       if (response.ok) {
         alert("Vehicle added successfully");
         await fetchVehicles();
+        await fetchInventory();
       } else {
         alert(data.error || "Failed to add vehicle");
       }
@@ -172,6 +208,7 @@ export default function VehiclesPage() {
       if (response.ok) {
         alert("Vehicle updated successfully");
         await fetchVehicles();
+        await fetchInventory();
         setEditModalOpen(false);
         setSelectedVehicle(null);
       } else {
@@ -199,6 +236,7 @@ export default function VehiclesPage() {
 
   useEffect(() => {
     fetchVehicles();
+    fetchInventory();
     fetchDrivers();
   }, []);
 
@@ -230,6 +268,7 @@ export default function VehiclesPage() {
           categoryStats={stats.categories}
           modelStats={stats.models}
           yearStats={stats.years}
+          electricStats={stats.electric}
         />
 
         <DataTableShell

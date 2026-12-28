@@ -8,6 +8,7 @@ import {
   VEHICLE_MODEL_LABELS,
   VEHICLE_MODELS,
 } from "@/lib/vehicles/catalog";
+import { isCatalogFullyElectric } from "@/lib/vehicles/electric";
 
 interface CategoryStats {
   [key: string]: number;
@@ -21,10 +22,20 @@ interface YearStats {
   [key: number]: number;
 }
 
+interface ElectricFleetStats {
+  registered: number;
+  approved: number;
+  compliant: number;
+  eligible: number;
+  byModel: Record<string, number>;
+  byCategory: Record<string, number>;
+}
+
 interface FleetStatsCardsProps {
   categoryStats: CategoryStats;
   modelStats: ModelStats;
   yearStats: YearStats;
+  electricStats?: ElectricFleetStats;
 }
 
 const getCategoryIcon = (category: string) => {
@@ -45,6 +56,7 @@ export function FleetStatsCards({
   categoryStats,
   modelStats,
   yearStats,
+  electricStats,
 }: FleetStatsCardsProps) {
   return (
     <div className="space-y-4 md:space-y-6">
@@ -90,6 +102,46 @@ export function FleetStatsCards({
           </div>
         </CardContent>
       </Card>
+
+      {electricStats ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Electric fleet</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid gap-3 grid-cols-2 md:grid-cols-4">
+              <div className="p-3 border rounded-lg">
+                <p className="text-xs text-muted-foreground">Registered</p>
+                <p className="text-2xl font-bold">{electricStats.registered}</p>
+              </div>
+              <div className="p-3 border rounded-lg">
+                <p className="text-xs text-muted-foreground">Approved / active</p>
+                <p className="text-2xl font-bold">{electricStats.approved}</p>
+              </div>
+              <div className="p-3 border rounded-lg">
+                <p className="text-xs text-muted-foreground">Year-compliant</p>
+                <p className="text-2xl font-bold">{electricStats.compliant}</p>
+              </div>
+              <div className="p-3 border rounded-lg">
+                <p className="text-xs text-muted-foreground">Ready / eligible now</p>
+                <p className="text-2xl font-bold">{electricStats.eligible}</p>
+              </div>
+            </div>
+            <div className="grid gap-4 md:grid-cols-2">
+              {VEHICLE_MODELS.filter((model) => isCatalogFullyElectric(model.id)).map((model) => (
+                <div key={model.id} className="flex items-center justify-between p-3 border rounded-lg">
+                  <span className="text-sm font-medium">{VEHICLE_MODEL_LABELS[model.id]}</span>
+                  <span className="text-lg font-bold">{electricStats.byModel[model.id] || 0}</span>
+                </div>
+              ))}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Fully electric classification is independent of commercial category. Hybrid vehicles are not counted as fully electric.
+              Compliant and eligible counts use the current operational views and will follow the centralized compliance engine in a later phase.
+            </p>
+          </CardContent>
+        </Card>
+      ) : null}
 
       <Card>
         <CardHeader>

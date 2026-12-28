@@ -86,13 +86,13 @@ const getColorDisplay = (colorId: string) => {
     black: { name: 'Black', hex: '#000000' },
     white: { name: 'White', hex: '#FFFFFF' },
     silver: { name: 'Silver', hex: '#C0C0C0' },
-    gray: { name: 'Gray', hex: '#808080' },
+    grey: { name: 'Grey', hex: '#808080' },
+    gray: { name: 'Grey', hex: '#808080' },
     red: { name: 'Red', hex: '#DC2626' },
     blue: { name: 'Blue', hex: '#2563EB' },
     green: { name: 'Green', hex: '#16A34A' },
-    yellow: { name: 'Yellow', hex: '#EAB308' },
-    orange: { name: 'Orange', hex: '#EA580C' },
     brown: { name: 'Brown', hex: '#92400E' },
+    champagne: { name: 'Champagne', hex: '#F7E7CE' },
   };
 
   const color = colors[colorId] || { name: colorId, hex: '#6B7280' };

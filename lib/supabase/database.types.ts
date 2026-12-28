@@ -17444,6 +17444,7 @@ export type Database = {
           created_at: string
           deleted_at: string | null
           driver_id: string
+          first_registration_date: string | null
           id: string
           license_plate: string
           make: string | null
@@ -17463,6 +17464,7 @@ export type Database = {
           created_at?: string
           deleted_at?: string | null
           driver_id: string
+          first_registration_date?: string | null
           id?: string
           license_plate: string
           make?: string | null
@@ -17482,6 +17484,7 @@ export type Database = {
           created_at?: string
           deleted_at?: string | null
           driver_id?: string
+          first_registration_date?: string | null
           id?: string
           license_plate?: string
           make?: string | null

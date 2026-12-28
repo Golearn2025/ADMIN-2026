@@ -3,26 +3,12 @@
 import { useState } from "react";
 import { Search, X, Filter, RotateCcw, Check, Car, Palette, Calendar, Tag } from "lucide-react";
 import { VEHICLE_CATEGORY_LABELS, VEHICLE_MODELS } from "@/lib/vehicles/catalog";
+import { APPROVED_VEHICLE_COLORS } from "@/lib/vehicles/colors";
+import { acceptedVehicleYears } from "@/lib/vehicles/year-policy";
 
-const COLORS = [
-  { id: 'black', name: 'Black' },
-  { id: 'white', name: 'White' },
-  { id: 'silver', name: 'Silver' },
-  { id: 'gray', name: 'Gray' },
-  { id: 'blue', name: 'Blue' },
-  { id: 'champagne', name: 'Champagne' },
-  { id: 'red', name: 'Red' },
-  { id: 'green', name: 'Green' },
-  { id: 'yellow', name: 'Yellow' },
-  { id: 'orange', name: 'Orange' },
-  { id: 'brown', name: 'Brown' },
-];
-
+const COLORS = APPROVED_VEHICLE_COLORS;
 const CATEGORY_LABELS = VEHICLE_CATEGORY_LABELS;
-
-// Generate valid years
-const currentYear = new Date().getFullYear();
-const VALID_YEARS = [currentYear, currentYear - 1, currentYear - 2, currentYear - 3]; // 2026, 2025, 2024, 2023
+const VALID_YEARS = acceptedVehicleYears();
 
 interface VehicleFilters {
   plateNumber: string;

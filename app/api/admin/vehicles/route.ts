@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentOrg } from "@/lib/auth/org";
+import { normalizeVehicleColorId } from "@/lib/vehicles/colors";
+import {
+  isAcceptedVehicleYear,
+  vehicleYearValidationMessage,
+} from "@/lib/vehicles/year-policy";
 
 export async function GET(request: NextRequest) {
   try {
@@ -226,13 +231,17 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Validate year (max 3 years old per store rules)
-    const currentYear = new Date().getFullYear();
-    const minYear = currentYear - 3; // 2026 - 3 = 2023
-    
-    if (year < minYear || year > currentYear) {
+    if (!isAcceptedVehicleYear(Number(year))) {
       return NextResponse.json(
-        { error: `Year must be between ${minYear} and ${currentYear} (max 3 years old)` },
+        { error: vehicleYearValidationMessage() },
+        { status: 400 }
+      );
+    }
+
+    const normalizedColorId = normalizeVehicleColorId(color_id);
+    if (!normalizedColorId) {
+      return NextResponse.json(
+        { error: "Invalid vehicle colour" },
         { status: 400 }
       );
     }
@@ -275,7 +284,7 @@ export async function POST(request: NextRequest) {
         license_plate: license_plate.toUpperCase(),
         model_id,
         year,
-        color_id,
+        color_id: normalizedColorId,
         driver_id: driver_id || null,
         category_id: modelCheck.category_id,
         status: "pending",
