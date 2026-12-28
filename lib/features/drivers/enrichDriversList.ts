@@ -1,4 +1,4 @@
-import type { Driver } from "./drivers.types";
+import { readProfilePhotoStatus, type Driver } from "./drivers.types";
 
 type RawDriver = Record<string, unknown> & {
   id: string;
@@ -9,6 +9,7 @@ type RawDriver = Record<string, unknown> & {
   total_approved_docs?: number;
   total_required_docs?: number;
   created_at?: string;
+  profile_photo_status?: string | null;
 };
 
 export function enrichDriverRow(
@@ -22,8 +23,11 @@ export function enrichDriverRow(
   const expiringSoon = expiringSoonByDriverId?.has(driver.id) ? 1 : 0;
   const uploaded = uploadedCountByDriverId?.get(driver.id) ?? 0;
 
+  const { profile_photo_status: rawProfilePhotoStatus, ...rest } = driver;
+
   return {
-    ...(driver as Driver),
+    ...(rest as Omit<Driver, "profile_photo_status">),
+    profile_photo_status: readProfilePhotoStatus(rawProfilePhotoStatus),
     full_name: `${driver.first_name} ${driver.last_name}`,
     documents_completed: driver.total_approved_docs ?? 0,
     documents_expired: expired,

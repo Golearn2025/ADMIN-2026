@@ -108,7 +108,7 @@ export async function GET(request: NextRequest) {
     const { data: rawDrivers, error } = await driversQuery;
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
-    const drivers = enrichDriversList((rawDrivers ?? []) as Driver[]);
+    const drivers = enrichDriversList(rawDrivers ?? []);
     const driverIds = drivers.map((driver) => driver.id);
 
     const extraSelect = await supabase

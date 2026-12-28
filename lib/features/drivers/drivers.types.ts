@@ -4,6 +4,25 @@
 // Based on: admin_drivers_list_v4 (SINGLE SOURCE OF TRUTH)
 // DO NOT modify without updating corresponding view
 
+/** Matches live `drivers.profile_photo_status` CHECK: pending | approved | rejected. */
+export type ProfilePhotoStatus = "pending" | "approved" | "rejected";
+
+export function isProfilePhotoStatus(value: unknown): value is ProfilePhotoStatus {
+  return value === "pending" || value === "approved" || value === "rejected";
+}
+
+/**
+ * Maps a generated `string | null` view/column value onto the Admin CHECK union.
+ * Unknown values stay visible as an error; they are never coerced to null.
+ */
+export function readProfilePhotoStatus(value: unknown): ProfilePhotoStatus | null {
+  if (value === null || value === undefined) return null;
+  if (isProfilePhotoStatus(value)) return value;
+  throw new Error(
+    `Unexpected drivers.profile_photo_status ${JSON.stringify(value)}; expected pending, approved, rejected, or null`
+  );
+}
+
 export type Driver = {
   // Identity
   id: string;
@@ -14,7 +33,7 @@ export type Driver = {
   email: string | null;
   phone: string | null;
   profile_photo_url: string | null;
-  profile_photo_status?: "pending" | "approved" | "rejected" | null;
+  profile_photo_status?: ProfilePhotoStatus | null;
   profile_photo_reviewed_by?: string | null;
   profile_photo_reviewed_at?: string | null;
   profile_photo_rejection_reason?: string | null;

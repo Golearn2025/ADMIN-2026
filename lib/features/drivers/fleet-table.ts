@@ -5,7 +5,7 @@ import {
   OPTIONAL_DRIVER_DOCUMENT_TYPES,
   VEHICLE_PHOTO_LABELS,
 } from "./compliance.utils";
-import type { Driver } from "./drivers.types";
+import type { Driver, ProfilePhotoStatus } from "./drivers.types";
 
 export const FLEET_DOCUMENT_POSITIONS = [
   "driving_licence",
@@ -101,14 +101,37 @@ export function driverLevelLabel(level: DriverLevel): string {
   return "Standard";
 }
 
+export type DriverDocumentSummary = {
+  documents_uploaded_count: number;
+  documents_approved_count: number;
+  documents_missing_count: number;
+  documents_optional_missing_count: number;
+  documents_expired_count: number;
+  documents_pending_count: number;
+  documents_rejected_count: number;
+  documents_expiring_count: number;
+  documents_exempt_count: number;
+  documents_driver_uploaded: number;
+  documents_vehicle_uploaded: number;
+  documents_photo_uploaded: number;
+  documents_total_positions: number;
+  documents_summary_label: string;
+  documents_missing_labels: string[];
+  documents_optional_missing_labels: string[];
+  documents_expired_labels: string[];
+  documents_next_expiry: string | null;
+  documents_ocr_issue_count: number;
+  profile_photo_status: ProfilePhotoStatus | null;
+};
+
 export function buildDocumentSummary(input: {
   driverDocs: DocRow[];
   vehicleDocs: DocRow[];
   motExempt: boolean;
   motComplianceDue?: string | null;
-  profilePhotoStatus?: string | null;
+  profilePhotoStatus?: ProfilePhotoStatus | null;
   ocrIssueCount?: number;
-}) {
+}): DriverDocumentSummary {
   const today = londonTodayIso();
   const soon = londonDatePlusDays(30);
   const driverByType = new Map(input.driverDocs.map((doc) => [doc.document_type || "", doc]));
@@ -205,7 +228,7 @@ export function buildDocumentSummary(input: {
     documents_expired_labels: expiredLabels,
     documents_next_expiry: nextExpiry,
     documents_ocr_issue_count: input.ocrIssueCount || 0,
-    profile_photo_status: input.profilePhotoStatus || null,
+    profile_photo_status: input.profilePhotoStatus ?? null,
   };
 }
 
