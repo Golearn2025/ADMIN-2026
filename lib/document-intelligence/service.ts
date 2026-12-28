@@ -44,6 +44,7 @@ import { downloadDocumentToFile } from "./ocr/download-document";
 import { withOcrTimeout } from "./ocr/ocr-job-recovery";
 import { withHeavyWorkSlot } from "./preview-queue";
 import {
+  AUTHORITY_BUCKETS,
   authorityMatchStatus,
   driverAuthorityBucket,
   formatAuthorityLabel,
@@ -1393,9 +1394,8 @@ export async function getOrgDriverReviewQueue(
   )
     ? (input.queue as ReviewQueueFilter)
     : "check";
-  const authority = (
-    ["all", "TfL", "Hertsmere", "Castle Point", "Other", "missing", "unclear"] as const
-  ).includes(input.authority as ReviewAuthorityFilter)
+  const authorityFilters = ["all", ...AUTHORITY_BUCKETS] as const;
+  const authority = authorityFilters.includes(input.authority as ReviewAuthorityFilter)
     ? (input.authority as ReviewAuthorityFilter)
     : "all";
   const q = (input.q || "").trim().toLowerCase();

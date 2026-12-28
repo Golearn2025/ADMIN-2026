@@ -67,7 +67,11 @@ async function fetchAll<T>(query: {
   return rows;
 }
 
-async function loadInventory(supabase: ReturnType<typeof createClient>, includeExtras: boolean) {
+function createShadowClient(url: string, key: string) {
+  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+}
+
+async function loadInventory(supabase: ReturnType<typeof createShadowClient>, includeExtras: boolean) {
   const structured = await fetchAll<Record<string, unknown>>(
     supabase
       .from("admin_document_extraction_v1")
@@ -288,7 +292,7 @@ async function main() {
   const limitArg = process.argv.find((arg) => arg.startsWith("--limit="));
   const limit = limitArg ? Number(limitArg.split("=")[1]) : null;
 
-  const supabase = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+  const supabase = createShadowClient(url, key);
   const inventory = await loadInventory(supabase, includeExtras);
   await writeInventory(inventory);
 

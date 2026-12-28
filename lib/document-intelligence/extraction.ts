@@ -52,7 +52,6 @@ const NOT_APPLICABLE: Record<string, string[]> = {
   "surrey-heath-phv": ["vehicle_make", "vehicle_model", "vehicle_colour"],
   "surrey-heath-driver": ["forenames", "surname", "address"],
   "reigate-banstead-phv": ["vehicle_colour"],
-  "reigate-banstead-driver": ["forenames", "surname"],
 };
 
 function sourceLabelFor(key: string) {

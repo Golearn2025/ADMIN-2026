@@ -92,6 +92,12 @@ export type DriverListSort =
   | "eligibility"
   | "activity";
 
+export type DriverListDirection = "asc" | "desc";
+
+export function parseDriverListDirection(value: string | null): DriverListDirection {
+  return value === "desc" ? "desc" : "asc";
+}
+
 function stableName(left: Driver, right: Driver): number {
   const last = (left.last_name || "").localeCompare(right.last_name || "", "en", { sensitivity: "base" });
   if (last !== 0) return last;
@@ -104,7 +110,7 @@ export function sortDriversForList(
   drivers: Driver[],
   filter: DriverListQuery["filter"],
   sort: DriverListSort = "name",
-  direction: "asc" | "desc" = "asc"
+  direction: DriverListDirection = "asc"
 ): Driver[] {
   const factor = direction === "desc" ? -1 : 1;
   return drivers.slice().sort((left, right) => {

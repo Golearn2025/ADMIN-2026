@@ -14,8 +14,10 @@ import {
 import {
   countDriverList,
   driverMatchesSearch,
+  parseDriverListDirection,
   parsePageSize,
   sortDriversForList,
+  type DriverListDirection,
   type DriverListQuery,
   type DriverListSort,
 } from "@/lib/features/drivers/list-query";
@@ -23,7 +25,45 @@ import type { Driver } from "@/lib/features/drivers/drivers.types";
 import { VEHICLE_CATEGORY_LABELS, VEHICLE_MODEL_LABELS } from "@/lib/vehicles/catalog";
 
 const PRIMARY_FILTERS = new Set(["all", "pending", "approved", "incomplete", "suspended", "inactive"]);
-const SORTS = new Set(["name", "registration", "authority", "account", "documents", "eligibility", "activity"]);
+const DRIVER_LIST_SORTS: readonly DriverListSort[] = [
+  "name",
+  "registration",
+  "authority",
+  "account",
+  "documents",
+  "eligibility",
+  "activity",
+];
+
+function parseDriverListSort(value: string): DriverListSort {
+  for (const sort of DRIVER_LIST_SORTS) {
+    if (sort === value) return sort;
+  }
+  return "name";
+}
+
+type AdminDriverListRequest = {
+  page: number;
+  pageSize: ReturnType<typeof parsePageSize>;
+  search: string;
+  filter: DriverListQuery["filter"];
+  category: string[];
+  make: string[];
+  model: string[];
+  color: string[];
+  year: number[];
+  eligibility: string;
+  documents: string;
+  authority: string;
+  vehicleClass: string;
+  level: string;
+  electric: string;
+  online: string;
+  jobs: string;
+  reviews: string;
+  sort: DriverListSort;
+  direction: DriverListDirection;
+};
 
 function csv(value: string | null): string[] {
   return (value || "")
@@ -73,7 +113,7 @@ export async function GET(request: NextRequest) {
     const params = request.nextUrl.searchParams;
     const filterParam = params.get("filter") || "all";
     const sortParam = params.get("sort") || "name";
-    const query = {
+    const query: AdminDriverListRequest = {
       page: Math.max(1, Number(params.get("page") || "1") || 1),
       pageSize: parsePageSize(params.get("pageSize")),
       search: (params.get("search") || "").trim(),
@@ -92,8 +132,8 @@ export async function GET(request: NextRequest) {
       online: params.get("online") || "all",
       jobs: params.get("jobs") || "all",
       reviews: params.get("reviews") || "all",
-      sort: (SORTS.has(sortParam) ? sortParam : "name") as DriverListSort,
-      direction: params.get("direction") === "desc" ? "desc" : "asc",
+      sort: parseDriverListSort(sortParam),
+      direction: parseDriverListDirection(params.get("direction")),
     };
 
     let driversQuery = supabase.from("admin_drivers_list_v4").select("*");
