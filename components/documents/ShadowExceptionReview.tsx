@@ -21,6 +21,7 @@ type ShadowDetail = {
   fileUrl: string | null;
   mimeType: string | null;
   exceptions: Array<{ category: string; severity: string; fieldKey: string | null; reason: string; recommendedAction: string }>;
+  decisions?: Array<{ action: string; decidedAt: string; fieldKey: string | null }>;
   extractedFields: Record<string, string | null>;
   previousOcrFields: Record<string, string | null>;
   declaredFields: Record<string, string | null>;
@@ -36,8 +37,9 @@ const ACTIONS: Array<[ShadowReviewAction, string]> = [
   ["request_missing_page", "Request missing page"],
   ["request_supporting_document", "Request supporting document"],
   ["mark_official_verification", "Mark for official verification"],
-  ["rescan", "Rescan"],
+  ["rescan", "Record shadow rescan request"],
   ["save_and_next", "Save and next in this batch"],
+  ["undo_last", "Undo last shadow decision"],
 ];
 
 export function ShadowExceptionReview({
@@ -80,13 +82,15 @@ export function ShadowExceptionReview({
     if (!detail) return;
     setBusy(true);
     try {
-      await fetch("/api/admin/documents/shadow/review", {
+      const response = await fetch("/api/admin/documents/shadow/review", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           documentId: detail.documentId,
           action,
           correctionReason: reason || null,
+          documentType: documentType || detail.expectedDocumentType,
+          template: template || detail.template || undefined,
           fields: fieldKeys.map((fieldKey) => ({
             fieldKey,
             value: action === "correct_value" || action === "save_and_next" ? values[fieldKey] || null : detail.extractedFields[fieldKey] || null,
@@ -94,13 +98,14 @@ export function ShadowExceptionReview({
           })),
         }),
       });
+      const payload = await response.json();
       if (action === "save_and_next" || action === "confirm_value" || action === "correct_value") {
-        const params = new URLSearchParams({ reviewStatus: "pending" });
-        if (documentType || detail.expectedDocumentType) params.set("documentType", documentType || detail.expectedDocumentType);
-        if (template || detail.template) params.set("template", template || detail.template || "");
-        const next = await fetch(`/api/admin/documents/shadow?${params.toString()}`).then((response) => response.json());
-        onNext(next.nextExceptionId || null);
+        onNext(payload.nextExceptionId || null);
         return;
+      }
+      if (action === "undo_last") {
+        const refreshed = await fetch(`/api/admin/documents/shadow/${detail.documentId}`).then((item) => item.json());
+        setDetail(refreshed);
       }
     } finally {
       setBusy(false);
@@ -126,16 +131,22 @@ export function ShadowExceptionReview({
       <div className="space-y-3">
         <div className="flex items-start justify-between gap-2">
           <div>
-            <h3 className="text-base font-semibold">Review document exceptions</h3>
+            <h3 className="text-base font-semibold">Shadow review — local only</h3>
             <p className="text-xs text-muted-foreground">
-              {detail.expectedDocumentType} · {detail.template || "unknown template"} · Extraction {detail.extractionStatus} ·
-              Official verification {detail.externalVerificationStatus} · Operational compliance unchanged
+              This panel does not approve, reject or activate production documents. {detail.expectedDocumentType} ·{" "}
+              {detail.template || "unknown template"} · Extraction {detail.extractionStatus} · Official verification{" "}
+              {detail.externalVerificationStatus} · Operational compliance unchanged · Review {detail.documentReviewStatus}
             </p>
           </div>
           <Button type="button" variant="outline" size="sm" onClick={onClose}>
             Close
           </Button>
         </div>
+        {detail.decisions?.length ? (
+          <p className="text-xs text-muted-foreground">
+            Previous shadow decisions: {detail.decisions.length}. Reopen this document to correct an earlier review.
+          </p>
+        ) : null}
         <div className="space-y-2">
           {detail.exceptions.map((item, index) => (
             <div key={`${item.category}-${item.fieldKey}-${index}`} className="rounded-md border border-border p-2 text-sm">

@@ -198,6 +198,18 @@ test("a photocard in the counterpart slot stays supporting evidence, not DVLA ve
     exceptions.some((item) => /does not satisfy official DVLA entitlement verification/.test(item.reason)),
     true
   );
+  assert.equal(
+    exceptions.some((item) => item.category === "optional_supporting_document"),
+    true
+  );
+  assert.equal(
+    exceptions.some((item) => item.category === "missing_required_information" && item.fieldKey === "check_code"),
+    false
+  );
+  assert.equal(
+    exceptions.some((item) => item.category === "external_verification_required"),
+    true
+  );
 });
 
 test("a V5C in the hire agreement slot stays supporting evidence, not a rental agreement", () => {
@@ -208,5 +220,13 @@ test("a V5C in the hire agreement slot stays supporting evidence, not a rental a
   assert.equal(
     exceptions.some((item) => /does not establish a rental agreement/.test(item.reason)),
     true
+  );
+  assert.equal(
+    exceptions.some((item) => item.category === "optional_supporting_document"),
+    true
+  );
+  assert.equal(
+    exceptions.some((item) => item.category === "missing_required_information"),
+    false
   );
 });

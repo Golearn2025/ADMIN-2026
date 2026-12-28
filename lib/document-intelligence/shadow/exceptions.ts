@@ -187,7 +187,7 @@ export function buildShadowExceptions(input: {
       (/\b4a\b|\b4b\b/i.test(ocr.text) && !/check code|licence summary/i.test(ocr.text));
     if (photocardAlternative) {
       exceptions.push({
-        category: "missing_required_information",
+        category: "optional_supporting_document",
         severity: "medium",
         fieldKey: "check_code",
         reason:
@@ -212,7 +212,7 @@ export function buildShadowExceptions(input: {
     const looksLikeHire = /permission letter|hire agreement|rental agreement|rent-to-buy|rent to buy/i.test(ocr.text);
     if (looksLikeV5c && !looksLikeHire) {
       exceptions.push({
-        category: "missing_required_information",
+        category: "optional_supporting_document",
         severity: "medium",
         fieldKey: "agreement_reference",
         reason: "A V5C is supporting vehicle evidence and does not establish a rental agreement or authorization to use the vehicle",
@@ -261,7 +261,9 @@ export function extractionStatusFor(exceptions: ShadowException[], ocr: OcrResul
   if (exceptions.some((item) => item.category === "unreadable_document") && !ocr.text.trim()) return "UNREADABLE";
   if (exceptions.some((item) => item.category === "unknown_template")) return "UNKNOWN_TEMPLATE";
   if (exceptions.some((item) => item.category === "missing_page")) return "MISSING_PAGE";
-  const remaining = exceptions.filter((item) => item.category !== "external_verification_required");
+  const remaining = exceptions.filter(
+    (item) => item.category !== "external_verification_required" && item.category !== "optional_supporting_document"
+  );
   if (remaining.length) return "NEEDS_REVIEW";
   return "EXTRACTED";
 }

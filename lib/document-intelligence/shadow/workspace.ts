@@ -5,7 +5,15 @@ import {
   type ShadowDocumentResult,
   type ShadowInventoryRow,
 } from "./types";
-import { readCorrections, readDecisions, readInventory, readProgress, readResults, readSummary } from "./store";
+import {
+  readCorrections,
+  readDecisions,
+  readInventory,
+  readProgress,
+  readResults,
+  readReviewState,
+  readSummary,
+} from "./store";
 import { buildShadowSummary } from "./summary";
 import { ADMIN_QUEUES, dataCheckStatus, primaryQueue, queuesForExceptions, type AdminQueue } from "./queues";
 import { buildReviewBatches, groupCorrectionFeedback, groupUnknownLayouts } from "./feedback";
@@ -25,17 +33,24 @@ export type ShadowWorkspaceFilters = {
   pageSize?: number;
 };
 
-function latestDecisionAt(documentId: string, decisions: Awaited<ReturnType<typeof readDecisions>>) {
-  const rows = decisions.filter((item) => item.documentId === documentId);
-  return rows.length ? rows[rows.length - 1]?.decidedAt || null : null;
+function latestReviewedDocumentId(decisions: Awaited<ReturnType<typeof readDecisions>>) {
+  for (let index = decisions.length - 1; index >= 0; index -= 1) {
+    const item = decisions[index];
+    if (item && item.action !== "undo_last") return item.documentId;
+  }
+  return null;
 }
 
 export function documentReviewStatus(
   row: ShadowDocumentResult,
   decisions: Awaited<ReturnType<typeof readDecisions>>
 ) {
-  const decided = latestDecisionAt(row.documentId, decisions);
-  if (decided) return "reviewed";
+  let reviewed = false;
+  for (const item of decisions) {
+    if (item.documentId !== row.documentId) continue;
+    reviewed = item.action !== "undo_last";
+  }
+  if (reviewed) return "reviewed";
   if (!row.exceptions.length) return "no_exception";
   return "pending";
 }
@@ -45,40 +60,38 @@ function isAdminQueue(value: string | undefined): value is AdminQueue {
 }
 
 export async function loadShadowWorkspace(filters: ShadowWorkspaceFilters = {}) {
-  const [inventory, results, decisions, corrections, progress, storedSummary] = await Promise.all([
+  const [inventory, results, decisions, corrections, progress, storedSummary, reviewState] = await Promise.all([
     readInventory(),
     readResults(),
     readDecisions(),
     readCorrections(),
     readProgress<Record<string, unknown>>(),
     readSummary<Record<string, unknown>>(),
+    readReviewState(),
   ]);
   const inventoryById = new Map(inventory.map((row) => [row.documentId, row]));
   const summary = storedSummary || buildShadowSummary(results);
 
-  const documents = results
-    .map((row) => {
-      const source = inventoryById.get(row.documentId);
-      return toWorkspaceRow(row, source, decisions);
-    })
-    .filter((row) => {
-      if (filters.documentType && row.expectedDocumentType !== filters.documentType) return false;
-      if (filters.authority && row.issuingAuthority !== filters.authority) return false;
-      if (filters.insurer && row.insuranceProvider !== filters.insurer) return false;
-      if (filters.template && row.template !== filters.template) return false;
-      if (filters.severity && !row.exceptions.some((item) => item.severity === filters.severity)) return false;
-      if (filters.category && !row.exceptions.some((item) => item.category === filters.category)) return false;
-      if (filters.reviewStatus && row.reviewStatus !== filters.reviewStatus) return false;
-      if (filters.confirmation === "confirmed" && !row.adminConfirmed) return false;
-      if (filters.confirmation === "unconfirmed" && row.adminConfirmed) return false;
-      if (filters.correctionReason) {
-        const matched = corrections.some(
-          (item) => item.documentId === row.documentId && item.correctionReason === filters.correctionReason
-        );
-        if (!matched) return false;
-      }
-      return true;
-    });
+  const filteredResults = results.filter((row) => {
+    if (filters.documentType && row.expectedDocumentType !== filters.documentType) return false;
+    if (filters.authority && row.issuingAuthority !== filters.authority) return false;
+    if (filters.insurer && row.insuranceProvider !== filters.insurer) return false;
+    if (filters.template && row.template !== filters.template) return false;
+    if (filters.severity && !row.exceptions.some((item) => item.severity === filters.severity)) return false;
+    if (filters.category && !row.exceptions.some((item) => item.category === filters.category)) return false;
+    const reviewStatus = documentReviewStatus(row, decisions);
+    if (filters.reviewStatus && reviewStatus !== filters.reviewStatus) return false;
+    if (filters.confirmation === "confirmed" && !row.adminConfirmed) return false;
+    if (filters.confirmation === "unconfirmed" && row.adminConfirmed) return false;
+    if (filters.correctionReason) {
+      const matched = corrections.some(
+        (item) => item.documentId === row.documentId && item.correctionReason === filters.correctionReason
+      );
+      if (!matched) return false;
+    }
+    return true;
+  });
+  const documents = filteredResults.map((row) => toWorkspaceRow(row, inventoryById.get(row.documentId), decisions));
 
   const scopedExceptionDocuments = documents.filter((row) => row.exceptions.length > 0);
   const exceptionDocuments =
@@ -157,6 +170,8 @@ export async function loadShadowWorkspace(filters: ShadowWorkspaceFilters = {}) 
     page,
     pageSize,
     nextExceptionId: nextInBatch?.documentId || null,
+    lastReviewedDocumentId: reviewState?.lastDocumentId || latestReviewedDocumentId(decisions),
+    reviewState,
     decisions: decisions.length,
     workload: {
       affectedDocuments: scopedExceptionDocuments.length,

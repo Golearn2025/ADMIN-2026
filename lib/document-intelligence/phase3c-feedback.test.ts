@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { addressesCompatible } from "./shadow/compare";
 import { buildCorrectionRecord, groupCorrectionFeedback, groupUnknownLayouts, layoutSignature } from "./shadow/feedback";
+import { documentReviewStatus } from "./shadow/workspace";
 import type { CorrectionRecord, ShadowDocumentResult, ShadowReviewDecision } from "./shadow/types";
 
 function sampleRow(overrides: Partial<ShadowDocumentResult> = {}): ShadowDocumentResult {
@@ -113,4 +114,28 @@ test("unknown layouts group similar documents instead of treating each file as u
   assert.equal(groups.length, 1);
   assert.equal(groups[0]?.documents, 2);
   assert.equal(layoutSignature("Private hire vehicle licence"), layoutSignature("Vehicle licence private hire"));
+});
+
+test("undoing a shadow decision returns the document to pending review", () => {
+  const row = sampleRow();
+  const decisions: ShadowReviewDecision[] = [
+    {
+      documentId: "doc-1",
+      fieldKey: "expiry_date",
+      action: "correct_value",
+      value: "02/02/2027",
+      note: null,
+      decidedAt: "2026-12-28T01:00:00.000Z",
+      correctionReason: "WRONG_FIELD_MAPPING",
+    },
+    {
+      documentId: "doc-1",
+      fieldKey: null,
+      action: "undo_last",
+      value: null,
+      note: "undo",
+      decidedAt: "2026-12-28T01:05:00.000Z",
+    },
+  ];
+  assert.equal(documentReviewStatus(row, decisions), "pending");
 });

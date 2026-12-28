@@ -1,8 +1,7 @@
-import { writeFile } from "node:fs/promises";
 import { NextRequest, NextResponse } from "next/server";
 import { requireDocumentStaff } from "@/lib/auth/document-staff";
 import { reextractShadowRow } from "@/lib/document-intelligence/shadow/reextract";
-import { readResults, shadowPath, writeSummary } from "@/lib/document-intelligence/shadow/store";
+import { readResults, writeResults, writeSummary } from "@/lib/document-intelligence/shadow/store";
 import { buildShadowSummary } from "@/lib/document-intelligence/shadow/summary";
 import { SHADOW_EXTRA_TYPES, SHADOW_STRUCTURED_TYPES } from "@/lib/document-intelligence/shadow/types";
 
@@ -37,7 +36,7 @@ export async function POST(request: NextRequest) {
 
   const refreshed = results.map((row) => (matches(row) ? reextractShadowRow(row) : row));
 
-  await writeFile(shadowPath("results.jsonl"), refreshed.map((row) => JSON.stringify(row)).join("\n") + "\n", "utf8");
+  await writeResults(refreshed);
   const summary = buildShadowSummary(refreshed, {
     inventoryStructured: refreshed.filter((row) =>
       (SHADOW_STRUCTURED_TYPES as readonly string[]).includes(row.expectedDocumentType)

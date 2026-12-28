@@ -23,6 +23,7 @@ export const EXCEPTION_CATEGORIES = [
   "contradiction_with_confirmed_value",
   "insurance_coverage_unclear",
   "external_verification_required",
+  "optional_supporting_document",
   "processing_failure",
 ] as const;
 
@@ -105,7 +106,8 @@ export type ShadowReviewAction =
   | "request_supporting_document"
   | "mark_official_verification"
   | "rescan"
-  | "save_and_next";
+  | "save_and_next"
+  | "undo_last";
 
 export const CORRECTION_REASONS = [
   "OCR_CHARACTER_ERROR",
