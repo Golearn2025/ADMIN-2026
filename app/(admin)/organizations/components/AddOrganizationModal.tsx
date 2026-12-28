@@ -60,7 +60,12 @@ export function AddOrganizationModal({
       const data = await response.json();
 
       if (response.ok) {
-        alert(`Organization "${formData.name}" created successfully!`);
+        const inviteNote = data.warning
+          ? `\n\n${data.warning}`
+          : data.invitedAdmin
+            ? "\n\nThe admin was invited to this organization only."
+            : "";
+        alert(`Organization "${formData.name}" created successfully!${inviteNote}`);
         resetForm();
         onSuccess(data);
         onOpenChange(false);
@@ -143,7 +148,7 @@ export function AddOrganizationModal({
               onChange={(e) => handleInputChange('admin_email', e.target.value)}
             />
             <p className="text-xs text-muted-foreground">
-              This user will be added as organization admin
+              This user is invited as admin of the new organization only.
             </p>
           </div>
 

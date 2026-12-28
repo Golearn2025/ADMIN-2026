@@ -1,4 +1,5 @@
 import type { Driver } from "./drivers.types";
+import { getDriverAccountStatus } from "./account-status";
 
 export type DriverFilterTab =
   | "all"
@@ -36,13 +37,7 @@ export function isInactiveDriver(driver: Driver): boolean {
  * Sursă: is_approved + status (nu onboarding_status).
  */
 export function isApprovedDriver(driver: Driver): boolean {
-  if (TERMINAL_STATUSES.has(driver.status)) return false;
-  return (
-    driver.is_approved === true &&
-    (driver.status === "approved" ||
-      driver.status === "active" ||
-      driver.status === "pending_review")
-  );
+  return getDriverAccountStatus(driver) === "approved";
 }
 
 /**
@@ -55,26 +50,11 @@ export function isDraftApplication(driver: Driver): boolean {
 }
 
 export function isPendingReview(driver: Driver): boolean {
-  if (TERMINAL_STATUSES.has(driver.status)) return false;
-  if (isApprovedDriver(driver) || isDraftApplication(driver)) return false;
-
-  return (
-    driver.status === "pending_review" ||
-    driver.status === "pending_approval" ||
-    driver.onboarding_status === "review" ||
-    driver.onboarding_status === "submitted"
-  );
+  return getDriverAccountStatus(driver) === "pending";
 }
 
 export function isIncompleteDriver(driver: Driver): boolean {
-  if (TERMINAL_STATUSES.has(driver.status)) return false;
-  return (
-    isDraftApplication(driver) ||
-    isCannotWork(driver) ||
-    isMissingDocuments(driver) ||
-    isExpiredDocuments(driver) ||
-    driver.compliance_status === "no_vehicle"
-  );
+  return getDriverAccountStatus(driver) === "incomplete";
 }
 
 export function isMissingDocuments(driver: Driver): boolean {

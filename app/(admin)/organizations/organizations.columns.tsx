@@ -32,6 +32,9 @@ export type Organization = {
     };
   }>;
   member_count: number;
+  admin_count?: number;
+  client_count?: number;
+  driver_count?: number;
 };
 
 export type OrganizationColumnHandlers = {
@@ -80,6 +83,7 @@ export function createColumns({
     {
       key: "type",
       header: "Type",
+      className: "hidden sm:table-cell",
       cell: (row) => (
         <Badge variant="outline" className="text-xs">
           {ORG_TYPE_LABELS[row.org_type] || row.org_type}
@@ -89,23 +93,29 @@ export function createColumns({
     },
     {
       key: "members",
-      header: "Members",
-      cell: (row) => (
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="text-sm font-medium">
-              {Number(row.member_count) || 0}
-            </span>
-            <span className="text-xs text-muted-foreground">members</span>
+      header: "People",
+      cell: (row) => {
+        const admins = Number(row.admin_count ?? row.members.filter((m) => ["root", "owner", "admin"].includes(m.role)).length) || 0;
+        const clients = Number(row.client_count) || 0;
+        const drivers = Number(row.driver_count) || 0;
+        return (
+          <div className="space-y-0.5 text-xs leading-4">
+            <p>
+              <span className="font-medium text-foreground">{admins}</span>{" "}
+              <span className="text-muted-foreground">{admins === 1 ? "admin" : "admins"}</span>
+            </p>
+            <p>
+              <span className="font-medium text-foreground">{clients}</span>{" "}
+              <span className="text-muted-foreground">{clients === 1 ? "client" : "clients"}</span>
+            </p>
+            <p>
+              <span className="font-medium text-foreground">{drivers}</span>{" "}
+              <span className="text-muted-foreground">{drivers === 1 ? "driver" : "drivers"}</span>
+            </p>
           </div>
-          {(Number(row.member_count) || 0) > 0 && (
-            <div className="text-xs text-muted-foreground">
-              {row.members.filter((m) => m.role === "root").length} admin(s)
-            </div>
-          )}
-        </div>
-      ),
-      width: "14%",
+        );
+      },
+      width: "22%",
     },
     {
       key: "status",
@@ -123,6 +133,7 @@ export function createColumns({
     {
       key: "created",
       header: "Created",
+      className: "hidden md:table-cell",
       cell: (row) => (
         <span className="text-sm text-muted-foreground">
           {formatDate(row.created_at)}

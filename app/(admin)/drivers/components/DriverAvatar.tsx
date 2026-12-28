@@ -29,13 +29,13 @@ export function DriverAvatar({ src, alt, fallback, onlineStatus }: DriverAvatarP
             src={src}
             alt={alt}
             fallback={fallback}
-            className="h-32 w-32 text-2xl"
+            className="h-14 w-14 text-base md:h-20 md:w-20 md:text-xl"
           />
         </div>
       </div>
       {/* Status Dot */}
       <div className="absolute bottom-1 right-1">
-        <div className={`h-5 w-5 rounded-full ${getStatusColor()} border-[3px] border-[#0B0F14] shadow-lg`} />
+        <div className={`h-3 w-3 rounded-full md:h-4 md:w-4 ${getStatusColor()} border-2 border-[#0B0F14] shadow-lg`} />
       </div>
     </div>
   );

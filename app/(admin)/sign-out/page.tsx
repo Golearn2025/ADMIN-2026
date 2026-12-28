@@ -11,6 +11,7 @@ export default function SignOutPage() {
   useEffect(() => {
     const signOut = async () => {
       await supabase.auth.signOut();
+      localStorage.removeItem("currentOrganizationId");
       window.location.href = "/login";
     };
     signOut();

@@ -1,4 +1,5 @@
 import { DataTableColumn } from "@/components/table/data-table";
+import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { TeamMember } from "./types";
 
@@ -51,11 +52,19 @@ export function createColumns({
       key: "email",
       header: "Email",
       cell: (row) => (
-        <div className="flex flex-col">
-          <span className="font-medium text-foreground">{row.email}</span>
-          <span className="text-xs text-muted-foreground">
-            ID: {row.user_id.slice(0, 8)}...
-          </span>
+        <div className="flex items-center gap-3">
+          <Avatar
+            src={row.photo_url}
+            alt={row.name || row.email}
+            fallback={row.name || row.email}
+            className="h-9 w-9 text-xs"
+          />
+          <div className="flex min-w-0 flex-col">
+            <span className="truncate font-medium text-foreground">
+              {row.name || row.email}
+            </span>
+            <span className="truncate text-xs text-muted-foreground">{row.email}</span>
+          </div>
         </div>
       ),
       width: "28%",

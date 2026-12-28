@@ -4,6 +4,11 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { LogOut, User } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import {
+  displayNameFromUser,
+  profilePhotoFromUser,
+} from "@/lib/auth/admin-profile";
+import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -17,25 +22,8 @@ import {
 type AuthUserInfo = {
   email: string;
   name: string;
+  photoUrl: string | null;
 };
-
-function displayNameFromUser(user: {
-  email?: string | null;
-  user_metadata?: Record<string, unknown>;
-}): string {
-  const meta = user.user_metadata || {};
-  const candidates = [
-    meta.full_name,
-    meta.name,
-    meta.display_name,
-    [meta.first_name, meta.last_name].filter(Boolean).join(" ").trim(),
-  ];
-  for (const c of candidates) {
-    if (typeof c === "string" && c.trim()) return c.trim();
-  }
-  const email = user.email || "";
-  return email.includes("@") ? email.split("@")[0]! : email || "Admin";
-}
 
 export function UserMenu() {
   const [info, setInfo] = useState<AuthUserInfo | null>(null);
@@ -44,16 +32,25 @@ export function UserMenu() {
     const supabase = createClient();
     let cancelled = false;
 
-    void supabase.auth.getUser().then(({ data }) => {
+    const load = async () => {
+      const { data } = await supabase.auth.getUser();
       if (cancelled || !data.user) return;
       setInfo({
         email: data.user.email || "—",
         name: displayNameFromUser(data.user),
+        photoUrl: profilePhotoFromUser(data.user),
       });
-    });
+    };
+
+    void load();
+    const onFocus = () => {
+      void load();
+    };
+    window.addEventListener("focus", onFocus);
 
     return () => {
       cancelled = true;
+      window.removeEventListener("focus", onFocus);
     };
   }, []);
 
@@ -64,10 +61,19 @@ export function UserMenu() {
           type="button"
           variant="ghost"
           size="icon"
-          className="h-8 w-8 rounded-full bg-muted"
+          className="h-8 w-8 overflow-hidden rounded-full bg-muted p-0"
           aria-label="Account menu"
         >
-          <User className="h-4 w-4 text-muted-foreground" />
+          {info?.photoUrl ? (
+            <Avatar
+              src={info.photoUrl}
+              alt={info.name}
+              fallback={info.name}
+              className="h-8 w-8"
+            />
+          ) : (
+            <User className="h-4 w-4 text-muted-foreground" />
+          )}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-64">
@@ -80,6 +86,12 @@ export function UserMenu() {
           </div>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
+        <DropdownMenuItem asChild>
+          <Link href="/profile" className="cursor-pointer">
+            <User className="mr-2 h-4 w-4" />
+            Profile
+          </Link>
+        </DropdownMenuItem>
         <DropdownMenuItem asChild>
           <Link href="/sign-out" className="cursor-pointer">
             <LogOut className="mr-2 h-4 w-4" />

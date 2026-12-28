@@ -2,16 +2,13 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useDriverActions } from "@/lib/features/drivers/hooks/useDriverActions";
-import { useDocumentBulkActions } from "../../hooks/useDocumentBulkActions";
-import { AlertCircle, User as UserIcon, Car as CarIcon, Camera } from "lucide-react";
-import { BulkActionsBar } from "../BulkActionsBar";
-import { InlineRejectPanel } from "../InlineRejectPanel";
-import { DocumentTable } from "../DocumentTable";
-import { ProfilePhotoCard } from "../ProfilePhotoCard";
+import { AlertCircle } from "lucide-react";
 import { downloadFile } from "@/lib/utils/downloadFile";
 import type { DriverDocument, VehicleDocument } from "@/lib/features/drivers/drivers.types";
 import {
   DRIVER_DOC_LABELS,
+  OPTIONAL_DRIVER_DOCUMENT_TYPES,
+  REQUIRED_DRIVER_DOC_TYPES,
   REQUIRED_VEHICLE_PAPER_TYPES,
   REQUIRED_VEHICLE_PHOTO_TYPES,
   VEHICLE_DOC_LABELS,
@@ -19,44 +16,32 @@ import {
 } from "@/lib/features/drivers/compliance.utils";
 import { EditExpiryDialog } from "../EditExpiryDialog";
 import { formatUkDate, parseUkDateInput } from "@/lib/utils/uk-date";
-import { documentEntityType, documentPreviewHref } from "@/lib/document-intelligence/preview-url";
 import { EditLicenceDialog, type LicenceDetailsValue } from "../EditLicenceDialog";
 import { OperatorLicenceCard } from "../OperatorLicenceCard";
 import { useDocumentCompliance } from "@/lib/document-intelligence/hooks/useDocumentCompliance";
-import type { FieldComparison } from "@/lib/document-intelligence/types";
 import { useToast } from "@/hooks/use-toast";
-import { cn } from "@/lib/utils";
 import { UnifiedDocumentReview } from "@/components/document-review/UnifiedDocumentReview";
 import type { DocumentComplianceRecord } from "@/lib/document-intelligence/types";
+import { DocumentDossier } from "@/components/documents/DocumentDossier";
+import type { SharedDocumentRow } from "@/components/documents/SharedDocumentTable";
+import {
+  DRIVER_DOCUMENT_ORDER,
+  VEHICLE_DOCUMENT_ORDER,
+  VEHICLE_PHOTO_ORDER,
+} from "@/lib/features/documents/document-display";
+import { buildDriverReviewQueue, recordForDocument } from "@/lib/features/documents/review-queue";
 
 function isVehiclePhotoDoc(doc: VehicleDocument): boolean {
   return Boolean(VEHICLE_PHOTO_LABELS[doc.document_type]);
 }
 
-/** Fill required paper/photo slots so a new car shows Missing, not an empty table. */
-function withMissingVehicleSlots(
-  vehicleId: string,
-  existing: VehicleDocument[],
-  types: string[]
-): VehicleDocument[] {
+function withMissingSlots<T extends { document_type: string }>(
+  existing: T[],
+  types: readonly string[],
+  makeMissing: (type: string) => T
+): T[] {
   const byType = new Map(existing.map((d) => [d.document_type, d]));
-  return types.map((type) => {
-    const found = byType.get(type);
-    if (found) return found;
-    return {
-      id: `missing-${vehicleId}-${type}`,
-      vehicle_id: vehicleId,
-      document_type: type,
-      status: "missing" as VehicleDocument["status"],
-      expiry_date: null,
-      created_at: "",
-      reviewed_at: null,
-      reviewed_by: null,
-      rejection_reason: null,
-      file_url: null,
-      file_name: null,
-    };
-  });
+  return types.map((type) => byType.get(type) || makeMissing(type));
 }
 
 type DocumentsVehicle = {
@@ -82,6 +67,7 @@ function vehicleLabel(v: DocumentsVehicle): string {
 interface DriverDocumentsTabProps {
   driverId: string;
   driverName?: string | null;
+  driverCode?: string | null;
   phone?: string | null;
   profilePhotoUrl: string | null;
   profilePhotoStatus: "pending" | "approved" | "rejected";
@@ -103,6 +89,7 @@ interface DriverDocumentsTabProps {
 export function DriverDocumentsTab({ 
   driverId,
   driverName = null,
+  driverCode = null,
   phone = null,
   profilePhotoUrl,
   profilePhotoStatus,
@@ -142,13 +129,6 @@ export function DriverDocumentsTab({
   const { toast } = useToast();
   const actions = useDriverActions({ onSuccess: onRefresh });
   const compliance = useDocumentCompliance(driverId);
-  const identityFields = useMemo(() => {
-    const map: Record<string, FieldComparison[]> = {};
-    for (const record of compliance.data?.documents ?? []) {
-      if (record.documentId) map[record.documentId] = record.fields;
-    }
-    return map;
-  }, [compliance.data]);
   const vehiclePlates = useMemo(() => {
     const map: Record<string, string | null | undefined> = {};
     for (const vehicle of vehicles) {
@@ -187,42 +167,74 @@ export function DriverDocumentsTab({
     if (!selectedVehicleId) return [];
     return vehicleDocuments.filter((doc) => doc.vehicle_id === selectedVehicleId);
   }, [vehicleDocuments, selectedVehicleId]);
-  
-  const bulkActions = useDocumentBulkActions({
-    driverDocuments,
-    vehicleDocuments: selectedVehicleDocs,
-    onRefresh,
-  });
 
-  // Clear selection when vehicle changes to avoid approving another car's docs
-  useEffect(() => {
-    bulkActions.clearSelection();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when selected vehicle changes
-  }, [selectedVehicleId]);
+  const driverDocumentRows = useMemo(() => {
+    const missingDriver = (type: string): DriverDocument => ({
+      id: `missing-${driverId}-${type}`,
+      driver_id: driverId,
+      document_type: type,
+      document_category: "driver",
+      status: "pending",
+      expiry_date: null,
+      created_at: "",
+      reviewed_at: null,
+      reviewed_by: null,
+      rejection_reason: null,
+      file_url: null,
+      file_name: null,
+    });
+    return withMissingSlots(
+      driverDocuments,
+      DRIVER_DOCUMENT_ORDER.filter((type) => type !== "profile_photo"),
+      missingDriver
+    ).map((doc) =>
+      driverDocuments.some((item) => item.document_type === doc.document_type)
+        ? doc
+        : { ...doc, status: "missing" as DriverDocument["status"] }
+    );
+  }, [driverDocuments, driverId]);
 
   const vehiclePaperDocuments = useMemo(() => {
     if (!selectedVehicleId) return [];
     const existing = selectedVehicleDocs.filter((doc) => !isVehiclePhotoDoc(doc));
-    // Keep optional hire_agreement if present, plus required paper slots
-    const required = withMissingVehicleSlots(
-      selectedVehicleId,
-      existing,
-      REQUIRED_VEHICLE_PAPER_TYPES
-    );
+    const missingVehicle = (type: string): VehicleDocument => ({
+      id: `missing-${selectedVehicleId}-${type}`,
+      vehicle_id: selectedVehicleId,
+      document_type: type,
+      status: "missing",
+      expiry_date: null,
+      created_at: "",
+      reviewed_at: null,
+      reviewed_by: null,
+      rejection_reason: null,
+      file_url: null,
+      file_name: null,
+    });
+    const required = withMissingSlots(existing, REQUIRED_VEHICLE_PAPER_TYPES, missingVehicle);
     const hire = existing.find((d) => d.document_type === "hire_agreement");
-    return hire && !required.some((d) => d.document_type === "hire_agreement")
-      ? [...required, hire]
-      : required;
+    const ordered = VEHICLE_DOCUMENT_ORDER.flatMap((type) => {
+      if (type === "hire_agreement") return hire ? [hire] : [];
+      return required.filter((doc) => doc.document_type === type);
+    });
+    return ordered;
   }, [selectedVehicleDocs, selectedVehicleId]);
 
   const vehiclePhotoDocuments = useMemo(() => {
     if (!selectedVehicleId) return [];
     const existing = selectedVehicleDocs.filter(isVehiclePhotoDoc);
-    return withMissingVehicleSlots(
-      selectedVehicleId,
-      existing,
-      REQUIRED_VEHICLE_PHOTO_TYPES
-    );
+    return withMissingSlots(existing, VEHICLE_PHOTO_ORDER, (type) => ({
+      id: `missing-${selectedVehicleId}-${type}`,
+      vehicle_id: selectedVehicleId,
+      document_type: type,
+      status: "missing" as VehicleDocument["status"],
+      expiry_date: null,
+      created_at: "",
+      reviewed_at: null,
+      reviewed_by: null,
+      rejection_reason: null,
+      file_url: null,
+      file_name: null,
+    }));
   }, [selectedVehicleDocs, selectedVehicleId]);
 
   const selectedVehicle = sortedVehicles.find(
@@ -308,37 +320,73 @@ export function DriverDocumentsTab({
     }
   };
 
+  const complianceRecords = compliance.data?.documents ?? [];
+
+  const reviewQueue = useMemo(
+    () =>
+      buildDriverReviewQueue({
+        driverId,
+        compliance: complianceRecords,
+        driverDocuments,
+        vehicleDocuments,
+        selectedVehicleId,
+        profilePhotoUrl,
+        profilePhotoStatus,
+      }),
+    [
+      driverId,
+      complianceRecords,
+      driverDocuments,
+      vehicleDocuments,
+      selectedVehicleId,
+      profilePhotoUrl,
+      profilePhotoStatus,
+    ]
+  );
+
+  const openReviewForRow = (row: SharedDocumentRow) => {
+    if (row.documentType === "profile_photo") {
+      setReviewRecord(
+        recordForDocument({
+          driverId,
+          compliance: complianceRecords,
+          documentType: "profile_photo",
+          entityType: "driver_document",
+          fileUrl: profilePhotoUrl,
+          status: profilePhotoStatus,
+        })
+      );
+      return;
+    }
+    const doc = [...driverDocuments, ...vehicleDocuments, ...driverDocumentRows, ...vehiclePaperDocuments, ...vehiclePhotoDocuments].find(
+      (item) => item.id === row.id
+    );
+    const entityType = row.entityType === "vehicle_document" ? "vehicle_document" : "driver_document";
+    setReviewRecord(
+      recordForDocument({
+        driverId,
+        compliance: complianceRecords,
+        document: doc || null,
+        documentType: row.documentType,
+        entityType,
+        vehicleId: entityType === "vehicle_document" ? selectedVehicleId : null,
+        fileUrl: row.fileUrl,
+        status: row.status,
+        expiryDate: row.expiryDate,
+      })
+    );
+  };
+
   const handleViewDocument = (docId: string) => {
-    console.log('📄 View document:', docId);
-    
-    // Find document in real documents only (no fake profile photo)
-    const doc = [...driverDocuments, ...vehicleDocuments].find(d => d.id === docId);
-    
-    if (!doc) {
-      console.error('Document not found:', docId);
-      alert('Document not found');
-      return;
-    }
-    
-    if (!doc.file_url) {
-      console.error('Document has no file URL:', docId);
-      alert('Document file is not available');
-      return;
-    }
-    
-    const entityType = documentEntityType(doc);
-    const record = compliance.data?.documents.find((item) => item.documentId === doc.id);
-    if (record) {
-      setReviewRecord(record);
-      return;
-    }
-    const previewUrl = documentPreviewHref({
-      entityType,
-      documentId: doc.id,
+    const doc = [...driverDocuments, ...vehicleDocuments].find((d) => d.id === docId);
+    if (!doc) return;
+    openReviewForRow({
+      id: doc.id,
+      documentType: doc.document_type,
+      status: doc.status,
       fileUrl: doc.file_url,
-      size: "full",
+      entityType: "vehicle_id" in doc ? "vehicle_document" : "driver_document",
     });
-    window.open(previewUrl || doc.file_url, "_blank");
   };
 
   const handleDownloadDocument = async (docId: string) => {
@@ -648,73 +696,104 @@ export function DriverDocumentsTab({
     }
   };
 
+  const toRow = (
+    doc: DriverDocument | VehicleDocument,
+    entityType: SharedDocumentRow["entityType"]
+  ): SharedDocumentRow => {
+    const record = complianceRecords.find((item) => item.documentId === doc.id);
+    return {
+      id: doc.id,
+      documentType: doc.document_type,
+      status: doc.id.startsWith("missing-") ? "missing" : doc.status,
+      expiryDate: doc.expiry_date,
+      fileUrl: doc.file_url,
+      entityType,
+      licenceNumber: doc.licence_number,
+      issuingAuthority: doc.issuing_authority,
+      vehiclePlate: "vehicle_id" in doc ? vehiclePlates[doc.vehicle_id] : null,
+      fields: record?.fields,
+      identityFields: record?.fields,
+      motTestDate: record?.motDue?.testDate,
+      motCertificateExpiry: record?.motDue?.certificateExpiry,
+      motOperatorDue: record?.motDue?.complianceDue || record?.motDue?.operatorDue,
+    };
+  };
+
+  const driverRows: SharedDocumentRow[] = [
+    {
+      id: `profile-photo-${driverId}`,
+      documentType: "profile_photo",
+      status: profilePhotoUrl ? profilePhotoStatus : "missing",
+      fileUrl: profilePhotoUrl,
+      entityType: "profile_photo",
+    },
+    ...driverDocumentRows.map((doc) => toRow(doc, "driver_document")),
+  ];
+  const vehicleRows = vehiclePaperDocuments.map((doc) => toRow(doc, "vehicle_document"));
+  const photoRows = vehiclePhotoDocuments.map((doc) => toRow(doc, "vehicle_document"));
+  const mandatory =
+    REQUIRED_DRIVER_DOC_TYPES.length +
+    REQUIRED_VEHICLE_PAPER_TYPES.length * Math.max(sortedVehicles.length, 1);
+  const optional =
+    OPTIONAL_DRIVER_DOCUMENT_TYPES.size +
+    REQUIRED_VEHICLE_PHOTO_TYPES.length * Math.max(sortedVehicles.length, 0) +
+    (vehicleDocuments.some((doc) => doc.document_type === "hire_agreement") ? 1 : 0);
+
   return (
-    <div className="space-y-8">
-      {/* Unified Bulk Actions - Sticky at top */}
-      {bulkActions.selectedDocuments.length > 0 && (
-        <div className="sticky top-0 z-50 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 border-b border-border pb-4 mb-4">
-          <div className="relative">
-            <BulkActionsBar
-              selectedCount={bulkActions.selectedDocuments.length}
-              onApprove={bulkActions.handleBulkApprove}
-              onReject={() => bulkActions.setShowRejectPanel(!bulkActions.showRejectPanel)}
-              onClear={bulkActions.clearSelection}
-              isProcessing={bulkActions.isBulkProcessing}
-              isRejectPanelOpen={bulkActions.showRejectPanel}
-            />
-            {bulkActions.showRejectPanel && (
-              <InlineRejectPanel
-                onSubmit={bulkActions.handleBulkReject}
-                onCancel={() => bulkActions.setShowRejectPanel(false)}
-                isProcessing={bulkActions.isBulkProcessing}
-              />
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* SECTION 1: Driver Documents (includes Profile Photo) */}
-      <div className="space-y-4">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-500/10">
-            <UserIcon className="h-5 w-5 text-blue-500" />
-          </div>
-          <div>
-            <h2 className="text-xl font-bold">Driver Documents</h2>
-            <p className="text-sm text-muted-foreground">
-              Profile photo, PCO licence authority / number, and identification documents
-            </p>
-          </div>
-        </div>
-
-        <ProfilePhotoCard
-          driverId={driverId}
-          photoUrl={profilePhotoUrl}
-          status={profilePhotoStatus}
-          reviewedBy={profilePhotoReviewedBy}
-          reviewedAt={profilePhotoReviewedAt}
-          rejectionReason={profilePhotoRejectionReason}
-          onApprove={handleApproveProfilePhoto}
-          onReject={handleRejectProfilePhoto}
-          onPhotoChange={onRefresh}
-          isProcessing={isPhotoProcessing}
-        />
-
-        <div className="rounded-lg border border-border bg-card overflow-x-auto">
-          <DocumentTable
-            documents={driverDocuments}
-            selectedIds={bulkActions.selectedDocuments}
-            onToggleSelect={bulkActions.toggleDocument}
-            onToggleSelectAll={() => bulkActions.toggleSectionDocs(driverDocuments)}
-            onApprove={handleApprove}
-            onReject={handleReject}
-            onDocumentAction={handleDocumentAction}
-            isProcessing={actions.isProcessing}
-            isDownloading={isDownloading}
-            identityFields={identityFields}
-          />
-        </div>
-      </div>
+    <div className="space-y-5">
+      <DocumentDossier
+        counts={{
+          total: driverRows.length + vehicleRows.length + photoRows.length,
+          mandatory,
+          optional,
+          profilePhoto: profilePhotoUrl ? profilePhotoStatus : "missing",
+        }}
+        driverRows={driverRows}
+        vehicleRows={vehicleRows}
+        photoRows={photoRows}
+        vehicles={sortedVehicles.flatMap((vehicle) => {
+          const id = vehicleRowId(vehicle);
+          if (!id) return [];
+          return [{
+            id,
+            label: vehicleLabel(vehicle),
+            status: vehicle.status,
+            count: vehicleDocuments.filter((doc) => doc.vehicle_id === id).length,
+          }];
+        })}
+        selectedVehicleId={selectedVehicleId}
+        onSelectVehicle={setSelectedVehicleId}
+        onReview={openReviewForRow}
+        onDownload={(row) => {
+          if (row.documentType === "profile_photo" && row.fileUrl) {
+            void downloadFile(row.fileUrl, "profile-photo");
+            return;
+          }
+          void handleDownloadDocument(row.id);
+        }}
+        onReplace={(row) => {
+          if (row.documentType === "profile_photo") {
+            const input = document.createElement("input");
+            input.type = "file";
+            input.accept = "image/*";
+            input.onchange = async () => {
+              const file = input.files?.[0];
+              if (!file) return;
+              const formData = new FormData();
+              formData.append("photo", file);
+              await fetch(`/api/admin/drivers/${driverId}/profile-photo/upload`, {
+                method: "POST",
+                body: formData,
+              });
+              onRefresh();
+            };
+            input.click();
+            return;
+          }
+          void handleReplaceDocument(row.id);
+        }}
+        onHistory={(row) => handleViewHistory(row.id)}
+      />
 
       <OperatorLicenceCard
         driverId={driverId}
@@ -726,125 +805,6 @@ export function DriverDocumentsTab({
         issueDate={operatorLicenceIssueDate}
         onSaved={onRefresh}
       />
-
-      {/* Vehicle picker — docs/photos scoped to one car when driver has multiple */}
-      {sortedVehicles.length > 0 && (
-        <div className="space-y-3 rounded-lg border border-border bg-card p-4">
-          <div>
-            <h2 className="text-sm font-semibold">Vehicle</h2>
-            <p className="text-xs text-muted-foreground">
-              Documents and photos below are only for the selected car
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {sortedVehicles.map((v) => {
-              const id = vehicleRowId(v);
-              if (!id) return null;
-              const active = id === selectedVehicleId;
-              const count = vehicleDocuments.filter((d) => d.vehicle_id === id).length;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => setSelectedVehicleId(id)}
-                  className={cn(
-                    "rounded-md border px-3 py-2 text-left text-sm transition-colors",
-                    active
-                      ? "border-primary bg-primary/10 text-foreground"
-                      : "border-border bg-background text-muted-foreground hover:bg-muted/50"
-                  )}
-                >
-                  <div className="font-medium text-foreground">{vehicleLabel(v)}</div>
-                  <div className="text-xs capitalize">
-                    {v.status || "unknown"}
-                    {count > 0 ? ` · ${count} docs` : " · no docs yet"}
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {/* SECTION 2: Vehicle papers */}
-      <div className="space-y-4">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-purple-500/10">
-            <CarIcon className="h-5 w-5 text-purple-500" />
-          </div>
-          <div>
-            <h2 className="text-xl font-bold">Vehicle Documents</h2>
-            <p className="text-sm text-muted-foreground">
-              {selectedVehicle
-                ? `PHV, MOT, insurance, V5C for ${vehicleLabel(selectedVehicle)}`
-                : "PHV, MOT, insurance, V5C, and hire agreement"}
-            </p>
-          </div>
-        </div>
-
-        <div className="rounded-lg border border-border bg-card">
-          {sortedVehicles.length === 0 ? (
-            <p className="p-4 text-sm text-muted-foreground">No vehicles on this driver.</p>
-          ) : (
-            <DocumentTable
-              documents={vehiclePaperDocuments}
-              selectedIds={bulkActions.selectedDocuments}
-              onToggleSelect={bulkActions.toggleDocument}
-              onToggleSelectAll={() =>
-                bulkActions.toggleSectionDocs(
-                  vehiclePaperDocuments.filter((d) => !d.id.startsWith("missing-"))
-                )
-              }
-              onApprove={handleApprove}
-              onReject={handleReject}
-              onDocumentAction={handleDocumentAction}
-              isProcessing={actions.isProcessing}
-              isDownloading={isDownloading}
-              identityFields={identityFields}
-              vehiclePlates={vehiclePlates}
-            />
-          )}
-        </div>
-      </div>
-
-      {/* SECTION 3: Vehicle photos — same approve/reject flow as papers */}
-      <div className="space-y-4">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-amber-500/10">
-            <Camera className="h-5 w-5 text-amber-600" />
-          </div>
-          <div>
-            <h2 className="text-xl font-bold">Vehicle Photos</h2>
-            <p className="text-sm text-muted-foreground">
-              {selectedVehicle
-                ? `Photos for ${vehicleLabel(selectedVehicle)}`
-                : "Exterior front/rear and interior front/rear"}
-            </p>
-          </div>
-        </div>
-
-        <div className="rounded-lg border border-border bg-card">
-          {sortedVehicles.length === 0 ? (
-            <p className="p-4 text-sm text-muted-foreground">No vehicles on this driver.</p>
-          ) : (
-            <DocumentTable
-              documents={vehiclePhotoDocuments}
-              selectedIds={bulkActions.selectedDocuments}
-              onToggleSelect={bulkActions.toggleDocument}
-              onToggleSelectAll={() =>
-                bulkActions.toggleSectionDocs(
-                  vehiclePhotoDocuments.filter((d) => !d.id.startsWith("missing-"))
-                )
-              }
-              onApprove={handleApprove}
-              onReject={handleReject}
-              onDocumentAction={handleDocumentAction}
-              isProcessing={actions.isProcessing}
-              isDownloading={isDownloading}
-            />
-          )}
-        </div>
-      </div>
 
       {actions.error && (
         <div className="flex items-center gap-2 rounded-lg border border-destructive bg-destructive/10 p-4 text-sm text-destructive">
@@ -879,10 +839,48 @@ export function DriverDocumentsTab({
         <UnifiedDocumentReview
           driverId={driverId}
           driverName={driverName}
+          driverCode={driverCode}
+          vehicleRegistration={selectedVehicle ? vehicleLabel(selectedVehicle).split(" · ")[0] : null}
           phone={phone}
           record={reviewRecord}
-          queue={compliance.data?.documents || []}
+          queue={reviewQueue}
           onClose={() => setReviewRecord(null)}
+          onNavigate={setReviewRecord}
+          onDownload={() => {
+            if (reviewRecord.documentType === "profile_photo" && reviewRecord.fileUrl) {
+              void downloadFile(reviewRecord.fileUrl, "profile-photo");
+              return;
+            }
+            if (reviewRecord.documentId) void handleDownloadDocument(reviewRecord.documentId);
+          }}
+          onReplace={() => {
+            if (reviewRecord.documentType === "profile_photo") {
+              const input = document.createElement("input");
+              input.type = "file";
+              input.accept = "image/*";
+              input.onchange = async () => {
+                const file = input.files?.[0];
+                if (!file) return;
+                const formData = new FormData();
+                formData.append("photo", file);
+                await fetch(`/api/admin/drivers/${driverId}/profile-photo/upload`, {
+                  method: "POST",
+                  body: formData,
+                });
+                onRefresh();
+              };
+              input.click();
+              return;
+            }
+            if (reviewRecord.documentId) void handleReplaceDocument(reviewRecord.documentId);
+          }}
+          onHistory={() => {
+            if (reviewRecord.documentId) handleViewHistory(reviewRecord.documentId);
+          }}
+          onSaved={() => {
+            onRefresh();
+            void compliance.reload();
+          }}
           onApprovedNext={(next) => {
             setReviewRecord(next);
             onRefresh();

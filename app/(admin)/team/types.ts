@@ -5,6 +5,8 @@ export interface TeamMember {
   role: string;
   created_at: string;
   last_sign_in_at: string | null;
+  photo_url?: string | null;
+  name?: string | null;
 }
 
 export type UserRole = "root" | "owner" | "admin" | "operator" | "member" | "guest";

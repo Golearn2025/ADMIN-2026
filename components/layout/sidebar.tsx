@@ -8,10 +8,11 @@ import {
 } from "@/components/ui/accordion";
 import { Button } from "@/components/ui/button";
 import { useMessagesUnreadBadge } from "@/lib/features/communications";
+import { BrandLogo } from "@/components/brand/BrandLogo";
 import { bottomNavItems, navConfig } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 import { useUIStore } from "@/stores/ui-store";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -34,22 +35,34 @@ export function Sidebar() {
         sidebarCollapsed ? "w-16" : "w-64"
       )}
     >
-      <div className="flex h-16 items-center justify-between border-b border-border px-4">
-        {!sidebarCollapsed && (
-          <span className="text-sm font-semibold text-primary">Admin</span>
+      <div
+        className={cn(
+          "flex h-16 items-center border-b border-border",
+          sidebarCollapsed ? "justify-center px-2" : "justify-between px-4"
         )}
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={toggleSidebar}
-          className="h-8 w-8"
-        >
-          {sidebarCollapsed ? (
-            <ChevronRight className="h-4 w-4" />
-          ) : (
-            <ChevronLeft className="h-4 w-4" />
-          )}
-        </Button>
+      >
+        {sidebarCollapsed ? (
+          <button
+            type="button"
+            onClick={toggleSidebar}
+            className="rounded-md"
+            aria-label="Extinde meniul"
+          >
+            <BrandLogo className="h-8 w-8 rounded-md" />
+          </button>
+        ) : (
+          <>
+            <BrandLogo className="h-10 w-10 rounded-md" />
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={toggleSidebar}
+              className="h-8 w-8"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </Button>
+          </>
+        )}
       </div>
 
       <nav className="flex-1 overflow-y-auto p-2">

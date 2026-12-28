@@ -31,6 +31,29 @@ export function formatUkDateTime(value: string | null | undefined, empty = "—"
   });
 }
 
+export function formatRelativeUkActivity(
+  value: string | null | undefined,
+  now = new Date()
+): string | null {
+  if (!value) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  const diffMs = now.getTime() - date.getTime();
+  const minutes = Math.round(diffMs / 60000);
+  if (minutes < 1) return "Just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours} hour${hours === 1 ? "" : "s"} ago`;
+  const today = londonTodayIso(now);
+  const then = londonTodayIso(date);
+  const todayUtc = Date.parse(`${today}T00:00:00Z`);
+  const thenUtc = Date.parse(`${then}T00:00:00Z`);
+  const days = Math.round((todayUtc - thenUtc) / 86400000);
+  if (days === 1) return "Yesterday";
+  if (days > 1) return `${days} days ago`;
+  return formatUkDateTime(value);
+}
+
 export function looksLikeIsoDate(value: string | null | undefined): boolean {
   return Boolean(value && ISO_DATE.test(String(value).trim()));
 }

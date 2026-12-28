@@ -26,13 +26,21 @@ export default function OrganizationsPage() {
   const fetchOrganizations = async () => {
     setIsLoading(true);
     try {
+      const lightResponse = await fetch("/api/admin/organizations?light=1");
+      const lightData = await lightResponse.json();
+      if (lightResponse.ok) {
+        setOrganizations(lightData.organizations || []);
+        setIsSuperAdmin(lightData.isSuperAdmin || false);
+        setIsLoading(false);
+      }
+
       const response = await fetch("/api/admin/organizations");
       const data = await response.json();
 
       if (response.ok) {
         setOrganizations(data.organizations || []);
         setIsSuperAdmin(data.isSuperAdmin || false);
-      } else {
+      } else if (!lightResponse.ok) {
         console.error("Failed to fetch organizations:", data.error);
       }
     } catch (error) {
@@ -52,12 +60,14 @@ export default function OrganizationsPage() {
 
   const totalOrgs = organizations.length;
   const activeOrgs = organizations.filter((org) => org.is_active).length;
-  const totalMembers = organizations.reduce(
-    (sum, org) => sum + (Number(org.member_count) || 0),
+  const totalAdmins = organizations.reduce(
+    (sum, org) => sum + (Number(org.admin_count) || 0),
     0
   );
-  const orgTypes = [...new Set(organizations.map((org) => org.org_type))];
-
+  const totalClients = organizations.reduce(
+    (sum, org) => sum + (Number(org.client_count) || 0),
+    0
+  );
   const filteredOrganizations = useMemo(() => {
     const q = debouncedSearch.trim().toLowerCase();
     if (!q) return organizations;
@@ -112,7 +122,7 @@ export default function OrganizationsPage() {
                   <p className="text-xs font-medium text-muted-foreground md:text-sm">
                     Total Organizations
                   </p>
-                  <p className="text-2xl font-bold md:text-3xl">{totalOrgs}</p>
+                  <p className="text-2xl font-bold md:text-3xl">{isLoading ? "—" : totalOrgs}</p>
                   <p className="text-xs text-muted-foreground">registered</p>
                 </div>
               </div>
@@ -130,7 +140,7 @@ export default function OrganizationsPage() {
                     Active
                   </p>
                   <p className="text-2xl font-bold text-green-500 md:text-3xl">
-                    {activeOrgs}
+                    {isLoading ? "—" : activeOrgs}
                   </p>
                   <p className="text-xs text-muted-foreground">organizations</p>
                 </div>
@@ -146,12 +156,12 @@ export default function OrganizationsPage() {
                 </div>
                 <div>
                   <p className="text-xs font-medium text-muted-foreground md:text-sm">
-                    Total Members
+                    Admins
                   </p>
                   <p className="text-2xl font-bold text-blue-500 md:text-3xl">
-                    {totalMembers}
+                    {isLoading ? "—" : totalAdmins}
                   </p>
-                  <p className="text-xs text-muted-foreground">users</p>
+                  <p className="text-xs text-muted-foreground">staff admins</p>
                 </div>
               </div>
             </CardContent>
@@ -165,12 +175,12 @@ export default function OrganizationsPage() {
                 </div>
                 <div>
                   <p className="text-xs font-medium text-muted-foreground md:text-sm">
-                    Organization Types
+                    Clients
                   </p>
                   <p className="text-2xl font-bold text-purple-500 md:text-3xl">
-                    {orgTypes.length}
+                    {isLoading ? "—" : totalClients}
                   </p>
-                  <p className="text-xs text-muted-foreground">types</p>
+                  <p className="text-xs text-muted-foreground">customers</p>
                 </div>
               </div>
             </CardContent>

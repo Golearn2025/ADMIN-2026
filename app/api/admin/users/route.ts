@@ -2,6 +2,10 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentOrg } from "@/lib/auth/org";
+import {
+  displayNameFromUser,
+  profilePhotoFromUser,
+} from "@/lib/auth/admin-profile";
 
 const INVITE_ROLES = ["admin", "owner", "operator", "member"] as const;
 type InviteRole = (typeof INVITE_ROLES)[number];
@@ -23,12 +27,18 @@ async function enrichMembers(
     (members || []).map(async (member) => {
       let email = "N/A";
       let lastSignIn: string | null = null;
+      let photoUrl: string | null = null;
+      let name: string | null = null;
       if (admin) {
         const { data: userData } = await admin.auth.admin.getUserById(
           member.user_id
         );
         email = userData?.user?.email || "N/A";
         lastSignIn = userData?.user?.last_sign_in_at || null;
+        if (userData?.user) {
+          photoUrl = profilePhotoFromUser(userData.user);
+          name = displayNameFromUser(userData.user);
+        }
       }
 
       return {
@@ -38,6 +48,8 @@ async function enrichMembers(
         role: member.role,
         created_at: member.created_at,
         last_sign_in_at: lastSignIn,
+        photo_url: photoUrl,
+        name,
       };
     })
   );

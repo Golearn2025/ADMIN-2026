@@ -1,5 +1,5 @@
 import { LucideIcon } from "lucide-react";
-import { ReactNode } from "react";
+import { ReactNode, type RefObject } from "react";
 import { DataTable, DataTableColumn, type DataTableSortDir } from "./data-table";
 import { Pagination } from "./pagination";
 import { TableToolbar } from "./table-toolbar";
@@ -47,6 +47,15 @@ interface DataTableShellProps<T> {
   sortKey?: string;
   sortDir?: DataTableSortDir;
   onSortChange?: (key: string) => void;
+  onRowClick?: (row: T) => void;
+  compact?: boolean;
+  numberedPagination?: boolean;
+  paginationItemNoun?: string;
+  alwaysShowPagination?: boolean;
+  onBodyScroll?: (scrollTop: number) => void;
+  bodyRef?: RefObject<HTMLDivElement | null>;
+  getRowKey?: (row: T, index: number) => string | number;
+  toolbarFooter?: ReactNode;
 }
 
 export function DataTableShell<T>({
@@ -76,11 +85,20 @@ export function DataTableShell<T>({
   sortKey,
   sortDir,
   onSortChange,
+  onRowClick,
+  compact = false,
+  numberedPagination = false,
+  paginationItemNoun,
+  alwaysShowPagination = false,
+  onBodyScroll,
+  bodyRef,
+  getRowKey,
+  toolbarFooter,
 }: DataTableShellProps<T>) {
   return (
     <div
       className={cn(
-        "flex flex-col rounded-lg border border-border bg-card",
+        "flex min-w-0 max-w-full flex-col rounded-lg border border-border bg-card",
         fillHeight && "h-full min-h-0 flex-1 overflow-hidden",
         className
       )}
@@ -93,14 +111,17 @@ export function DataTableShell<T>({
           filters={filters}
           actions={actions}
         />
+        {toolbarFooter}
       </div>
 
       <div
+        ref={bodyRef}
         className={cn(
           fillHeight
             ? "min-h-0 flex-1 overflow-auto overscroll-contain"
             : "overflow-x-auto"
         )}
+        onScroll={onBodyScroll ? (event) => onBodyScroll(event.currentTarget.scrollTop) : undefined}
       >
         <DataTable
           columns={columns}
@@ -114,14 +135,17 @@ export function DataTableShell<T>({
           renderExpandedRow={renderExpandedRow}
           getRowClassName={getRowClassName}
           getRowLeadingBarClassName={getRowLeadingBarClassName}
-          embedInScrollParent={fillHeight}
+          embedInScrollParent
           sortKey={sortKey}
           sortDir={sortDir}
           onSortChange={onSortChange}
+          onRowClick={onRowClick}
+          compact={compact}
+          getRowKey={getRowKey}
         />
       </div>
 
-      {!isLoading && rows.length > 0 && (
+      {!isLoading && (alwaysShowPagination || rows.length > 0) && (
         <div className="shrink-0">
           <Pagination
             page={page}
@@ -129,6 +153,8 @@ export function DataTableShell<T>({
             totalRows={totalRows}
             onPageChange={onPageChange}
             onPageSizeChange={onPageSizeChange}
+            numbered={numberedPagination}
+            itemNoun={paginationItemNoun}
           />
         </div>
       )}

@@ -4,6 +4,7 @@ import {
   MessageSquare,
   Settings,
   Tag,
+  UserCircle,
   Users,
 } from "lucide-react";
 import { PageHeader } from "@/components/common";
@@ -11,6 +12,12 @@ import { AlertChannelsCard } from "@/components/settings/AlertChannelsCard";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 const LINKS = [
+  {
+    href: "/profile",
+    title: "Profile",
+    description: "Your photo, display name, role, and organization.",
+    icon: UserCircle,
+  },
   {
     href: "/prices",
     title: "Organization billing",

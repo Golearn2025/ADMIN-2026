@@ -53,11 +53,35 @@ export async function setCurrentOrg(supabase: any, userId: string, orgId: string
  * Auto-detect and set organization for user
  * Used during login to set default organization
  */
+async function getDefaultOrganizationId(supabase: any): Promise<string | null> {
+  const { data: defaultOrg } = await supabase
+    .from("organizations")
+    .select("id")
+    .eq("is_default", true)
+    .eq("is_active", true)
+    .maybeSingle();
+
+  if (defaultOrg?.id) return defaultOrg.id;
+
+  const { data: vantageLane } = await supabase
+    .from("organizations")
+    .select("id")
+    .eq("name", "Vantage Lane")
+    .eq("is_active", true)
+    .maybeSingle();
+
+  return vantageLane?.id ?? null;
+}
+
 export async function autoSetOrganization(supabase: any, userId: string): Promise<string | null> {
   try {
-    // Get user's organizations
+    const existingOrgId = await getCurrentOrg(supabase, userId);
+    if (existingOrgId) {
+      return existingOrgId;
+    }
+
     const { data: memberships, error: membersError } = await supabase
-      .from('organization_members')
+      .from("organization_members")
       .select(`
         organization_id,
         role,
@@ -66,7 +90,7 @@ export async function autoSetOrganization(supabase: any, userId: string): Promis
           name
         )
       `)
-      .eq('user_id', userId);
+      .eq("user_id", userId);
 
     if (membersError) {
       console.error("Error fetching memberships:", membersError);
@@ -74,33 +98,21 @@ export async function autoSetOrganization(supabase: any, userId: string): Promis
     }
 
     const organizations = memberships || [];
-    
-    // Check if user is super admin
-    const { data: isSuperAdmin } = await supabase
-      .rpc('get_user_super_admin_status', { user_id: userId });
+    const { data: isSuperAdmin } = await supabase.rpc("get_user_super_admin_status", {
+      user_id: userId,
+    });
 
     let selectedOrgId: string | null = null;
 
-    console.log('🔍 AUTO-SET ORG DEBUG:');
-    console.log('   userId:', userId);
-    console.log('   organizations:', organizations);
-    console.log('   isSuperAdmin:', isSuperAdmin);
-
-    if (organizations.length === 1) {
-      // User has exactly one organization - auto-select it
+    if (organizations.length === 1 && !isSuperAdmin) {
       selectedOrgId = organizations[0].organization_id;
-      console.log('   One org - selected:', selectedOrgId);
-    } else if (isSuperAdmin) {
-      // Super admin with multiple organizations - use "ALL" (null means all)
-      selectedOrgId = null; // null = ALL for super admin
-      console.log('   Super admin - ALL (null)');
-    } else if (organizations.length > 1) {
-      // Regular user with multiple organizations - select first one
-      selectedOrgId = organizations[0].organization_id;
-      console.log('   Multiple orgs - selected first:', selectedOrgId);
+    } else {
+      selectedOrgId = await getDefaultOrganizationId(supabase);
+      if (!selectedOrgId && organizations.length > 0) {
+        selectedOrgId = organizations[0].organization_id;
+      }
     }
 
-    // Set the selected organization
     if (selectedOrgId) {
       await setCurrentOrg(supabase, userId, selectedOrgId);
     }

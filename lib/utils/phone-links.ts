@@ -36,6 +36,15 @@ export function normalizePhoneForLink(phone: string | null | undefined): string 
   return digits;
 }
 
+export function formatUkPhoneDisplay(phone: string | null | undefined): string {
+  const normalized = normalizePhoneForLink(phone);
+  if (!normalized) return phone?.trim() || "No phone";
+  if (normalized.startsWith("44") && normalized.length === 12) {
+    return `+44 ${normalized.slice(2, 6)} ${normalized.slice(6)}`;
+  }
+  return `+${normalized}`;
+}
+
 export function getTelHref(phone: string | null | undefined): string | null {
   const normalized = normalizePhoneForLink(phone);
   return normalized ? `tel:+${normalized}` : null;
