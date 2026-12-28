@@ -182,7 +182,8 @@ export async function POST(
         return NextResponse.json({ success: false, error: "Driver not found" }, { status: 404 });
       }
 
-      const eligibility = await evaluateDriverJobEligibility(admin, {
+      const eligibilityClient = admin as unknown as Parameters<typeof evaluateDriverJobEligibility>[0];
+      const eligibility = await evaluateDriverJobEligibility(eligibilityClient, {
         driverId,
         legId: mainLeg?.id ?? null,
       });

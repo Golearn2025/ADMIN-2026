@@ -34,9 +34,10 @@ function asEligibility(data: unknown): DriverJobEligibility {
 }
 
 export async function evaluateDriverJobEligibility(
-  client: QueryClient,
+  supabaseClient: unknown,
   input: { driverId: string; vehicleId?: string | null; legId?: string | null }
 ): Promise<DriverJobEligibility> {
+  const client = supabaseClient as QueryClient;
   const { data, error } = await client.rpc("driver_job_eligibility", {
     p_driver_id: input.driverId,
     p_vehicle_id: input.vehicleId ?? null,
