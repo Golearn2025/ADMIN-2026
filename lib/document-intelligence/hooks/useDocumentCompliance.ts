@@ -45,7 +45,7 @@ export function useDocumentCompliance(driverId: string) {
           {
             method: "PATCH",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(input),
+            body: JSON.stringify({ ...input, partial: true }),
           }
         );
         const payload = await response.json().catch(() => ({}));

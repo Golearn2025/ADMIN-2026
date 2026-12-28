@@ -72,6 +72,7 @@ test("OCR is limited to structured compliance documents", () => {
   assert.equal(isOcrSupportedDocumentType("pco_licence"), true);
   assert.equal(isOcrSupportedDocumentType("vehicle_photo_exterior_front"), false);
   assert.equal(isOcrSupportedDocumentType("profile_photo"), false);
+  assert.equal(isOcrSupportedDocumentType("proof_of_identity"), false);
 });
 
 test("disabled OCR provider does not process document bytes", async () => {

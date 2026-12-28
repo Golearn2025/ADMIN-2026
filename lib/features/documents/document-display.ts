@@ -7,6 +7,8 @@ import {
 } from "@/lib/features/drivers/compliance.utils";
 import { formatUkDate, londonTodayIso } from "@/lib/utils/uk-date";
 import type { DocumentComplianceRecord, FieldComparison, StructuredFields } from "@/lib/document-intelligence/types";
+import { compareFieldLayers } from "@/lib/document-intelligence/comparison";
+import { emptyFieldsForType } from "@/lib/document-intelligence/field-catalog";
 
 export const DOCUMENT_LABELS: Record<string, string> = {
   profile_photo: "Profile Photo",
@@ -139,7 +141,7 @@ export function keyInformation(input: {
   if (type === "bank_statement") {
     return joinParts([
       fieldText(fields, "account_holder") || fieldText(fields, "full_name"),
-      maskAccount(fieldText(fields, "account_number")),
+      maskAccount(fieldText(fields, "account_identifier") || fieldText(fields, "account_number")),
     ]);
   }
   if (type === "mot_certificate") {
@@ -173,8 +175,17 @@ export function keyInformation(input: {
       fieldText(fields, "fuel_type"),
     ]);
   }
+  if (type === "electronic_counterpart") {
+    return joinParts([
+      fieldText(fields, "licence_number"),
+      input.uploaded ? "Optional · Uploaded" : "Optional · Not uploaded",
+    ]);
+  }
   if (type === "hire_agreement") {
-    return input.uploaded ? "Optional · Uploaded" : "Optional · Not uploaded";
+    return joinParts([
+      fieldText(fields, "vehicle_registration"),
+      input.uploaded ? "Optional · Uploaded" : "Optional · Not uploaded",
+    ]);
   }
   if (type === "profile_photo" || type in VEHICLE_PHOTO_LABELS) {
     return input.uploaded ? "Uploaded" : "Not uploaded";
@@ -257,7 +268,13 @@ export function fallbackComplianceRecord(input: {
     fileUrl: input.fileUrl ?? null,
     mimeType: null,
     declaredExpiry: input.expiryDate ?? null,
-    fields: [],
+    fields: compareFieldLayers({
+      documentType: input.documentType,
+      declared: emptyFieldsForType(input.documentType),
+      extracted: emptyFieldsForType(input.documentType),
+      confirmed: emptyFieldsForType(input.documentType),
+      official: emptyFieldsForType(input.documentType),
+    }),
     adminConfirmed: false,
     confirmedAt: null,
     officialStatus: null,

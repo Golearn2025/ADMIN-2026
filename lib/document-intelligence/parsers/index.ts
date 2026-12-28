@@ -2,8 +2,10 @@ import { authorityFromDocumentText } from "../authority";
 import { emptyFieldsForType, isStructuredDocumentType } from "../field-catalog";
 import type { StructuredFields } from "../types";
 import { firstDateAfter, parseUkDate } from "./dates";
+import { parseShadowExtraFields } from "../shadow/extras";
 import { applyInsuranceFields } from "./insurance";
 import { applyMotFields } from "./mot";
+import { applyPersonalDocumentFields } from "./personal";
 import { applyV5cFields } from "./v5c";
 
 function capture(text: string, pattern: RegExp): string | null {
@@ -72,10 +74,27 @@ export function parseDocumentText(
     );
     setIfPresent(fields, "vehicle_model", fields.vehicle_model || capture(source, /model[:\s]+([A-Za-z0-9 -]+)/i));
     setIfPresent(fields, "vehicle_colour", fields.vehicle_colour || capture(source, /colou?r[:\s]+([A-Za-z]+)/i));
-    setIfPresent(fields, "year_of_manufacture", capture(source, /(?:year of manufacture|year)[:\s]+(\d{4})/i));
+    setIfPresent(fields, "year_of_manufacture", capture(source, /(?:year of manufacture)[:\s]+(\d{4})/i));
     setIfPresent(fields, "fuel_type", capture(source, /fuel(?: type)?[:\s]+([A-Za-z]+)/i));
+    setIfPresent(
+      fields,
+      "vin",
+      fields.vin ||
+        capture(source, /(?:VIN|chassis(?: number)?|vehicle identification number)[:\s]+([A-HJ-NPR-Z0-9]{11,17})/i)
+    );
     setIfPresent(fields, "keeper_name", fields.keeper_name || capture(source, /^keeper[:\s]+([A-Za-z][A-Za-z '-]+)$/im));
     setIfPresent(fields, "keeper_address", fields.keeper_address || capture(source, /^address[:\s]+(.+)$/im));
+  }
+
+  if (documentType === "proof_of_identity" || documentType === "proof_of_address" || documentType === "bank_statement") {
+    applyPersonalDocumentFields(documentType, source, fields);
+  }
+
+  if (documentType === "electronic_counterpart" || documentType === "hire_agreement") {
+    const extra = parseShadowExtraFields(documentType, source);
+    for (const [key, value] of Object.entries(extra)) {
+      setIfPresent(fields, key, value);
+    }
   }
 
   if (documentType === "operator_licence") {
@@ -270,6 +289,8 @@ function applyPrivateHireVehicleFields(source: string, fields: StructuredFields)
   );
   setIfPresent(fields, "issue_date", dateAfter(source, /(?:issue(?:d)?\s*date|date of issue|date of grant|commences|effect from)/i));
   setIfPresent(fields, "licence_start_date", dateAfter(source, /(?:licence\s*)?start date|commences|effect from/i));
+  setIfPresent(fields, "grant_date", dateAfter(source, /(?:date of grant|granted on|grant date)/i));
+  setIfPresent(fields, "restrictions", capture(source, /(?:restrictions?|conditions?)[:\s]+(.+)/i));
   setIfPresent(
     fields,
     "expiry_date",

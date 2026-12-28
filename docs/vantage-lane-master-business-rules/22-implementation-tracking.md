@@ -1,9 +1,11 @@
 # 22 — Implementation tracking
 
-**Fază curentă:** 2 — Single Source of Truth & OCR Data Integration  
+**Fază curentă:** 3 — Document Standards & Complete Admin Frontend  
 **Status Faza 1:** LOCAL ACCEPTED, cu limitări; producția nu este finalizată  
-**Status Faza 2:** implementare locală, netrimisă în producție  
+**Status Faza 2:** LOCAL ACCEPTED, cu limitări; producția nu este finalizată  
+**Status Faza 3:** implementare locală, netrimisă în producție  
 **Checkpoint Faza 1 Admin:** `06b471a`  
+**Checkpoint Faza 2 Admin:** `049fee9`  
 **Diff Driver App Faza 1:** `24-phase-1-driver-app-diff.md`  
 **Producție:** nemodificată
 
@@ -16,8 +18,8 @@ VL-DEC-001 … VL-DEC-020: **APPROVED** la 28/12/2026. Vezi `16-business-decisio
 | Fază | Status | Note |
 |---|---|---|
 | 1 Vehicle Age & Catalogue | LOCAL ACCEPTED | Limitări și dependențe deschise mai jos |
-| 2 Single Source of Truth & OCR | LOCAL COMPLETE, awaiting review | Resolver unic, citiri/scrieri unificate, dry-run import |
-| 3 Document Standards & Admin | NOT STARTED | Câmpurile frontend lipsă rămân aici |
+| 2 Single Source of Truth & OCR | LOCAL ACCEPTED | Resolver unic, citiri/scrieri unificate, dry-run import |
+| 3 Document Standards & Admin | LOCAL COMPLETE, awaiting review | 12 scheme, review unificat, clasificare 137 OCR goale |
 | 4 Driver Profile & Onboarding | NOT STARTED | |
 | 5 Compliance & Activation | NOT STARTED | |
 | 6 Job Eligibility & Dispatch | NOT STARTED | Compatibilitatea 7 Series/i7 rămâne aici, plus coordonare Cristi pentru booking ids |
@@ -32,8 +34,8 @@ VL-DEC-001 … VL-DEC-020: **APPROVED** la 28/12/2026. Vezi `16-business-decisio
 - Deploy Admin în producție.
 - Verificarea build-urilor native Driver App iOS/Android.
 - Enforcement centralizat de eligibilitate în Faza 6.
-- Verificarea anului și culorii V5C în Faza 3.
-- Popularea `first_registration_date`.
+- Verificarea anului și culorii V5C: review local în Faza 3; `first_registration_date` se populează doar din dovada documentului.
+- Popularea `first_registration_date` în producție rămâne neexecutată.
 - Compatibilitatea BMW 7 Series / i7 în Faza 6.
 - Statistici EV de compliance și eligibilitate în Fazele 5–6.
 - Statisticile EV provizorii nu sunt compliance operațional verificat.

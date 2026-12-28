@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,7 +10,8 @@ import { DocumentStatusBadge } from "@/components/documents/DocumentStatusBadge"
 import { WhatsAppMessageModal, type WhatsAppIssue } from "./WhatsAppMessageModal";
 import { fieldsForDocumentType } from "@/lib/document-intelligence/field-catalog";
 import { isStructuredDocumentType } from "@/lib/document-intelligence/field-catalog";
-import { displayFieldDraft } from "@/lib/document-intelligence/field-resolver";
+import { fieldReviewState, sourceLabel } from "@/lib/document-intelligence/field-review-state";
+import { standardForDocumentType } from "@/lib/document-intelligence/document-standards";
 import type { DocumentComplianceRecord, FieldComparison } from "@/lib/document-intelligence/types";
 import { LICENCE_AUTHORITIES } from "@/lib/features/drivers/licence-authorities";
 import { documentLabel, documentHasExpiry } from "@/lib/features/documents/document-display";
@@ -78,6 +79,9 @@ export function UnifiedDocumentReview({
   const [values, setValues] = useState<Record<string, string>>({});
   const [issuesOnly, setIssuesOnly] = useState(false);
   const [dirty, setDirty] = useState(false);
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const [confirmKeys, setConfirmKeys] = useState<Record<string, boolean>>({});
+  const [localNote, setLocalNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [whatsappOpen, setWhatsappOpen] = useState(false);
@@ -95,12 +99,17 @@ export function UnifiedDocumentReview({
 
   useEffect(() => {
     const next: Record<string, string> = {};
+    const nextConfirm: Record<string, boolean> = {};
     for (const field of record.fields) {
-      next[field.key] = displayFieldDraft(field);
+      next[field.key] = field.confirmed || field.operational || field.declared || "";
+      nextConfirm[field.key] = Boolean(field.confirmedByAdmin && field.confirmed);
     }
     setValues(next);
+    setConfirmKeys(nextConfirm);
+    setExpanded({});
     setDirty(false);
     setError(null);
+    setLocalNote(null);
     setRejectOpen(false);
     setRejectReason("");
     setIssuesOnly(false);
@@ -109,12 +118,10 @@ export function UnifiedDocumentReview({
 
   const visibleFields = useMemo(() => {
     if (!issuesOnly) return record.fields;
-    return record.fields.filter(
-      (field) =>
-        field.matchStatus === "mismatch" ||
-        field.matchStatus === "missing" ||
-        (!field.extracted && !field.declared && !field.confirmed)
-    );
+    return record.fields.filter((field) => {
+      const state = field.reviewState || fieldReviewState(field, { notApplicable: field.notApplicable });
+      return state === "MISMATCH" || state === "MISSING" || state === "NEEDS_REVIEW" || state === "UNCONFIRMED";
+    });
   }, [issuesOnly, record.fields]);
 
   const whatsappIssues: WhatsAppIssue[] = [];
@@ -150,11 +157,15 @@ export function UnifiedDocumentReview({
     try {
       const fields: Record<string, string> = {};
       for (const field of record.fields) {
+        if (!confirmKeys[field.key]) continue;
         const stored = toStoredValue(record.documentType, field.key, values[field.key] || "");
         if (fieldKind(record.documentType, field.key) === "date" && (values[field.key] || "").trim() && !stored) {
           throw new Error(`${fieldLabel(record.documentType, field)} must be DD/MM/YYYY`);
         }
         fields[field.key] = stored;
+      }
+      if (Object.keys(fields).length === 0) {
+        throw new Error("Select the fields to confirm or correct. Uncertain fields stay unconfirmed.");
       }
       const response = await fetch(`/api/admin/drivers/${driverId}/document-compliance/fields`, {
         method: "PATCH",
@@ -164,6 +175,7 @@ export function UnifiedDocumentReview({
           documentId: record.documentId,
           documentType: record.documentType,
           fields,
+          partial: true,
         }),
       });
       const payload = await response.json().catch(() => ({}));
@@ -320,110 +332,216 @@ export function UnifiedDocumentReview({
             </div>
             <div className="min-h-0 flex-1 overflow-auto px-3 py-3 sm:px-4">
               <div className="space-y-3">
+                {standardForDocumentType(record.documentType) ? (
+                  <p className="text-xs text-muted-foreground">
+                    {standardForDocumentType(record.documentType)?.entity === "vehicle"
+                      ? "Vehicle documentation"
+                      : standardForDocumentType(record.documentType)?.entity === "operator"
+                        ? "Operator documentation"
+                        : "Driver documentation"}
+                    {standardForDocumentType(record.documentType)?.requirement === "optional" ? " · Optional" : ""}
+                    {record.identitySatisfiedByDrivingLicence
+                      ? " · UK photocard driving licence can satisfy identity without a duplicate upload"
+                      : ""}
+                  </p>
+                ) : null}
                 {record.documentType === "mot_certificate" ? (
-                  <div className="grid gap-1 sm:grid-cols-[minmax(8rem,160px)_minmax(0,1fr)] sm:items-start">
-                    <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground sm:pt-2">
-                      Compliance due
-                    </label>
-                    <p className="pt-2 text-sm">
+                  <div className="rounded-md border border-border p-3 text-sm">
+                    <p>Certificate expiry: {record.declaredExpiry ? formatUkDate(record.declaredExpiry) : "—"}</p>
+                    <p>
+                      Effective operator deadline:{" "}
                       {record.motDue?.complianceDue
                         ? formatUkDate(record.motDue.complianceDue)
                         : record.motDue?.operatorDue
                           ? formatUkDate(record.motDue.operatorDue)
                           : "—"}
                     </p>
+                    <p>Licensing authority: {record.motDue?.authority || "—"}</p>
+                    <p>Exemption: {record.motDue?.exempt ? "Exempt under current authority rule" : "Not exempt"}</p>
+                    <p className="text-xs text-muted-foreground">MOT rule: {record.motDue?.rule || "Existing authority rule"}</p>
                   </div>
                 ) : null}
-                {visibleFields.map((field) => {
-                  const kind = fieldKind(record.documentType, field.key);
-                  const ocrDiffers =
-                    Boolean(field.extracted) &&
-                    (field.extracted || "") !== (values[field.key] || "") &&
-                    field.matchStatus === "mismatch";
-                  return (
-                    <div key={field.key} className="grid gap-1 sm:grid-cols-[minmax(8rem,160px)_minmax(0,1fr)] sm:items-start">
-                      <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground sm:pt-2">
-                        {fieldLabel(record.documentType, field)}
-                      </label>
-                      <div className="min-w-0">
-                        {kind === "date" ? (
-                          <UkDateField
-                            value={looksLikeIsoDate(values[field.key]) ? values[field.key] : parseUkDateInput(values[field.key] || "") || ""}
-                            onChange={(iso) => {
-                              setValues((current) => ({ ...current, [field.key]: iso }));
-                              setDirty(true);
-                            }}
-                          />
-                        ) : kind === "authority" ? (
-                          <select
-                            className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
-                            value={values[field.key] || ""}
-                            onChange={(event) => {
-                              setValues((current) => ({ ...current, [field.key]: event.target.value }));
-                              setDirty(true);
-                            }}
-                          >
-                            <option value="">Select authority</option>
-                            {authorityOptions.map((option) => (
-                              <option key={option} value={option}>
-                                {option}
-                              </option>
-                            ))}
-                            {values[field.key] && !authorityOptions.includes(values[field.key]) ? (
-                              <option value={values[field.key]}>{values[field.key]}</option>
+                {record.documentType === "v5c_logbook" ? (
+                  <div className="rounded-md border border-border p-3 text-sm">
+                    <p>
+                      Vehicle identity: {record.v5cReview?.identityPresent ?? 0}/
+                      {record.v5cReview?.identityRequired ?? 4} required identity fields present
+                    </p>
+                    <p>
+                      Commercial category from catalogue:{" "}
+                      {record.v5cReview?.derivedCategory?.categoryLabel || record.vehicleContext?.categoryLabel || "Not derived"}
+                      {" · "}not printed on V5C
+                    </p>
+                    <p>
+                      Declared vehicle year: {record.v5cReview?.declaredYear ?? record.vehicleContext?.year ?? "—"}
+                      {" · "}distinct from first registration
+                    </p>
+                    {record.v5cReview?.keeperSectionNeedsReview ? (
+                      <p>Registered keeper section requires review.</p>
+                    ) : null}
+                    {record.v5cReview?.keeperDiffers ? (
+                      <p>Registered keeper differs from the driver. This is not automatic failure and V5C is not proof of ownership.</p>
+                    ) : null}
+                    {record.v5cReview?.missingRequiredPages ? (
+                      <p>V5C pages 2 and 3 are required. Readable fields can still be confirmed.</p>
+                    ) : null}
+                    {(record.v5cReview?.discrepancies || []).map((item) => (
+                      <p key={item.code} className="text-destructive">
+                        {item.message}
+                      </p>
+                    ))}
+                  </div>
+                ) : null}
+                {record.documentType === "insurance_certificate" ? (
+                  <p className="text-xs text-muted-foreground">
+                    Hire and Reward is shown only from explicit evidence. Uncertain coverage stays in review.
+                  </p>
+                ) : null}
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[520px] text-sm">
+                    <thead>
+                      <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
+                        <th className="py-2 pr-3 font-semibold">Field</th>
+                        <th className="py-2 pr-3 font-semibold">Value</th>
+                        <th className="py-2 font-semibold">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {visibleFields.map((field) => {
+                        const kind = fieldKind(record.documentType, field.key);
+                        const state = field.reviewState || fieldReviewState(field, { notApplicable: field.notApplicable });
+                        const operational = field.operational || field.confirmed || null;
+                        return (
+                          <Fragment key={field.key}>
+                            <tr className="border-b border-border/60 align-top">
+                              <td className="py-2 pr-3 font-medium">{fieldLabel(record.documentType, field)}</td>
+                              <td className="py-2 pr-3">
+                                {state === "NOT_APPLICABLE"
+                                  ? "Not applicable"
+                                  : operational
+                                    ? displayInput(operational)
+                                    : field.proposal
+                                      ? "OCR proposal only"
+                                      : "—"}
+                                {field.declared && !field.confirmedByAdmin ? (
+                                  <div className="text-xs text-muted-foreground">Declared, not administrator-confirmed</div>
+                                ) : null}
+                              </td>
+                              <td className="py-2">
+                                <button
+                                  type="button"
+                                  className="text-left text-xs font-semibold uppercase tracking-wide"
+                                  onClick={() => setExpanded((current) => ({ ...current, [field.key]: !current[field.key] }))}
+                                >
+                                  {state.replace(/_/g, " ")}
+                                </button>
+                              </td>
+                            </tr>
+                            {expanded[field.key] ? (
+                              <tr className="border-b border-border/60 bg-muted/20">
+                                <td colSpan={3} className="px-2 py-3">
+                                  <div className="grid gap-2 text-xs sm:grid-cols-2">
+                                    <p>Declared: {field.declared ? displayInput(field.declared) : "—"}</p>
+                                    <p>OCR extracted: {field.extracted ? displayInput(field.extracted) : "—"}</p>
+                                    <p>Administrator confirmed: {field.confirmed ? displayInput(field.confirmed) : "—"}</p>
+                                    <p>Officially verified: {field.official ? displayInput(field.official) : "—"}</p>
+                                    <p>Source: {sourceLabel(field.operationalSource)}</p>
+                                    <p>OCR confidence: {field.ocrConfidence ?? record.ocrConfidence ?? "—"}</p>
+                                    <p>Evidence page: {field.evidencePage ?? "—"}</p>
+                                    <p>Mismatch reason: {field.mismatchReason || "—"}</p>
+                                  </div>
+                                  <div className="mt-3">
+                                    {kind === "date" ? (
+                                      <UkDateField
+                                        value={looksLikeIsoDate(values[field.key]) ? values[field.key] : parseUkDateInput(values[field.key] || "") || ""}
+                                        onChange={(iso) => {
+                                          setValues((current) => ({ ...current, [field.key]: iso }));
+                                          setDirty(true);
+                                        }}
+                                      />
+                                    ) : kind === "authority" ? (
+                                      <select
+                                        className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                                        value={values[field.key] || ""}
+                                        onChange={(event) => {
+                                          setValues((current) => ({ ...current, [field.key]: event.target.value }));
+                                          setDirty(true);
+                                        }}
+                                      >
+                                        <option value="">Select authority</option>
+                                        {authorityOptions.map((option) => (
+                                          <option key={option} value={option}>
+                                            {option}
+                                          </option>
+                                        ))}
+                                        {values[field.key] && !authorityOptions.includes(values[field.key]) ? (
+                                          <option value={values[field.key]}>{values[field.key]}</option>
+                                        ) : null}
+                                      </select>
+                                    ) : kind === "boolean" ? (
+                                      <select
+                                        className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                                        value={values[field.key] || ""}
+                                        onChange={(event) => {
+                                          setValues((current) => ({ ...current, [field.key]: event.target.value }));
+                                          setDirty(true);
+                                        }}
+                                      >
+                                        <option value="">Select</option>
+                                        <option value="yes">Yes</option>
+                                        <option value="no">No</option>
+                                      </select>
+                                    ) : (
+                                      <Input
+                                        value={displayInput(values[field.key] || "")}
+                                        onChange={(event) => {
+                                          const nextValue = REGISTRATION_KEYS.has(field.key)
+                                            ? event.target.value.toUpperCase()
+                                            : event.target.value;
+                                          setValues((current) => ({ ...current, [field.key]: nextValue }));
+                                          setDirty(true);
+                                        }}
+                                      />
+                                    )}
+                                    {field.extracted ? (
+                                      <button
+                                        type="button"
+                                        className="mt-2 text-xs text-[#D6B25E] underline-offset-2 hover:underline"
+                                        onClick={() => {
+                                          setValues((current) => ({ ...current, [field.key]: field.extracted || "" }));
+                                          setDirty(true);
+                                        }}
+                                      >
+                                        Use OCR proposal
+                                      </button>
+                                    ) : null}
+                                    <label className="mt-2 flex items-center gap-2 text-sm">
+                                      <input
+                                        type="checkbox"
+                                        checked={Boolean(confirmKeys[field.key])}
+                                        onChange={(event) => {
+                                          setConfirmKeys((current) => ({ ...current, [field.key]: event.target.checked }));
+                                          setDirty(true);
+                                        }}
+                                      />
+                                      Confirm this field
+                                    </label>
+                                  </div>
+                                </td>
+                              </tr>
                             ) : null}
-                          </select>
-                        ) : kind === "boolean" ? (
-                          <select
-                            className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
-                            value={values[field.key] || ""}
-                            onChange={(event) => {
-                              setValues((current) => ({ ...current, [field.key]: event.target.value }));
-                              setDirty(true);
-                            }}
-                          >
-                            <option value="">Select</option>
-                            <option value="yes">Yes</option>
-                            <option value="no">No</option>
-                          </select>
-                        ) : (
-                          <Input
-                            value={displayInput(values[field.key] || "")}
-                            onChange={(event) => {
-                              const nextValue = REGISTRATION_KEYS.has(field.key)
-                                ? event.target.value.toUpperCase()
-                                : event.target.value;
-                              setValues((current) => ({ ...current, [field.key]: nextValue }));
-                              setDirty(true);
-                            }}
-                          />
-                        )}
-                        {ocrDiffers ? (
-                          <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                            <span>OCR: {displayInput(field.extracted || "")}</span>
-                            <button
-                              type="button"
-                              className="text-[#D6B25E] underline-offset-2 hover:underline"
-                              onClick={() => {
-                                setValues((current) => ({ ...current, [field.key]: field.extracted || "" }));
-                                setDirty(true);
-                              }}
-                            >
-                              Use OCR value
-                            </button>
-                          </div>
-                        ) : field.extracted && !field.confirmed && field.extracted !== (field.declared || field.confirmed) ? (
-                          <p className="mt-1 text-xs text-muted-foreground">OCR alternative: {displayInput(field.extracted)}</p>
-                        ) : null}
-                      </div>
-                    </div>
-                  );
-                })}
+                          </Fragment>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
                 {!structured && record.fields.length === 0 && documentHasExpiry(record.documentType) && record.declaredExpiry ? (
                   <p className="pt-1 text-sm text-muted-foreground">
                     Expiry: {formatUkDate(record.declaredExpiry)}
                   </p>
                 ) : null}
+                {localNote ? <p className="text-sm text-muted-foreground">{localNote}</p> : null}
                 {rejectOpen ? (
                   <div className="rounded-md border border-border p-3">
                     <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Rejection reason</label>
@@ -461,7 +579,7 @@ export function UnifiedDocumentReview({
                   Reject
                 </Button>
                 <Button type="button" variant="outline" disabled={busy || !structured} onClick={() => void saveChanges()}>
-                  Save changes
+                  Save review
                 </Button>
                 <Button type="button" disabled={busy || (!record.documentId && record.documentType !== "profile_photo")} onClick={() => void approveAndNext()}>
                   Approve & Next
@@ -487,6 +605,56 @@ export function UnifiedDocumentReview({
                           History
                         </button>
                       ) : null}
+                      <button
+                        type="button"
+                        className="block w-full rounded px-2 py-1 text-left hover:bg-muted"
+                        onClick={() => {
+                          setMenuOpen(false);
+                          setLocalNote("Missing page request prepared locally. No notification was sent.");
+                        }}
+                      >
+                        Request missing page
+                      </button>
+                      <button
+                        type="button"
+                        className="block w-full rounded px-2 py-1 text-left hover:bg-muted"
+                        onClick={() => {
+                          setMenuOpen(false);
+                          setLocalNote("Replacement request prepared locally. No notification was sent.");
+                        }}
+                      >
+                        Request replacement
+                      </button>
+                      <button
+                        type="button"
+                        className="block w-full rounded px-2 py-1 text-left hover:bg-muted"
+                        onClick={() => {
+                          setMenuOpen(false);
+                          setLocalNote("Supporting evidence request prepared locally. No notification was sent.");
+                        }}
+                      >
+                        Request supporting evidence
+                      </button>
+                      <button
+                        type="button"
+                        className="block w-full rounded px-2 py-1 text-left hover:bg-muted"
+                        onClick={() => {
+                          setMenuOpen(false);
+                          setLocalNote("Marked for review locally. Production status was not changed.");
+                        }}
+                      >
+                        Mark for review
+                      </button>
+                      <button
+                        type="button"
+                        className="block w-full rounded px-2 py-1 text-left hover:bg-muted"
+                        onClick={() => {
+                          setMenuOpen(false);
+                          setLocalNote("Targeted rescan noted locally. No bulk OCR scan was started.");
+                        }}
+                      >
+                        Targeted rescan
+                      </button>
                     </div>
                   )}
                 </div>

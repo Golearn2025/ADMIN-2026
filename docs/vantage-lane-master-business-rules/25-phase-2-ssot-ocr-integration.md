@@ -3,7 +3,7 @@
 **Status:** implementare locală finalizată, în așteptarea review-ului.  
 **Producție:** nemodificată.  
 **OCR:** nu s-a rulat un rescan.  
-**Faza 3:** neîncepută.
+**Faza 3:** autorizată ulterior; vezi `26-phase-3-document-standards-admin.md`.
 
 ## Obiectiv
 

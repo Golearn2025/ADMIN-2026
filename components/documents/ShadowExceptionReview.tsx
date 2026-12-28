@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DocumentPreview } from "@/components/document-intelligence/DocumentPreview";
 import type { DocumentEntityType } from "@/lib/document-intelligence/types";
+import { fieldsForDocumentType } from "@/lib/document-intelligence/field-catalog";
 import { CORRECTION_REASONS, type CorrectionReason, type ShadowReviewAction } from "@/lib/document-intelligence/shadow/types";
 
 type ShadowDetail = {
@@ -66,8 +67,13 @@ export function ShadowExceptionReview({
       .then((payload: ShadowDetail) => {
         setDetail(payload);
         const nextValues: Record<string, string> = {};
-        for (const item of payload.exceptions || []) {
-          if (item.fieldKey) nextValues[item.fieldKey] = payload.extractedFields?.[item.fieldKey] || "";
+        const catalogKeys = fieldsForDocumentType(documentType || payload.expectedDocumentType).map((field) => field.key);
+        const keys = catalogKeys.length
+          ? catalogKeys
+          : [...new Set((payload.exceptions || []).map((item) => item.fieldKey).filter(Boolean))] as string[];
+        for (const key of keys) {
+          nextValues[key] =
+            payload.confirmedFields?.[key] || payload.declaredFields?.[key] || payload.extractedFields?.[key] || "";
         }
         setValues(nextValues);
       });
@@ -75,8 +81,10 @@ export function ShadowExceptionReview({
 
   const fieldKeys = useMemo(() => {
     if (!detail) return [];
+    const catalogKeys = fieldsForDocumentType(documentType || detail.expectedDocumentType).map((field) => field.key);
+    if (catalogKeys.length) return catalogKeys;
     return [...new Set(detail.exceptions.map((item) => item.fieldKey).filter(Boolean))] as string[];
-  }, [detail]);
+  }, [detail, documentType]);
 
   async function submit(action: ShadowReviewAction) {
     if (!detail) return;

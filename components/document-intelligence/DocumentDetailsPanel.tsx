@@ -53,7 +53,7 @@ export function DocumentDetailsPanel({
   useEffect(() => {
     const next: Record<string, string> = {};
     for (const field of record.fields) {
-      next[field.key] = field.operational || field.confirmed || field.declared || field.proposal || field.extracted || "";
+      next[field.key] = field.operational || field.confirmed || field.declared || "";
     }
     setDraft(next);
   }, [record]);
@@ -81,9 +81,12 @@ export function DocumentDetailsPanel({
   const handleSave = async () => {
     const fields: Record<string, string | null> = {};
     for (const definition of definitions) {
+      const current = record.fields.find((field) => field.key === definition.key);
       const value = draft[definition.key]?.trim() || "";
-      fields[definition.key] = value || null;
+      const previous = current?.confirmed || current?.operational || current?.declared || "";
+      if (value !== previous) fields[definition.key] = value || null;
     }
+    if (Object.keys(fields).length === 0) return;
     await onSave(fields);
   };
 

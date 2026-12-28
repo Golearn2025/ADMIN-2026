@@ -60,6 +60,9 @@ export type VehicleRow = {
   license_plate: string | null;
   make: string | null;
   model: string | null;
+  year?: number | null;
+  model_id?: string | null;
+  color_id?: string | null;
 };
 
 export async function getDriverOperatorRow(supabase: any, driverId: string) {
@@ -86,6 +89,12 @@ export async function listDriverDocuments(supabase: any, driverId: string) {
 }
 
 export async function listVehicles(supabase: any, driverId: string) {
+  const rich = await supabase
+    .from("vehicles")
+    .select("id, driver_id, license_plate, make, model, year, model_id, color_id")
+    .eq("driver_id", driverId)
+    .is("deleted_at", null);
+  if (!rich.error) return (rich.data ?? []) as VehicleRow[];
   const { data, error } = await supabase
     .from("vehicles")
     .select("id, driver_id, license_plate, make, model")

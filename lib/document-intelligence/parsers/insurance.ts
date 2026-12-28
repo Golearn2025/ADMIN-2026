@@ -137,6 +137,11 @@ export function applyInsuranceFields(text: string, fields: StructuredFields) {
     capture(text, /this policy does not cover[:.\s]*([\s\S]{0,220})/i)
   );
   setIfPresent(fields, "restrictions", coverage.permittedUse);
+  setIfPresent(
+    fields,
+    "schedule_reference",
+    capture(text, /(?:schedule(?: number| reference)?|certificate schedule)[:\s]+([A-Z0-9\/-]{3,})/i)
+  );
 
   setIfPresent(
     fields,

@@ -62,6 +62,9 @@ import {
 } from "./notify-driver";
 import { expiryState } from "./expiry";
 import { bestRecordField, resolveMotOperatorDue } from "@/lib/compliance/mot-due";
+import { VEHICLE_COLOR_LABELS } from "@/lib/vehicles/colors";
+import { VEHICLE_MODELS } from "@/lib/vehicles/catalog";
+import { derivedCommercialCategory, reviewV5cIdentity } from "./v5c-review";
 
 function asFields(value: unknown, documentType: string): StructuredFields {
   const empty = emptyFieldsForType(documentType);
@@ -195,6 +198,11 @@ function buildRecord(input: {
           input.documentId &&
           input.officialRow.source_document_id !== input.documentId
       ),
+      ocrConfidence: (() => {
+        const raw = input.extractedRow?.fields?._ocr_confidence;
+        const value = raw == null ? NaN : Number(raw);
+        return Number.isFinite(value) ? value : null;
+      })(),
     }),
     adminConfirmed: Boolean(input.confirmedRow?.confirmed_at),
     confirmedAt: input.confirmedRow?.confirmed_at ?? null,
@@ -214,6 +222,68 @@ function buildRecord(input: {
         ? String((input.extractedRow?.fields as Record<string, unknown>)._classified_as)
         : null,
   };
+}
+
+function recordFieldMap(record: DocumentComplianceRecord | undefined) {
+  return Object.fromEntries((record?.fields ?? []).map((field) => [field.key, field.operational || field.extracted || field.declared || null]));
+}
+
+function attachPhase3ReviewContext(
+  documents: DocumentComplianceRecord[],
+  vehicles: Array<{
+    id: string;
+    license_plate: string | null;
+    make: string | null;
+    model: string | null;
+    year?: number | null;
+    model_id?: string | null;
+    color_id?: string | null;
+  }>,
+  driverName: string | null
+) {
+  const drivingLicence = documents.find((item) => item.documentType === "driving_licence" && item.fileUrl);
+  for (const record of documents) {
+    if (record.documentType === "proof_of_identity") {
+      record.identitySatisfiedByDrivingLicence = Boolean(drivingLicence) && !record.fileUrl;
+    }
+    const vehicle = vehicles.find((item) => item.id === record.vehicleId);
+    const catalogModel = vehicle?.model_id ? VEHICLE_MODELS.find((item) => item.id === vehicle.model_id) : null;
+    const declaredMake = vehicle?.make || catalogModel?.label || null;
+    const declaredModel = vehicle?.model || catalogModel?.label || null;
+    if (vehicle) {
+      const category = derivedCommercialCategory(declaredMake, declaredModel);
+      record.vehicleContext = {
+        plate: vehicle.license_plate,
+        make: declaredMake,
+        model: declaredModel,
+        modelId: vehicle.model_id ?? category?.modelId ?? null,
+        year: vehicle.year ?? null,
+        colour: vehicle.color_id ? VEHICLE_COLOR_LABELS[vehicle.color_id] || vehicle.color_id : null,
+        categoryLabel: category?.categoryLabel ?? null,
+      };
+    }
+    if (record.documentType !== "v5c_logbook") continue;
+    const phv = documents.find((item) => item.documentType === "phv_licence" && item.vehicleId === record.vehicleId);
+    const mot = documents.find((item) => item.documentType === "mot_certificate" && item.vehicleId === record.vehicleId);
+    const insurance = documents.find(
+      (item) => item.documentType === "insurance_certificate" && item.vehicleId === record.vehicleId
+    );
+    record.v5cReview = reviewV5cIdentity({
+      v5c: recordFieldMap(record),
+      declared: {
+        plate: vehicle?.license_plate,
+        make: declaredMake,
+        model: declaredModel,
+        modelId: vehicle?.model_id,
+        year: vehicle?.year ?? null,
+        colour: vehicle?.color_id ? VEHICLE_COLOR_LABELS[vehicle.color_id] || vehicle.color_id : null,
+      },
+      phv: recordFieldMap(phv),
+      mot: recordFieldMap(mot),
+      insurance: recordFieldMap(insurance),
+      driverName,
+    });
+  }
 }
 
 function attachMotOperatorDue(documents: DocumentComplianceRecord[]) {
@@ -449,6 +519,8 @@ export async function getDriverCompliancePayload(
   });
 
   attachMotOperatorDue(documents);
+  const driverName = [driver.first_name, driver.last_name].filter(Boolean).join(" ") || null;
+  attachPhase3ReviewContext(documents, vehicles, driverName);
   const notifyItems = collectDriverNotifyItems({
     driverDocuments: driverDocs,
     vehicles,
@@ -460,8 +532,6 @@ export async function getDriverCompliancePayload(
         .map((item) => [item.vehicleId as string, item.motDue!])
     ),
   });
-  const driverName = [driver.first_name, driver.last_name].filter(Boolean).join(" ") || null;
-
   return {
     driverId,
     driverName,

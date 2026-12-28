@@ -15,6 +15,11 @@ export const STRUCTURED_DOCUMENT_TYPES = [
   "mot_certificate",
   "v5c_logbook",
   "operator_licence",
+  "proof_of_identity",
+  "proof_of_address",
+  "bank_statement",
+  "electronic_counterpart",
+  "hire_agreement",
 ] as const;
 
 export type StructuredDocumentType = (typeof STRUCTURED_DOCUMENT_TYPES)[number];
@@ -42,7 +47,7 @@ export type FieldDefinition = {
   label: string;
   kind: "text" | "date" | "boolean" | "authority";
   existingColumn?: "licence_number" | "issuing_authority" | "expiry_date";
-  section?: "vehicle" | "owner";
+  section?: "vehicle" | "owner" | "identity" | "coverage" | "validity";
 };
 
 export type FieldComparison = {
@@ -53,7 +58,7 @@ export type FieldComparison = {
   confirmed: FieldValue;
   official: FieldValue;
   matchStatus: MatchStatus;
-  section?: "vehicle" | "owner";
+  section?: "vehicle" | "owner" | "identity" | "coverage" | "validity";
   operational?: FieldValue;
   operationalSource?: "declared" | "ocr_extracted" | "admin_confirmed" | "officially_verified" | "legacy_column" | null;
   proposal?: FieldValue;
@@ -64,6 +69,19 @@ export type FieldComparison = {
   missing?: boolean;
   reviewRequired?: boolean;
   legitimateDifference?: boolean;
+  reviewState?:
+    | "MATCH"
+    | "MISMATCH"
+    | "MISSING"
+    | "UNCONFIRMED"
+    | "CONFIRMED"
+    | "OFFICIALLY_VERIFIED"
+    | "NOT_APPLICABLE"
+    | "NEEDS_REVIEW";
+  notApplicable?: boolean;
+  mismatchReason?: string | null;
+  evidencePage?: number | null;
+  ocrConfidence?: number | null;
 };
 
 export type MotOperatorDue = {
@@ -101,6 +119,40 @@ export type DocumentComplianceRecord = {
   motDue?: MotOperatorDue | null;
   autoReviewStatus?: string | null;
   autoReviewReason?: string | null;
+  identitySatisfiedByDrivingLicence?: boolean;
+  vehicleContext?: {
+    plate?: string | null;
+    make?: string | null;
+    model?: string | null;
+    modelId?: string | null;
+    year?: number | null;
+    colour?: string | null;
+    categoryLabel?: string | null;
+  } | null;
+  v5cReview?: {
+    derivedCategory: {
+      modelId: string;
+      modelLabel: string;
+      categoryId: string;
+      categoryLabel: string;
+      electric: boolean;
+      printedOnV5c: false;
+    } | null;
+    declaredYear: number | null;
+    declaredYearIsExtractedV5cField: false;
+    commercialCategoryPrintedOnV5c: false;
+    firstRegistrationDate: string | null;
+    manufactureYear: string | null;
+    keeperDiffers: boolean;
+    keeperIsAutomaticFailure: false;
+    v5cIsProofOfOwnership: false;
+    hireAgreementRequiredBecauseKeeperDiffers: false;
+    identityPresent: number;
+    identityRequired: number;
+    keeperSectionNeedsReview: boolean;
+    missingRequiredPages: boolean;
+    discrepancies: Array<{ code: string; message: string; fieldKey: string | null }>;
+  } | null;
 };
 
 export type ComplianceSummary = {

@@ -90,5 +90,19 @@ export function formatDocumentIdentityLine(input: {
     return formatLicenceLine(authority, licenceNumber) || "Operator licence not set";
   }
 
+  if (documentType === "proof_of_identity") {
+    return fieldValue(input.fields, "full_name") || "Holder name not set";
+  }
+  if (documentType === "proof_of_address") {
+    return [fieldValue(input.fields, "full_name"), fieldValue(input.fields, "postcode")].filter(Boolean).join(" · ") ||
+      "Address evidence not set";
+  }
+  if (documentType === "bank_statement") {
+    return fieldValue(input.fields, "account_holder") || "Account holder not set";
+  }
+  if (documentType === "hire_agreement") {
+    return fieldValue(input.fields, "vehicle_registration") || "Optional hire agreement";
+  }
+
   return expiry;
 }

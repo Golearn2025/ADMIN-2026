@@ -124,6 +124,17 @@ export function applyV5cFields(source: string, fields: StructuredFields) {
       setIfPresent(fields, "vehicle_model", clean(model[1]));
     }
 
+    const variant = /(?:^|\b)(?:D\.?2:?\s*)?(?:Variant|Type)\s*[:.]?\s+(.+)$/i.exec(line);
+    if (variant?.[1] && !/^(variant|type)$/i.test(variant[1])) {
+      setIfPresent(fields, "vehicle_variant", clean(variant[1]));
+    }
+
+    const vin =
+      /(?:^|\b)(?:E:?\s*)?(?:VIN|Chassis(?:\s+number)?|Vehicle identification number)\s*[:.]?\s+([A-HJ-NPR-Z0-9]{11,17})\b/i.exec(
+        line
+      );
+    if (vin?.[1]) setIfPresent(fields, "vin", vin[1].toUpperCase());
+
     const colourSameLine = /(?:^|\b)(?:R:?\s*)?Colou?r\s*[:.]?\s+(.+)$/i.exec(line);
     if (colourSameLine?.[1] && isColour(colourSameLine[1])) {
       setIfPresent(fields, "vehicle_colour", clean(colourSameLine[1])?.toUpperCase() ?? null);

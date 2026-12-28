@@ -32,6 +32,7 @@ export async function PATCH(
       documentId: typeof body.documentId === "string" ? body.documentId : null,
       documentType: typeof body.documentType === "string" ? body.documentType : "",
       fields: body.fields,
+      partial: body.partial === true,
     });
 
     return NextResponse.json(payload);

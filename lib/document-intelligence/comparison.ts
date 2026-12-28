@@ -1,8 +1,11 @@
 import { authorityMatchStatus, readableLicenceAuthority } from "./authority";
 import { fieldsForDocumentType } from "./field-catalog";
+import { fieldReviewState } from "./field-review-state";
 import { resolveFieldValue } from "./field-resolver";
 import { looksUnreadable, normaliseComparable } from "./normalize";
 import type { FieldComparison, FieldValue, MatchStatus, StructuredFields } from "./types";
+
+const PHV_AUTHORITY_OPTIONAL = new Set(["vehicle_colour", "passenger_capacity", "grant_date", "restrictions"]);
 
 export { normaliseComparable };
 
@@ -36,6 +39,8 @@ export function compareFieldLayers(input: {
   officialVerificationExpired?: boolean;
   documentReplaced?: boolean;
   legitimateDifferenceKeys?: string[];
+  ocrConfidence?: number | null;
+  evidencePages?: Record<string, number | null>;
 }): FieldComparison[] {
   const officialCurrent =
     !input.documentReplaced &&
@@ -67,7 +72,7 @@ export function compareFieldLayers(input: {
         input.legitimateDifferenceKeys?.includes(definition.key) ||
         (rawStatus === "mismatch" && humanAcceptedField(declared, confirmed, definition.key)),
     });
-    return {
+    const comparison: FieldComparison = {
       key: definition.key,
       label: definition.label,
       declared,
@@ -87,7 +92,37 @@ export function compareFieldLayers(input: {
       missing: resolved.missing,
       reviewRequired: resolved.reviewRequired,
       legitimateDifference: resolved.legitimateDifference,
+      evidencePage: input.evidencePages?.[definition.key] ?? null,
+      ocrConfidence: input.ocrConfidence ?? null,
     };
+    const notApplicable =
+      input.documentType === "phv_licence" &&
+      PHV_AUTHORITY_OPTIONAL.has(definition.key) &&
+      !comparison.operational &&
+      !comparison.proposal &&
+      !comparison.declared &&
+      !comparison.confirmed &&
+      !comparison.extracted;
+    comparison.notApplicable = notApplicable;
+    comparison.mismatchReason =
+      comparison.matchStatus === "mismatch"
+        ? "Declared and OCR values differ"
+        : comparison.conflict
+          ? "Current evidence layers conflict"
+          : comparison.staleOfficial
+            ? "Official verification belongs to a previous document"
+            : null;
+    comparison.reviewState = fieldReviewState(comparison, { notApplicable });
+    if (
+      definition.key === "hire_and_reward" &&
+      !comparison.confirmedByAdmin &&
+      !comparison.verified &&
+      (!comparison.extracted || comparison.extracted === "uncertain")
+    ) {
+      comparison.reviewState = "NEEDS_REVIEW";
+      comparison.reviewRequired = true;
+    }
+    return comparison;
   });
 }
 
