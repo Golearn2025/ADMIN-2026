@@ -385,18 +385,23 @@ export async function GET(request: NextRequest) {
     });
 
     const identityByDocumentId: Record<string, StructuredFields> = {};
+    const ocrByDocumentId: Record<string, StructuredFields> = {};
+    const confirmedByDocumentId: Record<string, StructuredFields> = {};
     const documentIds = enriched
       .map((doc) => doc.id)
       .filter((id): id is string => typeof id === "string" && id.length > 0);
     if (documentIds.length > 0) {
       const { data: fieldSets, error: fieldSetError } = await (admin as any)
         .from("document_field_sets")
-        .select("document_id, layer, fields")
+        .select("document_id, layer, fields, source_document_id")
         .in("document_id", documentIds)
-        .in("layer", ["declared", "admin_confirmed"]);
+        .in("layer", ["declared", "ocr_extracted", "admin_confirmed", "officially_verified"]);
       if (!fieldSetError) {
         const declaredById: Record<string, StructuredFields> = {};
+        const extractedById: Record<string, StructuredFields> = {};
         const confirmedById: Record<string, StructuredFields> = {};
+        const officialById: Record<string, StructuredFields> = {};
+        const officialSourceById: Record<string, string | null> = {};
         for (const row of fieldSets ?? []) {
           if (!row.document_id) continue;
           const fields =
@@ -404,13 +409,24 @@ export async function GET(request: NextRequest) {
               ? (row.fields as StructuredFields)
               : {};
           if (row.layer === "declared") declaredById[row.document_id] = fields;
+          if (row.layer === "ocr_extracted") extractedById[row.document_id] = fields;
           if (row.layer === "admin_confirmed") confirmedById[row.document_id] = fields;
+          if (row.layer === "officially_verified") {
+            officialById[row.document_id] = fields;
+            officialSourceById[row.document_id] = row.source_document_id ?? null;
+          }
         }
         for (const documentId of documentIds) {
+          const officialCurrent =
+            !officialSourceById[documentId] || officialSourceById[documentId] === documentId;
           identityByDocumentId[documentId] = mergeDocumentIdentityFields(
             declaredById[documentId],
-            confirmedById[documentId]
+            confirmedById[documentId],
+            extractedById[documentId],
+            officialCurrent ? officialById[documentId] : {}
           );
+          ocrByDocumentId[documentId] = extractedById[documentId] ?? {};
+          confirmedByDocumentId[documentId] = confirmedById[documentId] ?? {};
         }
       }
     }
@@ -418,6 +434,8 @@ export async function GET(request: NextRequest) {
     enriched = enriched.map((doc) => ({
       ...doc,
       identity_fields: typeof doc.id === "string" ? identityByDocumentId[doc.id] ?? null : null,
+      ocr_fields: typeof doc.id === "string" ? ocrByDocumentId[doc.id] ?? null : null,
+      confirmed_fields: typeof doc.id === "string" ? confirmedByDocumentId[doc.id] ?? null : null,
     }));
 
     if (effectiveFilter === "ocr_issues") {

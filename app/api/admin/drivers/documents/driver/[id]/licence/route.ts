@@ -1,4 +1,6 @@
 import { requireDocumentAccess } from "@/lib/auth/document-staff";
+import { applyAdminCorrection, lookupDocumentCorrectionTarget } from "@/lib/document-intelligence/service";
+import { isStructuredDocumentType } from "@/lib/document-intelligence/field-catalog";
 import { createClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -37,15 +39,39 @@ export async function PATCH(
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
+    const target = await lookupDocumentCorrectionTarget(supabase, "driver_document", id);
+    if (isStructuredDocumentType(target.documentType)) {
+      await applyAdminCorrection(supabase, {
+        driverId: target.driverId,
+        actorId: user.id,
+        entityType: "driver_document",
+        documentId: id,
+        documentType: target.documentType,
+        fields: {
+          licence_number: licenceNumber,
+          issuing_authority: issuingAuthority,
+        },
+        partial: true,
+      });
+    } else {
+      const { error } = await supabase
+        .from("driver_documents")
+        .update({
+          issuing_authority: issuingAuthority,
+          licence_number: licenceNumber,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", id);
+      if (error) {
+        console.error("Licence update error:", error);
+        return NextResponse.json({ error: "Failed to update licence details" }, { status: 500 });
+      }
+    }
+
     const { data: document, error } = await supabase
       .from("driver_documents")
-      .update({
-        issuing_authority: issuingAuthority,
-        licence_number: licenceNumber,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", id)
       .select()
+      .eq("id", id)
       .single();
 
     if (error) {

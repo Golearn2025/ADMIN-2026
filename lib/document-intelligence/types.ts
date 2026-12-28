@@ -54,6 +54,16 @@ export type FieldComparison = {
   official: FieldValue;
   matchStatus: MatchStatus;
   section?: "vehicle" | "owner";
+  operational?: FieldValue;
+  operationalSource?: "declared" | "ocr_extracted" | "admin_confirmed" | "officially_verified" | "legacy_column" | null;
+  proposal?: FieldValue;
+  verified?: boolean;
+  confirmedByAdmin?: boolean;
+  conflict?: boolean;
+  staleOfficial?: boolean;
+  missing?: boolean;
+  reviewRequired?: boolean;
+  legitimateDifference?: boolean;
 };
 
 export type MotOperatorDue = {

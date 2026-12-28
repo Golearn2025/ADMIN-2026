@@ -1,6 +1,8 @@
 import { documentTypeMismatch } from "./classify";
 import { confirmedContradiction, extractDocument } from "./extraction";
+import { compatibilityProjection, mergeAdminCorrectionFields } from "./admin-correction";
 import { compareFieldLayers } from "./comparison";
+import { resolveOperationalFields } from "./field-resolver";
 import { encryptSensitiveValue } from "./crypto";
 import {
   emptyFieldsForType,
@@ -131,53 +133,15 @@ function toPublicCheck(row: any): DvlaCheckPublic {
   };
 }
 
-async function ensureDeclaredSet(
-  supabase: any,
-  input: {
-    organizationId: string;
-    driverId: string;
-    vehicleId: string | null;
-    entityType: DocumentEntityType;
-    documentId: string | null;
-    documentType: string;
-    seeded: StructuredFields;
-    existing: FieldSetRow | undefined;
-  }
-) {
+function readDeclaredSet(input: {
+  documentType: string;
+  seeded: StructuredFields;
+  existing: FieldSetRow | undefined;
+}) {
   if (input.existing) {
     const current = asFields(input.existing.fields, input.documentType);
-    const filled = fillEmptyFields(current, input.seeded);
-    if (!filled.changed) return filled.fields;
-    await upsertFieldSet(supabase, {
-      organization_id: input.organizationId,
-      driver_id: input.driverId,
-      vehicle_id: input.vehicleId,
-      entity_type: input.entityType,
-      document_id: input.documentId,
-      document_type: input.documentType,
-      layer: "declared",
-      fields: filled.fields,
-      source_document_id: input.documentId,
-      extracted_at: null,
-      confirmed_by: null,
-      confirmed_at: null,
-    });
-    return filled.fields;
+    return fillEmptyFields(current, input.seeded).fields;
   }
-  await upsertFieldSet(supabase, {
-    organization_id: input.organizationId,
-    driver_id: input.driverId,
-    vehicle_id: input.vehicleId,
-    entity_type: input.entityType,
-    document_id: input.documentId,
-    document_type: input.documentType,
-    layer: "declared",
-    fields: input.seeded,
-    source_document_id: input.documentId,
-    extracted_at: null,
-    confirmed_by: null,
-    confirmed_at: null,
-  });
   return input.seeded;
 }
 
@@ -224,6 +188,13 @@ function buildRecord(input: {
       extracted,
       confirmed,
       official,
+      currentDocumentId: input.documentId,
+      officialSourceDocumentId: input.officialRow?.source_document_id ?? null,
+      documentReplaced: Boolean(
+        input.officialRow?.source_document_id &&
+          input.documentId &&
+          input.officialRow.source_document_id !== input.documentId
+      ),
     }),
     adminConfirmed: Boolean(input.confirmedRow?.confirmed_at),
     confirmedAt: input.confirmedRow?.confirmed_at ?? null,
@@ -301,12 +272,7 @@ export async function getDriverCompliancePayload(
 
   for (const doc of driverDocs) {
     if (!isStructuredDocumentType(doc.document_type)) continue;
-    const declared = await ensureDeclaredSet(supabase, {
-      organizationId: driver.organization_id,
-      driverId,
-      vehicleId: null,
-      entityType: "driver_document",
-      documentId: doc.id,
+    const declared = readDeclaredSet({
       documentType: doc.document_type,
       seeded: seedDeclaredFromExisting({
         documentType: doc.document_type,
@@ -344,12 +310,7 @@ export async function getDriverCompliancePayload(
   for (const doc of vehicleDocs) {
     if (!isStructuredDocumentType(doc.document_type)) continue;
     const vehicle = vehicles.find((item) => item.id === doc.vehicle_id);
-    const declared = await ensureDeclaredSet(supabase, {
-      organizationId: driver.organization_id,
-      driverId,
-      vehicleId: doc.vehicle_id,
-      entityType: "vehicle_document",
-      documentId: doc.id,
+    const declared = readDeclaredSet({
       documentType: doc.document_type,
       seeded: seedDeclaredFromExisting({
         documentType: doc.document_type,
@@ -389,12 +350,7 @@ export async function getDriverCompliancePayload(
     record.autoReviewReason = review?.reason ?? null;
   }
 
-  const operatorDeclared = await ensureDeclaredSet(supabase, {
-    organizationId: driver.organization_id,
-    driverId,
-    vehicleId: null,
-    entityType: "operator_licence",
-    documentId: null,
+  const operatorDeclared = readDeclaredSet({
     documentType: "operator_licence",
     seeded: {
       ...emptyFieldsForType("operator_licence"),
@@ -444,7 +400,10 @@ export async function getDriverCompliancePayload(
   const phv = documents.find((item) => item.documentType === "phv_licence");
   const operator = documents.find((item) => item.documentType === "operator_licence");
   const fieldValue = (record: DocumentComplianceRecord | undefined, key: string) =>
-    record?.fields.find((field) => field.key === key)?.declared ?? null;
+    record?.fields.find((field) => field.key === key)?.operational ??
+    record?.fields.find((field) => field.key === key)?.confirmed ??
+    record?.fields.find((field) => field.key === key)?.declared ??
+    null;
 
   const pcoConfirmed = findLayer(fieldSets, "pco_licence", pco?.documentId ?? null, "admin_confirmed");
   const pcoDeclared = pco
@@ -470,11 +429,22 @@ export async function getDriverCompliancePayload(
       licence?.documentId ?? null,
       "admin_confirmed"
     );
+    const officialRow = findLayer(
+      fieldSets,
+      "phv_licence",
+      licence?.documentId ?? null,
+      "officially_verified"
+    );
     return buildTflWeeklyVehicleRecord({
       vehicleId: vehicle.id,
       driverId,
       declared,
       confirmed: confirmedRow ? asFields(confirmedRow.fields, "phv_licence") : {},
+      official:
+        officialRow &&
+        (!officialRow.source_document_id || officialRow.source_document_id === licence?.documentId)
+          ? asFields(officialRow.fields, "phv_licence")
+          : {},
     });
   });
 
@@ -527,6 +497,11 @@ export async function getDriverCompliancePayload(
       driverId,
       declared: pcoDeclared,
       confirmed: pcoConfirmed ? asFields(pcoConfirmed.fields, "pco_licence") : {},
+      official: pco
+        ? Object.fromEntries(
+            pco.fields.map((field) => [field.key, field.staleOfficial ? null : field.official])
+          )
+        : {},
     }),
     tflWeeklyVehicles: vehicleReports,
     ocrEnabled: process.env.DOCUMENT_OCR_DISABLED !== "1",
@@ -593,6 +568,66 @@ async function resolveDocumentContext(
   };
 }
 
+async function projectOperationalColumns(
+  supabase: any,
+  input: {
+    driverId: string;
+    entityType: DocumentEntityType;
+    documentId: string | null;
+    documentType: string;
+  }
+) {
+  const fieldSets = await listFieldSets(supabase, input.driverId);
+  const declaredRow = findLayer(fieldSets, input.documentType, input.documentId, "declared");
+  const extractedRow = findLayer(fieldSets, input.documentType, input.documentId, "ocr_extracted");
+  const confirmedRow = findLayer(fieldSets, input.documentType, input.documentId, "admin_confirmed");
+  const officialRow = findLayer(fieldSets, input.documentType, input.documentId, "officially_verified");
+  const operational = resolveOperationalFields(
+    {
+      declared: declaredRow ? asFields(declaredRow.fields, input.documentType) : emptyFieldsForType(input.documentType),
+      extracted: extractedRow ? asFields(extractedRow.fields, input.documentType) : {},
+      confirmed: confirmedRow ? asFields(confirmedRow.fields, input.documentType) : {},
+      official: officialRow ? asFields(officialRow.fields, input.documentType) : {},
+    },
+    {
+      documentType: input.documentType,
+      currentDocumentId: input.documentId,
+      officialSourceDocumentId: officialRow?.source_document_id ?? null,
+      documentReplaced: Boolean(
+        officialRow?.source_document_id &&
+          input.documentId &&
+          officialRow.source_document_id !== input.documentId
+      ),
+    }
+  );
+  const projection = compatibilityProjection(input.documentType, operational);
+
+  if (input.entityType === "driver_document" && input.documentId) {
+    await updateDriverDocumentColumns(supabase, input.documentId, {
+      licence_number: projection.licence_number,
+      issuing_authority: projection.issuing_authority,
+      expiry_date: projection.expiry_date,
+    });
+  }
+  if (input.entityType === "vehicle_document" && input.documentId) {
+    await updateVehicleDocumentColumns(supabase, input.documentId, {
+      licence_number: projection.licence_number,
+      issuing_authority: projection.issuing_authority,
+      expiry_date: projection.expiry_date,
+    });
+  }
+  if (input.entityType === "operator_licence") {
+    await updateOperatorLicenceColumns(supabase, input.driverId, {
+      operator_licence_number: projection.licence_number,
+      operator_licence_authority: projection.issuing_authority,
+      operator_licence_holder_name: projection.holder_name,
+      operator_licence_operating_address: projection.operating_address,
+      operator_licence_issue_date: projection.issue_date,
+      operator_licence_expiry: projection.expiry_date,
+    });
+  }
+}
+
 export async function saveDeclaredFields(
   supabase: any,
   input: {
@@ -654,32 +689,12 @@ export async function saveDeclaredFields(
     }));
   await insertFieldAudit(supabase, auditRows);
 
-  const columnPatch = {
-    ...("licence_number" in parsed.fields
-      ? { licence_number: parsed.fields.licence_number }
-      : {}),
-    ...("issuing_authority" in parsed.fields
-      ? { issuing_authority: parsed.fields.issuing_authority }
-      : {}),
-    ...("expiry_date" in parsed.fields ? { expiry_date: parsed.fields.expiry_date } : {}),
-  };
-
-  if (input.entityType === "driver_document" && input.documentId) {
-    await updateDriverDocumentColumns(supabase, input.documentId, columnPatch);
-  }
-  if (input.entityType === "vehicle_document" && input.documentId) {
-    await updateVehicleDocumentColumns(supabase, input.documentId, columnPatch);
-  }
-  if (input.entityType === "operator_licence") {
-    await updateOperatorLicenceColumns(supabase, input.driverId, {
-      operator_licence_number: parsed.fields.licence_number ?? null,
-      operator_licence_authority: parsed.fields.issuing_authority ?? null,
-      operator_licence_holder_name: parsed.fields.holder_name ?? null,
-      operator_licence_operating_address: parsed.fields.operating_address ?? null,
-      operator_licence_issue_date: parsed.fields.issue_date ?? null,
-      operator_licence_expiry: parsed.fields.expiry_date ?? null,
-    });
-  }
+  await projectOperationalColumns(supabase, {
+    driverId: input.driverId,
+    entityType: input.entityType,
+    documentId: input.documentId,
+    documentType: context.documentType,
+  });
 
   return getDriverCompliancePayload(supabase, input.driverId);
 }
@@ -738,7 +753,145 @@ export async function confirmDeclaredFields(
     },
   ]);
 
+  await projectOperationalColumns(supabase, {
+    driverId: input.driverId,
+    entityType: record.entityType,
+    documentId: record.documentId,
+    documentType: record.documentType,
+  });
+
   return getDriverCompliancePayload(supabase, input.driverId);
+}
+
+export async function applyAdminCorrection(
+  supabase: any,
+  input: {
+    driverId: string;
+    actorId: string | null;
+    entityType: DocumentEntityType;
+    documentId: string | null;
+    documentType: string;
+    fields: unknown;
+    partial?: boolean;
+  }
+) {
+  const context = await resolveDocumentContext(
+    supabase,
+    input.driverId,
+    input.entityType,
+    input.documentId,
+    input.documentType
+  );
+  if (!isStructuredDocumentType(context.documentType)) {
+    throw new Error("This document type does not support structured fields");
+  }
+
+  const existingSets = await listFieldSets(supabase, input.driverId);
+  const declared =
+    findLayer(existingSets, context.documentType, input.documentId, "declared")?.fields ??
+    emptyFieldsForType(context.documentType);
+  const extracted =
+    findLayer(existingSets, context.documentType, input.documentId, "ocr_extracted")?.fields ??
+    emptyFieldsForType(context.documentType);
+  const confirmed =
+    findLayer(existingSets, context.documentType, input.documentId, "admin_confirmed")?.fields ??
+    emptyFieldsForType(context.documentType);
+  const official =
+    findLayer(existingSets, context.documentType, input.documentId, "officially_verified")?.fields ??
+    emptyFieldsForType(context.documentType);
+
+  const merged = mergeAdminCorrectionFields({
+    documentType: context.documentType,
+    layers: {
+      declared: asFields(declared, context.documentType),
+      extracted: asFields(extracted, context.documentType),
+      confirmed: asFields(confirmed, context.documentType),
+      official: asFields(official, context.documentType),
+    },
+    incoming: input.fields,
+    partial: input.partial,
+  });
+
+  await upsertFieldSet(supabase, {
+    organization_id: context.driver.organization_id,
+    driver_id: input.driverId,
+    vehicle_id: context.vehicleId,
+    entity_type: input.entityType,
+    document_id: input.documentId,
+    document_type: context.documentType,
+    layer: "admin_confirmed",
+    fields: merged.confirmed,
+    source_document_id: input.documentId,
+    extracted_at: null,
+    confirmed_by: input.actorId,
+    confirmed_at: new Date().toISOString(),
+  });
+
+  await insertFieldAudit(
+    supabase,
+    merged.changedKeys.map((key) => ({
+      organization_id: context.driver.organization_id,
+      driver_id: input.driverId,
+      document_id: input.documentId,
+      entity_type: input.entityType,
+      document_type: context.documentType,
+      layer: "admin_confirmed",
+      field_key: key,
+      old_value: confirmed[key] ?? declared[key] ?? null,
+      new_value: merged.confirmed[key] ?? null,
+      actor_id: input.actorId,
+    }))
+  );
+
+  await projectOperationalColumns(supabase, {
+    driverId: input.driverId,
+    entityType: input.entityType,
+    documentId: input.documentId,
+    documentType: context.documentType,
+  });
+
+  return getDriverCompliancePayload(supabase, input.driverId);
+}
+
+export async function lookupDocumentCorrectionTarget(
+  supabase: any,
+  entityType: "driver_document" | "vehicle_document",
+  documentId: string
+) {
+  if (entityType === "driver_document") {
+    const { data, error } = await supabase
+      .from("driver_documents")
+      .select("id, driver_id, document_type, licence_number, issuing_authority, expiry_date")
+      .eq("id", documentId)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!data) throw new Error("Document not found");
+    return {
+      driverId: data.driver_id as string,
+      documentType: data.document_type as string,
+      document: data,
+    };
+  }
+
+  const { data, error } = await supabase
+    .from("vehicle_documents")
+    .select("id, vehicle_id, document_type, licence_number, issuing_authority, expiry_date")
+    .eq("id", documentId)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) throw new Error("Document not found");
+  const { data: vehicle, error: vehicleError } = await supabase
+    .from("vehicles")
+    .select("id, driver_id")
+    .eq("id", data.vehicle_id)
+    .maybeSingle();
+  if (vehicleError) throw new Error(vehicleError.message);
+  if (!vehicle?.driver_id) throw new Error("Vehicle driver not found");
+  return {
+    driverId: vehicle.driver_id as string,
+    documentType: data.document_type as string,
+    document: data,
+  };
 }
 
 export async function storeDvlaCheckCode(

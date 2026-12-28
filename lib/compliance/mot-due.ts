@@ -153,11 +153,14 @@ export function resolveMotOperatorDue(input: MotDueInput): MotDueResult {
 }
 
 export function bestRecordField(
-  record: { fields: Array<{ key: string; confirmed: string | null; declared: string | null; extracted: string | null }> } | undefined,
+  record: { fields: Array<{ key: string; operational?: string | null; official?: string | null; confirmed: string | null; declared: string | null; extracted: string | null; staleOfficial?: boolean }> } | undefined,
   key: string
 ): string | null {
   const field = record?.fields.find((item) => item.key === key);
-  return field?.confirmed || field?.declared || field?.extracted || null;
+  if (!field) return null;
+  if (field.operational) return field.operational;
+  const official = field.staleOfficial ? null : field.official;
+  return official || field.confirmed || field.declared || null;
 }
 
 export function formatMotRule(rule: MotRule | string | null | undefined): string {

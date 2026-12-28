@@ -1,5 +1,5 @@
 import { requireDriverDocumentScope } from "@/lib/auth/document-staff";
-import { confirmDeclaredFields, saveDeclaredFields } from "@/lib/document-intelligence/service";
+import { applyAdminCorrection } from "@/lib/document-intelligence/service";
 import type { DocumentEntityType } from "@/lib/document-intelligence/types";
 import { createClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
@@ -25,20 +25,13 @@ export async function PATCH(
     }
 
     const supabase = await createClient();
-    await saveDeclaredFields(supabase, {
+    const payload = await applyAdminCorrection(supabase, {
       driverId: id,
       actorId: scope.staff.userId,
       entityType: body.entityType,
       documentId: typeof body.documentId === "string" ? body.documentId : null,
       documentType: typeof body.documentType === "string" ? body.documentType : "",
       fields: body.fields,
-    });
-    const payload = await confirmDeclaredFields(supabase, {
-      driverId: id,
-      actorId: scope.staff.userId,
-      entityType: body.entityType,
-      documentId: typeof body.documentId === "string" ? body.documentId : null,
-      documentType: typeof body.documentType === "string" ? body.documentType : "",
     });
 
     return NextResponse.json(payload);

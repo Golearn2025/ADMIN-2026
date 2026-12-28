@@ -46,6 +46,7 @@ export function FieldComparisonTable({ fields }: { fields: FieldComparison[] }) 
               <th className="py-2 pr-3 font-semibold">Declared</th>
               <th className="py-2 pr-3 font-semibold">Extracted</th>
               <th className="py-2 pr-3 font-semibold">Confirmed</th>
+              <th className="py-2 pr-3 font-semibold">Operational</th>
               <th className="py-2 font-semibold">Match</th>
             </tr>
           </thead>
@@ -57,7 +58,7 @@ export function FieldComparisonTable({ fields }: { fields: FieldComparison[] }) 
                 <Fragment key={field.key}>
                   {showSection && (
                     <tr className="border-b border-border/60">
-                      <td colSpan={5} className="pt-3 pb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                      <td colSpan={6} className="pt-3 pb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                         {field.section === "owner" ? "Registered keeper" : "Vehicle"}
                       </td>
                     </tr>
@@ -67,6 +68,7 @@ export function FieldComparisonTable({ fields }: { fields: FieldComparison[] }) 
                     <td className="py-2 pr-3 text-muted-foreground">{displayFieldValue(field.declared)}</td>
                     <td className="py-2 pr-3 text-muted-foreground">{displayFieldValue(field.extracted)}</td>
                     <td className="py-2 pr-3 text-muted-foreground">{displayFieldValue(field.confirmed)}</td>
+                    <td className="py-2 pr-3 text-muted-foreground">{displayFieldValue(field.operational ?? field.confirmed ?? field.declared ?? null)}</td>
                     <td className="py-2">
                       <Badge variant={matchVariant(field.matchStatus)} className="px-2 py-1 text-[10px]">
                         {matchLabel(field.matchStatus, field.extracted)}

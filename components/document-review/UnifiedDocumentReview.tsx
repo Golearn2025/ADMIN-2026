@@ -10,6 +10,7 @@ import { DocumentStatusBadge } from "@/components/documents/DocumentStatusBadge"
 import { WhatsAppMessageModal, type WhatsAppIssue } from "./WhatsAppMessageModal";
 import { fieldsForDocumentType } from "@/lib/document-intelligence/field-catalog";
 import { isStructuredDocumentType } from "@/lib/document-intelligence/field-catalog";
+import { displayFieldDraft } from "@/lib/document-intelligence/field-resolver";
 import type { DocumentComplianceRecord, FieldComparison } from "@/lib/document-intelligence/types";
 import { LICENCE_AUTHORITIES } from "@/lib/features/drivers/licence-authorities";
 import { documentLabel, documentHasExpiry } from "@/lib/features/documents/document-display";
@@ -95,7 +96,7 @@ export function UnifiedDocumentReview({
   useEffect(() => {
     const next: Record<string, string> = {};
     for (const field of record.fields) {
-      next[field.key] = field.confirmed || field.declared || field.extracted || "";
+      next[field.key] = displayFieldDraft(field);
     }
     setValues(next);
     setDirty(false);

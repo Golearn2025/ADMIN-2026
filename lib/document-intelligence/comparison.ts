@@ -1,5 +1,6 @@
 import { authorityMatchStatus, readableLicenceAuthority } from "./authority";
 import { fieldsForDocumentType } from "./field-catalog";
+import { resolveFieldValue } from "./field-resolver";
 import { looksUnreadable, normaliseComparable } from "./normalize";
 import type { FieldComparison, FieldValue, MatchStatus, StructuredFields } from "./types";
 
@@ -30,7 +31,21 @@ export function compareFieldLayers(input: {
   extracted: StructuredFields;
   confirmed: StructuredFields;
   official: StructuredFields;
+  currentDocumentId?: string | null;
+  officialSourceDocumentId?: string | null;
+  officialVerificationExpired?: boolean;
+  documentReplaced?: boolean;
+  legitimateDifferenceKeys?: string[];
 }): FieldComparison[] {
+  const officialCurrent =
+    !input.documentReplaced &&
+    !input.officialVerificationExpired &&
+    !(
+      input.currentDocumentId &&
+      input.officialSourceDocumentId &&
+      input.currentDocumentId !== input.officialSourceDocumentId
+    );
+
   return fieldsForDocumentType(input.documentType).map((definition) => {
     const declared = input.declared[definition.key] ?? null;
     const extracted = input.extracted[definition.key] ?? null;
@@ -41,6 +56,17 @@ export function compareFieldLayers(input: {
       definition.kind === "authority"
         ? authorityMatchStatus(declared, extracted)
         : matchStatus(declared, extracted, definition.key);
+    const resolved = resolveFieldValue({
+      key: definition.key,
+      declared,
+      extracted: comparableExtracted,
+      confirmed,
+      official: input.official[definition.key] ?? null,
+      officialCurrent,
+      legitimateDifference:
+        input.legitimateDifferenceKeys?.includes(definition.key) ||
+        (rawStatus === "mismatch" && humanAcceptedField(declared, confirmed, definition.key)),
+    });
     return {
       key: definition.key,
       label: definition.label,
@@ -51,13 +77,24 @@ export function compareFieldLayers(input: {
       matchStatus:
         rawStatus === "mismatch" && humanAcceptedField(declared, confirmed, definition.key) ? "accepted" : rawStatus,
       section: definition.section,
+      operational: resolved.operational,
+      operationalSource: resolved.operationalSource,
+      proposal: resolved.proposal,
+      verified: resolved.verified,
+      confirmedByAdmin: resolved.confirmedByAdmin,
+      conflict: resolved.conflict,
+      staleOfficial: resolved.staleOfficial,
+      missing: resolved.missing,
+      reviewRequired: resolved.reviewRequired,
+      legitimateDifference: resolved.legitimateDifference,
     };
   });
 }
 
 export function pickReportingValue(
   confirmed: FieldValue,
-  declared: FieldValue
+  declared: FieldValue,
+  official?: FieldValue
 ): FieldValue {
-  return confirmed || declared || null;
+  return official || confirmed || declared || null;
 }

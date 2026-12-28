@@ -1,4 +1,6 @@
 import { requireDocumentAccess } from "@/lib/auth/document-staff";
+import { isStructuredDocumentType } from "@/lib/document-intelligence/field-catalog";
+import { applyAdminCorrection, lookupDocumentCorrectionTarget } from "@/lib/document-intelligence/service";
 import { createClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -31,27 +33,36 @@ export async function PATCH(
     }
 
     const supabase = await createClient();
-
-    const { data: { user } } = await supabase.auth.getUser();
-
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
     if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const { error: updateError } = await supabase
-      .from("driver_documents")
-      .update({
-        expiry_date: expiryDate,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", id);
-
-    if (updateError) {
-      console.error("Update error:", updateError);
-      return NextResponse.json(
-        { error: "Failed to update expiry date" },
-        { status: 500 }
-      );
+    const target = await lookupDocumentCorrectionTarget(supabase, "driver_document", id);
+    if (isStructuredDocumentType(target.documentType)) {
+      await applyAdminCorrection(supabase, {
+        driverId: target.driverId,
+        actorId: user.id,
+        entityType: "driver_document",
+        documentId: id,
+        documentType: target.documentType,
+        fields: { expiry_date: expiryDate },
+        partial: true,
+      });
+    } else {
+      const { error: updateError } = await supabase
+        .from("driver_documents")
+        .update({
+          expiry_date: expiryDate,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", id);
+      if (updateError) {
+        console.error("Update error:", updateError);
+        return NextResponse.json({ error: "Failed to update expiry date" }, { status: 500 });
+      }
     }
 
     const { data: document, error } = await supabase

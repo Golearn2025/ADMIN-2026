@@ -35,7 +35,7 @@ function fieldValue(
   key: string
 ) {
   const field = record?.fields.find((item) => item.key === key);
-  return field?.declared || field?.extracted || null;
+  return field?.operational || field?.confirmed || field?.declared || null;
 }
 
 function hasFile(doc: NotifyDocumentRow | undefined) {

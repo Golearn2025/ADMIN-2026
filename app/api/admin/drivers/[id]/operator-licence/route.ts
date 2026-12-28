@@ -1,4 +1,5 @@
 import { getUserRole } from "@/lib/auth/roles";
+import { applyAdminCorrection } from "@/lib/document-intelligence/service";
 import { createClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -57,22 +58,30 @@ export async function PATCH(
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
+    await applyAdminCorrection(supabase, {
+      driverId: id,
+      actorId: user.id,
+      entityType: "operator_licence",
+      documentId: null,
+      documentType: "operator_licence",
+      fields: {
+        licence_number: number,
+        issuing_authority: authority,
+        holder_name: holderName,
+        operating_address: operatingAddress,
+        issue_date: issueDate,
+        expiry_date: expiry,
+      },
+      partial: true,
+    });
+
     const { data: driver, error } = await supabase
       .from("drivers")
-      .update({
-        operator_licence_authority: authority,
-        operator_licence_number: number,
-        operator_licence_expiry: expiry,
-        operator_licence_holder_name: holderName,
-        operator_licence_operating_address: operatingAddress,
-        operator_licence_issue_date: issueDate,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", id)
-      .is("deleted_at", null)
       .select(
         "id, operator_licence_authority, operator_licence_number, operator_licence_expiry, operator_licence_holder_name, operator_licence_operating_address, operator_licence_issue_date"
       )
+      .eq("id", id)
+      .is("deleted_at", null)
       .single();
 
     if (error) {

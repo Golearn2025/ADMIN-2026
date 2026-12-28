@@ -75,7 +75,7 @@ export function fieldText(
   if (!fields) return null;
   if (Array.isArray(fields)) {
     const field = fields.find((item) => item.key === key);
-    const value = field?.confirmed || field?.declared || null;
+    const value = field?.operational || field?.confirmed || field?.declared || field?.proposal || field?.extracted || null;
     return value?.trim() || null;
   }
   const value = fields[key];

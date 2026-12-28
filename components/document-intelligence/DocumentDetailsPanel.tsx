@@ -53,7 +53,7 @@ export function DocumentDetailsPanel({
   useEffect(() => {
     const next: Record<string, string> = {};
     for (const field of record.fields) {
-      next[field.key] = field.declared ?? "";
+      next[field.key] = field.operational || field.confirmed || field.declared || field.proposal || field.extracted || "";
     }
     setDraft(next);
   }, [record]);
@@ -291,7 +291,7 @@ export function DocumentDetailsPanel({
           }
           disabled={isSaving}
         >
-          Confirm declared fields
+          Confirm current operational fields
         </Button>
         <Button
           type="button"
@@ -302,7 +302,7 @@ export function DocumentDetailsPanel({
           }
           disabled={isSaving}
         >
-          {isSaving ? "Saving..." : "Save declared fields"}
+          {isSaving ? "Saving..." : "Save administrator correction"}
         </Button>
       </div>
     </div>

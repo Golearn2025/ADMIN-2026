@@ -21,11 +21,13 @@ export function buildTflWeeklyDriverRecord(input: {
   driverId: string;
   confirmed: StructuredFields;
   declared: StructuredFields;
+  official?: StructuredFields;
 }): TflWeeklyDriverRecord {
   const fields = TFL_WEEKLY_DRIVER_FIELDS.map((field) => {
     const value = pickReportingValue(
       input.confirmed[field.key] ?? null,
-      input.declared[field.key] ?? null
+      input.declared[field.key] ?? null,
+      input.official?.[field.key] ?? null
     );
     return {
       key: field.key,
@@ -50,11 +52,13 @@ export function buildTflWeeklyVehicleRecord(input: {
   driverId: string;
   confirmed: StructuredFields;
   declared: StructuredFields;
+  official?: StructuredFields;
 }): TflWeeklyVehicleRecord {
   const fields = TFL_WEEKLY_VEHICLE_FIELDS.map((field) => {
     const value = pickReportingValue(
       input.confirmed[field.key] ?? null,
-      input.declared[field.key] ?? null
+      input.declared[field.key] ?? null,
+      input.official?.[field.key] ?? null
     );
     return {
       key: field.key,

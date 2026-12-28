@@ -89,13 +89,15 @@ async function refreshRenewalDates(
     entityType: DocumentEntityType;
     documentId: string;
     documentType: string;
-    record: { fields: Array<{ key: string; declared: string | null; extracted: string | null }> };
+    record: { fields: Array<{ key: string; declared: string | null; extracted: string | null; confirmed?: string | null }> };
   }
 ) {
   const declared = declaredFields(input.record);
   const extracted = extractedFields(input.record);
   let changed = false;
   for (const key of ["expiry_date", "test_date", "issue_date", "policy_start_date"]) {
+    const confirmed = input.record.fields.find((field) => field.key === key)?.confirmed;
+    if (confirmed) continue;
     if (extracted[key] && declared[key] !== extracted[key]) {
       declared[key] = extracted[key];
       changed = true;

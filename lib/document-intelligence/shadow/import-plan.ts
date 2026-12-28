@@ -1,4 +1,5 @@
-import { readCorrections, readDecisions, readResults } from "./store";
+import { planImprovedShadowOcrImport } from "./import-engine";
+import { readCorrections, readDecisions, readInventory, readResults } from "./store";
 
 export type ShadowImportPlanRow = {
   documentId: string;
@@ -13,7 +14,29 @@ export type ShadowImportPlanRow = {
 };
 
 export async function prepareShadowImportPlan() {
-  const [results, decisions, corrections] = await Promise.all([readResults(), readDecisions(), readCorrections()]);
+  const [results, decisions, corrections, inventory] = await Promise.all([
+    readResults(),
+    readDecisions(),
+    readCorrections(),
+    readInventory(),
+  ]);
+  const ocrPlan = planImprovedShadowOcrImport({
+    results,
+    inventory,
+    currentDocuments: inventory.map((row) => ({
+      documentId: row.documentId,
+      documentType: row.documentType,
+      fileFingerprint: results.find((item) => item.documentId === row.documentId)?.fileFingerprint ?? null,
+      currentVersion: row.fileUrl,
+    })),
+    productionOcr: inventory
+      .filter((row) => Object.values(row.previousOcrFields ?? {}).some(Boolean))
+      .map((row) => ({ documentId: row.documentId, fields: row.previousOcrFields })),
+    adminConfirmations: inventory
+      .filter((row) => row.adminConfirmed)
+      .map((row) => ({ documentId: row.documentId, fields: row.confirmedFields })),
+    officialVerifications: [],
+  });
   const byId = new Map(results.map((row) => [row.documentId, row]));
   const rows: ShadowImportPlanRow[] = corrections.map((item) => ({
     documentId: item.documentId,
@@ -34,6 +57,16 @@ export async function prepareShadowImportPlan() {
     decisionCount: decisions.length,
     correctionCount: corrections.length,
     rows,
-    note: "Controlled import stays unused until an explicit production migration is authorised.",
+    ocrImport: {
+      resultCount: ocrPlan.resultCount,
+      importCount: ocrPlan.importCount,
+      skipCount: ocrPlan.skipCount,
+      preservedConfirmationCount: ocrPlan.preservedConfirmationCount,
+      decisions: ocrPlan.rows.reduce<Record<string, number>>((counts, row) => {
+        counts[row.decision] = (counts[row.decision] ?? 0) + 1;
+        return counts;
+      }, {}),
+    },
+    note: "Controlled import stays unused until an explicit production migration is authorised. OCR import writes only the ocr_extracted layer.",
   };
 }

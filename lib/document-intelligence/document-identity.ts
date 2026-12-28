@@ -9,18 +9,26 @@ function fieldValue(
   if (!fields) return null;
   if (Array.isArray(fields)) {
     const field = fields.find((item) => item.key === key);
-    return field?.confirmed || field?.declared || null;
+    return field?.operational || field?.confirmed || field?.declared || field?.proposal || field?.extracted || null;
   }
   return fields[key] ?? null;
 }
 
 export function mergeDocumentIdentityFields(
   declared?: StructuredFields | null,
-  confirmed?: StructuredFields | null
+  confirmed?: StructuredFields | null,
+  extracted?: StructuredFields | null,
+  official?: StructuredFields | null
 ): StructuredFields {
-  const merged: StructuredFields = { ...(declared ?? {}) };
+  const merged: StructuredFields = { ...(extracted ?? {}), ...(declared ?? {}) };
   for (const [key, value] of Object.entries(confirmed ?? {})) {
     if (value) merged[key] = value;
+  }
+  for (const [key, value] of Object.entries(official ?? {})) {
+    if (value) merged[key] = value;
+  }
+  for (const key of Object.keys(merged)) {
+    if (key.startsWith("_")) delete merged[key];
   }
   delete merged.mot_test_number;
   return merged;
