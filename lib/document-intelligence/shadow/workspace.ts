@@ -1,7 +1,14 @@
-import { EXCEPTION_CATEGORIES, type ExceptionCategory, type ShadowDocumentResult, type ShadowInventoryRow } from "./types";
-import { readDecisions, readInventory, readProgress, readResults, readSummary } from "./store";
+import {
+  CORRECTION_REASONS,
+  EXCEPTION_CATEGORIES,
+  type ExceptionCategory,
+  type ShadowDocumentResult,
+  type ShadowInventoryRow,
+} from "./types";
+import { readCorrections, readDecisions, readInventory, readProgress, readResults, readSummary } from "./store";
 import { buildShadowSummary } from "./summary";
 import { ADMIN_QUEUES, dataCheckStatus, primaryQueue, queuesForExceptions, type AdminQueue } from "./queues";
+import { buildReviewBatches, groupCorrectionFeedback, groupUnknownLayouts } from "./feedback";
 
 export type ShadowWorkspaceFilters = {
   documentType?: string;
@@ -13,6 +20,7 @@ export type ShadowWorkspaceFilters = {
   confirmation?: string;
   category?: string;
   queue?: string;
+  correctionReason?: string;
   page?: number;
   pageSize?: number;
 };
@@ -37,10 +45,11 @@ function isAdminQueue(value: string | undefined): value is AdminQueue {
 }
 
 export async function loadShadowWorkspace(filters: ShadowWorkspaceFilters = {}) {
-  const [inventory, results, decisions, progress, storedSummary] = await Promise.all([
+  const [inventory, results, decisions, corrections, progress, storedSummary] = await Promise.all([
     readInventory(),
     readResults(),
     readDecisions(),
+    readCorrections(),
     readProgress<Record<string, unknown>>(),
     readSummary<Record<string, unknown>>(),
   ]);
@@ -62,6 +71,12 @@ export async function loadShadowWorkspace(filters: ShadowWorkspaceFilters = {}) 
       if (filters.reviewStatus && row.reviewStatus !== filters.reviewStatus) return false;
       if (filters.confirmation === "confirmed" && !row.adminConfirmed) return false;
       if (filters.confirmation === "unconfirmed" && row.adminConfirmed) return false;
+      if (filters.correctionReason) {
+        const matched = corrections.some(
+          (item) => item.documentId === row.documentId && item.correctionReason === filters.correctionReason
+        );
+        if (!matched) return false;
+      }
       return true;
     });
 
@@ -79,6 +94,9 @@ export async function loadShadowWorkspace(filters: ShadowWorkspaceFilters = {}) 
     pending[0] ||
     exceptionDocuments[0] ||
     null;
+  const nextInBatch = filters.documentType
+    ? pending.find((row) => row.expectedDocumentType === filters.documentType) || nextException
+    : nextException;
 
   const pageSize = Math.min(100, Math.max(10, filters.pageSize || 25));
   const page = Math.max(1, filters.page || 1);
@@ -123,12 +141,22 @@ export async function loadShadowWorkspace(filters: ShadowWorkspaceFilters = {}) 
       authorities: unique(results.map((row) => row.issuingAuthority).filter(Boolean) as string[]),
       insurers: unique(results.map((row) => row.insuranceProvider).filter(Boolean) as string[]),
       templates: unique(results.map((row) => row.template).filter(Boolean) as string[]),
+      correctionReasons: [...CORRECTION_REASONS],
     },
+    batches: buildReviewBatches(
+      results.map((row) => ({
+        expectedDocumentType: row.expectedDocumentType,
+        reviewStatus: documentReviewStatus(row, decisions),
+        queues: queuesForExceptions(row.exceptions),
+      }))
+    ),
+    recurringCorrections: groupCorrectionFeedback(corrections, results).slice(0, 20),
+    unknownLayouts: groupUnknownLayouts(results),
     documents: paged,
     totalExceptionDocuments: exceptionDocuments.length,
     page,
     pageSize,
-    nextExceptionId: nextException?.documentId || null,
+    nextExceptionId: nextInBatch?.documentId || null,
     decisions: decisions.length,
     workload: {
       affectedDocuments: scopedExceptionDocuments.length,

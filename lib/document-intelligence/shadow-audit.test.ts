@@ -186,5 +186,27 @@ test("MOT OCR Pass7 is read as PASS and a badge without expiry is not given an i
     text: "Licensed London\nPrivate Hire Driver\n330112\nALEX SAMPLE",
   });
   assert.equal(badge.fields.expiry_date, null);
-  assert.equal(badge.evidence.expiry_date?.status, "NOT_APPLICABLE");
+  assert.equal(badge.evidence.expiry_date?.status, "NOT_PRESENT");
+});
+
+test("a photocard in the counterpart slot stays supporting evidence, not DVLA verification", () => {
+  const text = "DRIVING LICENCE\n1. SAMPLE\n2. ALEX\n4a. 01.01.2020\n4b. 01.01.2030\n5. SAMPLE123456AB9CD";
+  const extraction = extractDocument({ slotType: "electronic_counterpart", text });
+  const ocr = { providerId: "rapidocr-ppocrv6", text, confidence: 0.9, skipped: false, reason: null, pageCount: 1, pages: [] };
+  const exceptions = buildShadowExceptions({ slotType: "electronic_counterpart", ocr, extraction, diffs: [], adminConfirmed: false });
+  assert.equal(
+    exceptions.some((item) => /does not satisfy official DVLA entitlement verification/.test(item.reason)),
+    true
+  );
+});
+
+test("a V5C in the hire agreement slot stays supporting evidence, not a rental agreement", () => {
+  const text = "UNITED KINGDOM REGISTRATION CERTIFICATE V5C\nRegistration number AB12CDE\nRegistered keeper A SAMPLE";
+  const extraction = extractDocument({ slotType: "hire_agreement", text });
+  const ocr = { providerId: "rapidocr-ppocrv6", text, confidence: 0.9, skipped: false, reason: null, pageCount: 1, pages: [] };
+  const exceptions = buildShadowExceptions({ slotType: "hire_agreement", ocr, extraction, diffs: [], adminConfirmed: false });
+  assert.equal(
+    exceptions.some((item) => /does not establish a rental agreement/.test(item.reason)),
+    true
+  );
 });

@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "next lint",
     "test:driver-profile": "tsx --test lib/chauffeur-profile/phase1.test.ts lib/chauffeur-profile/phase2.test.ts lib/chauffeur-profile/phase3-admin-summary.test.ts lib/chauffeur-profile/phase4-scoring.test.ts",
-    "test:document-intelligence": "tsx --test lib/document-intelligence/document-intelligence.test.ts lib/document-intelligence/preview.test.ts lib/document-intelligence/auto-review.test.ts lib/document-intelligence/ocr-accuracy.test.ts lib/document-intelligence/missing-documents.test.ts lib/document-intelligence/ocr-processing.test.ts lib/document-intelligence/phase2-calibration.test.ts lib/document-intelligence/shadow-audit.test.ts lib/eligibility/eligibility.test.ts",
+    "test:document-intelligence": "tsx --test lib/document-intelligence/document-intelligence.test.ts lib/document-intelligence/preview.test.ts lib/document-intelligence/auto-review.test.ts lib/document-intelligence/ocr-accuracy.test.ts lib/document-intelligence/missing-documents.test.ts lib/document-intelligence/ocr-processing.test.ts lib/document-intelligence/phase2-calibration.test.ts lib/document-intelligence/shadow-audit.test.ts lib/document-intelligence/phase3c-feedback.test.ts lib/eligibility/eligibility.test.ts",
     "ocr:shadow-audit": "tsx scripts/shadow-ocr-audit.ts",
     "ocr:shadow-reextract": "tsx scripts/shadow-reextract.ts",
     "test:compliance": "tsx --test lib/compliance/compliance.test.ts lib/compliance/mot-due.test.ts lib/features/admin-alerts/expiry-ack.test.ts",
