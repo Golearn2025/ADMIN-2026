@@ -17,7 +17,17 @@ type WorkspacePayload = {
   progress: { inventory?: number; processed?: number; remaining?: number };
   categories: Array<{ category: string; documents: number; fields: number }>;
   queues: QueueStats[];
-  filters: { documentTypes: string[]; authorities: string[]; insurers: string[]; templates: string[] };
+  filters: { documentTypes: string[]; authorities: string[]; insurers: string[]; templates: string[]; correctionReasons: string[] };
+  batches: Array<{ documentType: string; pending: number; systemIssues: number; adminReview: number }>;
+  recurringCorrections: Array<{
+    key: string;
+    documentType: string;
+    template: string | null;
+    fieldName: string | null;
+    affectedDocuments: number;
+    suggestedParserImprovement: string;
+  }>;
+  unknownLayouts: Array<{ signature: string; documents: number; representativeDocumentId: string }>;
   documents: Array<{
     documentId: string;
     expectedDocumentType: string;
@@ -66,8 +76,21 @@ export function ShadowExceptionWorkspace() {
   const [confirmation, setConfirmation] = useState("");
   const [category, setCategory] = useState("");
   const [queue, setQueue] = useState("ADMIN_REVIEW_REQUIRED");
+  const [correctionReason, setCorrectionReason] = useState("");
   const [page, setPage] = useState(1);
   const [reviewId, setReviewId] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{
+    uniqueUnknownLayouts: number;
+    unknownDocuments: number;
+    openExtractionProblems: Array<{
+      key: string;
+      documentType: string;
+      template: string | null;
+      fieldName: string | null;
+      affectedDocuments: number;
+      suggestedParserImprovement: string;
+    }>;
+  } | null>(null);
 
   const query = useMemo(() => {
     const params = new URLSearchParams();
@@ -80,14 +103,17 @@ export function ShadowExceptionWorkspace() {
     if (confirmation) params.set("confirmation", confirmation);
     if (category) params.set("category", category);
     if (queue) params.set("queue", queue);
+    if (correctionReason) params.set("correctionReason", correctionReason);
     params.set("page", String(page));
     params.set("pageSize", "25");
     return params.toString();
-  }, [documentType, authority, insurer, template, severity, reviewStatus, confirmation, category, queue, page]);
+  }, [documentType, authority, insurer, template, severity, reviewStatus, confirmation, category, queue, correctionReason, page]);
 
   async function reload() {
     const response = await fetch(`/api/admin/documents/shadow?${query}`);
     setPayload(await response.json());
+    const feedbackResponse = await fetch("/api/admin/documents/shadow/feedback");
+    if (feedbackResponse.ok) setFeedback(await feedbackResponse.json());
   }
 
   useEffect(() => {
@@ -95,6 +121,16 @@ export function ShadowExceptionWorkspace() {
     const timer = window.setInterval(() => void reload(), 8000);
     return () => window.clearInterval(timer);
   }, [query]);
+
+  async function reprocessCurrentTemplate() {
+    if (!template && !documentType) return;
+    await fetch("/api/admin/documents/shadow/reprocess", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ template: template || undefined, documentType: documentType || undefined }),
+    });
+    await reload();
+  }
 
   const processed = payload?.progress.processed || 0;
   const inventory = payload?.progress.inventory || 0;
@@ -129,6 +165,10 @@ export function ShadowExceptionWorkspace() {
         <p className="mt-2 text-xs text-muted-foreground">
           Processed {processed} of {inventory} shadow inventory rows
         </p>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Unknown layouts: {feedback?.uniqueUnknownLayouts ?? payload?.unknownLayouts?.length ?? 0} unique groups from{" "}
+          {feedback?.unknownDocuments ?? 0} documents. System issues stay separate from administrator decisions.
+        </p>
         {payload?.workload ? (
           <div className="mt-3 grid gap-2 text-sm sm:grid-cols-2 xl:grid-cols-5">
             <Stat label="Affected documents" value={payload.workload.affectedDocuments} />
@@ -139,6 +179,63 @@ export function ShadowExceptionWorkspace() {
           </div>
         ) : null}
       </div>
+
+      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+        {(payload?.batches || []).map((item) => (
+          <button
+            key={item.documentType}
+            type="button"
+            className={`rounded-lg border p-3 text-left ${documentType === item.documentType ? "border-primary" : "border-border"}`}
+            onClick={() => {
+              setDocumentType((current) => (current === item.documentType ? "" : item.documentType));
+              setPage(1);
+            }}
+          >
+            <div className="text-xs uppercase tracking-wide text-muted-foreground">{item.documentType.replace(/_/g, " ")}</div>
+            <div className="text-lg font-semibold">{item.pending} pending</div>
+            <div className="text-xs text-muted-foreground">
+              {item.adminReview} admin review · {item.systemIssues} system issues
+            </div>
+          </button>
+        ))}
+      </div>
+
+      {(payload?.recurringCorrections?.length || feedback?.openExtractionProblems?.length) ? (
+        <div className="rounded-lg border border-border bg-card p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-semibold">Recurring OCR errors and template improvements</h3>
+              <p className="text-xs text-muted-foreground">
+                A correction stays on the reviewed document. Global parser changes need testing and a new template version.
+              </p>
+            </div>
+            <Button type="button" size="sm" variant="outline" disabled={!template && !documentType} onClick={() => void reprocessCurrentTemplate()}>
+              Targeted reprocess
+            </Button>
+          </div>
+          <div className="mt-3 space-y-2">
+            {(payload?.recurringCorrections?.length ? payload.recurringCorrections : feedback?.openExtractionProblems || [])
+              .slice(0, 8)
+              .map((item) => (
+                <button
+                  key={item.key}
+                  type="button"
+                  className="w-full rounded-md border border-border p-2 text-left text-sm"
+                  onClick={() => {
+                    setDocumentType(item.documentType);
+                    setTemplate(item.template || "");
+                    setPage(1);
+                  }}
+                >
+                  <div className="font-medium">
+                    {item.documentType} · {item.template || "unknown"} · {item.fieldName || "document"} · {item.affectedDocuments} documents
+                  </div>
+                  <div className="text-xs text-muted-foreground">{item.suggestedParserImprovement}</div>
+                </button>
+              ))}
+          </div>
+        </div>
+      ) : null}
 
       <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
         {(payload?.queues || []).map((item) => (
@@ -188,11 +285,14 @@ export function ShadowExceptionWorkspace() {
         <FilterSelect label="Severity" value={severity} onChange={(value) => { setSeverity(value); setPage(1); }} options={["critical", "high", "medium", "low"]} />
         <FilterSelect label="Review status" value={reviewStatus} onChange={(value) => { setReviewStatus(value); setPage(1); }} options={["pending", "reviewed", "no_exception"]} />
         <FilterSelect label="Confirmation" value={confirmation} onChange={(value) => { setConfirmation(value); setPage(1); }} options={["confirmed", "unconfirmed"]} />
+        <FilterSelect label="Correction reason" value={correctionReason} onChange={(value) => { setCorrectionReason(value); setPage(1); }} options={payload?.filters.correctionReasons || []} />
       </div>
 
       {reviewId ? (
         <ShadowExceptionReview
           documentId={reviewId}
+          documentType={documentType || undefined}
+          template={template || undefined}
           onClose={() => setReviewId(null)}
           onNext={(nextId) => {
             setReviewId(nextId);

@@ -5,13 +5,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DocumentPreview } from "@/components/document-intelligence/DocumentPreview";
 import type { DocumentEntityType } from "@/lib/document-intelligence/types";
-import type { ShadowReviewAction } from "@/lib/document-intelligence/shadow/types";
+import { CORRECTION_REASONS, type CorrectionReason, type ShadowReviewAction } from "@/lib/document-intelligence/shadow/types";
 
 type ShadowDetail = {
   documentId: string;
   entityType: string;
   expectedDocumentType: string;
   actualDocumentType: string | null;
+  template: string | null;
   extractionStatus: string;
   dataCheckStatus?: string;
   documentReviewStatus: string;
@@ -28,39 +29,45 @@ type ShadowDetail = {
 };
 
 const ACTIONS: Array<[ShadowReviewAction, string]> = [
-  ["confirm_value", "Confirm value"],
-  ["correct_value", "Correct value"],
+  ["confirm_value", "Confirm unresolved fields"],
+  ["correct_value", "Save corrections"],
   ["confirm_legitimate_difference", "Confirm legitimate difference"],
   ["request_replacement", "Request replacement document"],
   ["request_missing_page", "Request missing page"],
   ["request_supporting_document", "Request supporting document"],
   ["mark_official_verification", "Mark for official verification"],
   ["rescan", "Rescan"],
-  ["save_and_next", "Save and open next exception"],
+  ["save_and_next", "Save and next in this batch"],
 ];
 
 export function ShadowExceptionReview({
   documentId,
+  documentType,
+  template,
   onClose,
   onNext,
 }: {
   documentId: string;
+  documentType?: string;
+  template?: string;
   onClose: () => void;
   onNext: (nextId: string | null) => void;
 }) {
   const [detail, setDetail] = useState<ShadowDetail | null>(null);
-  const [fieldKey, setFieldKey] = useState<string>("");
-  const [corrected, setCorrected] = useState("");
+  const [values, setValues] = useState<Record<string, string>>({});
+  const [reason, setReason] = useState<CorrectionReason | "">("");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     void fetch(`/api/admin/documents/shadow/${documentId}`)
       .then((response) => response.json())
-      .then((payload) => {
+      .then((payload: ShadowDetail) => {
         setDetail(payload);
-        const firstField = payload.exceptions?.find((item: { fieldKey: string | null }) => item.fieldKey)?.fieldKey || "";
-        setFieldKey(firstField);
-        setCorrected(payload.extractedFields?.[firstField] || "");
+        const nextValues: Record<string, string> = {};
+        for (const item of payload.exceptions || []) {
+          if (item.fieldKey) nextValues[item.fieldKey] = payload.extractedFields?.[item.fieldKey] || "";
+        }
+        setValues(nextValues);
       });
   }, [documentId]);
 
@@ -78,13 +85,20 @@ export function ShadowExceptionReview({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           documentId: detail.documentId,
-          fieldKey: fieldKey || null,
           action,
-          value: action === "correct_value" ? corrected : detail.extractedFields[fieldKey] || null,
+          correctionReason: reason || null,
+          fields: fieldKeys.map((fieldKey) => ({
+            fieldKey,
+            value: action === "correct_value" || action === "save_and_next" ? values[fieldKey] || null : detail.extractedFields[fieldKey] || null,
+            correctionReason: reason || null,
+          })),
         }),
       });
       if (action === "save_and_next" || action === "confirm_value" || action === "correct_value") {
-        const next = await fetch("/api/admin/documents/shadow?reviewStatus=pending").then((response) => response.json());
+        const params = new URLSearchParams({ reviewStatus: "pending" });
+        if (documentType || detail.expectedDocumentType) params.set("documentType", documentType || detail.expectedDocumentType);
+        if (template || detail.template) params.set("template", template || detail.template || "");
+        const next = await fetch(`/api/admin/documents/shadow?${params.toString()}`).then((response) => response.json());
         onNext(next.nextExceptionId || null);
         return;
       }
@@ -112,11 +126,10 @@ export function ShadowExceptionReview({
       <div className="space-y-3">
         <div className="flex items-start justify-between gap-2">
           <div>
-            <h3 className="text-base font-semibold">Review next exception</h3>
+            <h3 className="text-base font-semibold">Review document exceptions</h3>
             <p className="text-xs text-muted-foreground">
-              Extraction {detail.extractionStatus} · Data Check {detail.dataCheckStatus || "—"} · Review{" "}
-              {detail.documentReviewStatus} · Official verification {detail.externalVerificationStatus} · Operational
-              compliance unchanged
+              {detail.expectedDocumentType} · {detail.template || "unknown template"} · Extraction {detail.extractionStatus} ·
+              Official verification {detail.externalVerificationStatus} · Operational compliance unchanged
             </p>
           </div>
           <Button type="button" variant="outline" size="sm" onClick={onClose}>
@@ -128,6 +141,7 @@ export function ShadowExceptionReview({
             <div key={`${item.category}-${item.fieldKey}-${index}`} className="rounded-md border border-border p-2 text-sm">
               <div className="font-medium">
                 {item.category.replace(/_/g, " ")} · {item.severity}
+                {item.fieldKey ? ` · ${item.fieldKey}` : ""}
               </div>
               <div>{item.reason}</div>
               <div className="text-xs text-muted-foreground">{item.recommendedAction}</div>
@@ -135,35 +149,43 @@ export function ShadowExceptionReview({
           ))}
         </div>
         {fieldKeys.length ? (
-          <label className="block text-sm">
-            Field
-            <select
-              className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
-              value={fieldKey}
-              onChange={(event) => {
-                setFieldKey(event.target.value);
-                setCorrected(detail.extractedFields[event.target.value] || "");
-              }}
-            >
-              {fieldKeys.map((key) => (
-                <option key={key} value={key}>
-                  {key}
-                </option>
-              ))}
-            </select>
-          </label>
-        ) : null}
-        {fieldKey ? (
-          <div className="grid gap-2 text-sm sm:grid-cols-2">
-            <Value label="Declared" value={detail.declaredFields[fieldKey]} />
-            <Value label="Previous OCR" value={detail.previousOcrFields[fieldKey]} />
-            <Value label="New OCR" value={detail.extractedFields[fieldKey]} />
-            <Value label="Administrator confirmed" value={detail.confirmedFields[fieldKey]} />
-            <Value label="Evidence" value={detail.fieldEvidence[fieldKey]?.evidenceText || null} />
-            <Value label="Evidence page" value={detail.fieldEvidence[fieldKey]?.sourcePage?.toString() || null} />
+          <div className="space-y-3">
+            {fieldKeys.map((key) => (
+              <div key={key} className="rounded-md border border-border p-2">
+                <div className="mb-2 text-sm font-medium">{key}</div>
+                <div className="grid gap-2 text-sm sm:grid-cols-2">
+                  <Value label="Declared" value={detail.declaredFields[key]} />
+                  <Value label="Previous OCR" value={detail.previousOcrFields[key]} />
+                  <Value label="New OCR" value={detail.extractedFields[key]} />
+                  <Value label="Administrator confirmed" value={detail.confirmedFields[key]} />
+                  <Value label="Evidence" value={detail.fieldEvidence[key]?.evidenceText || null} />
+                  <Value label="Evidence page" value={detail.fieldEvidence[key]?.sourcePage?.toString() || null} />
+                </div>
+                <Input
+                  className="mt-2"
+                  value={values[key] || ""}
+                  onChange={(event) => setValues((current) => ({ ...current, [key]: event.target.value }))}
+                  placeholder="Corrected value"
+                />
+              </div>
+            ))}
           </div>
         ) : null}
-        <Input value={corrected} onChange={(event) => setCorrected(event.target.value)} placeholder="Corrected value" />
+        <label className="block text-sm">
+          Correction reason (optional)
+          <select
+            className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+            value={reason}
+            onChange={(event) => setReason(event.target.value as CorrectionReason | "")}
+          >
+            <option value="">No reason selected</option>
+            {CORRECTION_REASONS.map((item) => (
+              <option key={item} value={item}>
+                {item.replace(/_/g, " ")}
+              </option>
+            ))}
+          </select>
+        </label>
         <div className="flex flex-wrap gap-2">
           {ACTIONS.map(([action, label]) => (
             <Button key={action} type="button" size="sm" variant={action === "save_and_next" ? "default" : "outline"} disabled={busy} onClick={() => void submit(action)}>
