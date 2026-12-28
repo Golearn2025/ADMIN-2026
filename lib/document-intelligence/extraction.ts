@@ -4,7 +4,7 @@ import { normaliseComparable } from "./normalize";
 import { parseDocumentText } from "./parsers";
 import type { StructuredFields } from "./types";
 
-export const TEMPLATE_VERSION = "2026-12-28.3b";
+export const TEMPLATE_VERSION = "2026-12-28.3c";
 export const OCR_ENGINE_VERSION = "rapidocr-ppocrv6";
 
 export const EXTRACTION_STATUSES = [
@@ -47,7 +47,7 @@ export type DocumentExtraction = {
 const NOT_APPLICABLE: Record<string, string[]> = {
   "hertsmere-driver-certificate": [],
   "hertsmere-badge": ["issue_date", "forenames", "surname", "address"],
-  "tfl-driver-badge": ["issue_date", "address", "forenames", "surname", "expiry_date"],
+  "tfl-driver-badge": ["issue_date", "address", "forenames", "surname"],
   "reigate-banstead-driver": ["forenames", "surname"],
   "surrey-heath-phv": ["vehicle_make", "vehicle_model", "vehicle_colour"],
   "surrey-heath-driver": ["forenames", "surname", "address"],

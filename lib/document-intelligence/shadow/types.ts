@@ -107,6 +107,24 @@ export type ShadowReviewAction =
   | "rescan"
   | "save_and_next";
 
+export const CORRECTION_REASONS = [
+  "OCR_CHARACTER_ERROR",
+  "WRONG_FIELD_MAPPING",
+  "WRONG_PAGE_SELECTION",
+  "INCORRECT_DECLARED_VALUE",
+  "INCORRECT_PREVIOUS_CONFIRMATION",
+  "NORMALIZATION_ERROR",
+  "TEMPLATE_ERROR",
+  "CLASSIFICATION_ERROR",
+  "LEGITIMATE_DIFFERENCE",
+  "DOCUMENT_REPLACED",
+  "POOR_IMAGE_QUALITY",
+  "MISSING_INFORMATION",
+  "OTHER",
+] as const;
+
+export type CorrectionReason = (typeof CORRECTION_REASONS)[number];
+
 export type ShadowReviewDecision = {
   documentId: string;
   fieldKey: string | null;
@@ -114,6 +132,25 @@ export type ShadowReviewDecision = {
   value: string | null;
   note: string | null;
   decidedAt: string;
+  correctionReason?: CorrectionReason | null;
+};
+
+export type CorrectionRecord = {
+  documentId: string;
+  documentType: string;
+  template: string | null;
+  templateVersion: string | null;
+  authorityOrProvider: string | null;
+  fieldName: string | null;
+  originalExtractedValue: string | null;
+  correctedValue: string | null;
+  correctionReason: CorrectionReason | null;
+  sourcePage: number | null;
+  fieldEvidence: string | null;
+  ocrEngineVersion: string | null;
+  fileFingerprint: string | null;
+  reviewedAt: string;
+  administratorDecision: ShadowReviewAction;
 };
 
 export const CRITICAL_FIELDS: Record<string, string[]> = {

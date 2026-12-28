@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile, appendFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import type { ShadowDocumentResult, ShadowInventoryRow, ShadowReviewDecision } from "./types";
+import type { CorrectionRecord, ShadowDocumentResult, ShadowInventoryRow, ShadowReviewDecision } from "./types";
 
 export const SHADOW_DIR = join(process.cwd(), ".data", "ocr-shadow");
 
@@ -58,6 +58,16 @@ export async function readDecisions(): Promise<ShadowReviewDecision[]> {
 export async function writeDecisions(decisions: ShadowReviewDecision[]) {
   await ensureShadowDir();
   await writeFile(shadowPath("decisions.json"), JSON.stringify(decisions, null, 2), "utf8");
+}
+
+export async function readCorrections(): Promise<CorrectionRecord[]> {
+  if (!existsSync(shadowPath("corrections.json"))) return [];
+  return JSON.parse(await readFile(shadowPath("corrections.json"), "utf8")) as CorrectionRecord[];
+}
+
+export async function writeCorrections(records: CorrectionRecord[]) {
+  await ensureShadowDir();
+  await writeFile(shadowPath("corrections.json"), JSON.stringify(records, null, 2), "utf8");
 }
 
 export async function writeProgress(progress: unknown) {

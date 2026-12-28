@@ -12,14 +12,39 @@ function compact(value: string) {
   return value.toUpperCase().replace(/[^A-Z0-9]/g, "");
 }
 
+const POSTCODE = /\b([A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2})\b/i;
+
+function addressParts(value: string) {
+  const upper = value.toUpperCase();
+  const postcode = upper.match(POSTCODE)?.[1]?.replace(/\s+/g, "") || null;
+  const flat = upper.match(/\b(?:FLAT|APARTMENT|APT|UNIT)\s*([A-Z0-9]+)/)?.[1] || null;
+  const numbers = [...upper.matchAll(/\b(\d+[A-Z]?)\b/g)]
+    .map((match) => match[1])
+    .filter((token) => token !== postcode);
+  return { postcode, flat, numbers, compact: compact(value) };
+}
+
+export function addressesCompatible(left: string, right: string) {
+  const a = addressParts(left);
+  const b = addressParts(right);
+  if (a.compact && a.compact === b.compact) return true;
+  if (a.postcode && b.postcode && a.postcode !== b.postcode) return false;
+  if (a.flat && b.flat && a.flat !== b.flat) return false;
+  if ((a.flat && !b.flat) || (!a.flat && b.flat)) return false;
+  if (a.numbers.length && b.numbers.length) {
+    const leftNumbers = [...a.numbers].sort().join(",");
+    const rightNumbers = [...b.numbers].sort().join(",");
+    if (leftNumbers !== rightNumbers) return false;
+  }
+  return Boolean(a.compact && b.compact && (a.compact.includes(b.compact) || b.compact.includes(a.compact)));
+}
+
 function valuesCompatible(left: string, right: string, key: string) {
   const a = normaliseComparable(left, key);
   const b = normaliseComparable(right, key);
   if (a && b && a === b) return true;
   if (key === "address" || key === "keeper_address") {
-    const ca = compact(left);
-    const cb = compact(right);
-    return Boolean(ca && cb && (ca.includes(cb) || cb.includes(ca)));
+    return addressesCompatible(left, right);
   }
   return false;
 }

@@ -181,6 +181,56 @@ export function buildShadowExceptions(input: {
     });
   }
 
+  if (slotType === "electronic_counterpart") {
+    const photocardAlternative =
+      extraction.classification.documentType === "driving_licence" ||
+      (/\b4a\b|\b4b\b/i.test(ocr.text) && !/check code|licence summary/i.test(ocr.text));
+    if (photocardAlternative) {
+      exceptions.push({
+        category: "missing_required_information",
+        severity: "medium",
+        fieldKey: "check_code",
+        reason:
+          "A photocard in the optional counterpart slot is an alternative or duplicate document and does not satisfy official DVLA entitlement verification",
+        recommendedAction: "Keep the photocard as supporting evidence and complete official DVLA verification",
+      });
+    } else if (ocr.text.trim() && !extraction.fields.check_code) {
+      exceptions.push({
+        category: "missing_required_information",
+        severity: "medium",
+        fieldKey: "check_code",
+        reason: "Electronic counterpart check code could not be extracted",
+        recommendedAction: "Review the counterpart or request a current DVLA check code",
+      });
+    }
+  }
+
+  if (slotType === "hire_agreement") {
+    const looksLikeV5c =
+      extraction.classification.documentType === "v5c_logbook" ||
+      /registration certificate|registered keeper|\bv5c\b/i.test(ocr.text);
+    const looksLikeHire = /permission letter|hire agreement|rental agreement|rent-to-buy|rent to buy/i.test(ocr.text);
+    if (looksLikeV5c && !looksLikeHire) {
+      exceptions.push({
+        category: "missing_required_information",
+        severity: "medium",
+        fieldKey: "agreement_reference",
+        reason: "A V5C is supporting vehicle evidence and does not establish a rental agreement or authorization to use the vehicle",
+        recommendedAction: "Keep the V5C as supporting evidence and request a hire agreement if the driver is not the registered keeper",
+      });
+    }
+  }
+
+  if (slotType === "pco_licence" && extraction.template === "tfl-driver-badge" && !extraction.fields.expiry_date) {
+    exceptions.push({
+      category: "missing_required_information",
+      severity: "medium",
+      fieldKey: "expiry_date",
+      reason: "A TfL badge without a printed expiry date does not prove that the underlying driver licence has no expiry requirement",
+      recommendedAction: "Request the supporting TfL driver licence certificate",
+    });
+  }
+
   if (
     slotType === "pco_licence" &&
     extraction.template === "hertsmere-badge" &&

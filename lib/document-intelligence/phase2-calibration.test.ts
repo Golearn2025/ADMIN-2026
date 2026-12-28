@@ -360,7 +360,7 @@ test("MOT and insurance templates keep critical identifiers and permitted use", 
 test("field evidence records status, template version and wrong-document handling", () => {
   const ok = extractDocument({ slotType: "mot_certificate", text: CALIBRATION.mot });
   assert.equal(ok.evidence.mot_test_number?.status, "EXTRACTED");
-  assert.equal(ok.evidence.mot_test_number?.templateVersion, "2026-12-28.3b");
+  assert.equal(ok.evidence.mot_test_number?.templateVersion, "2026-12-28.3c");
   const wrong = extractDocument({ slotType: "mot_certificate", text: CALIBRATION.v5cKeeper });
   assert.equal(wrong.mismatch, true);
   assert.equal(wrong.fields.vehicle_registration, null);
