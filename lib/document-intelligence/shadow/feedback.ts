@@ -188,6 +188,7 @@ export function groupUnknownLayouts(results: ShadowDocumentResult[]): UnknownLay
 export type ReviewBatch = {
   documentType: string;
   pending: number;
+  reviewed: number;
   systemIssues: number;
   adminReview: number;
 };
@@ -200,10 +201,12 @@ export function buildReviewBatches(
     const current = batches.get(row.expectedDocumentType) || {
       documentType: row.expectedDocumentType,
       pending: 0,
+      reviewed: 0,
       systemIssues: 0,
       adminReview: 0,
     };
     if (row.reviewStatus === "pending") current.pending += 1;
+    if (row.reviewStatus === "reviewed") current.reviewed += 1;
     if (row.queues.includes("SYSTEM_ISSUE")) current.systemIssues += 1;
     if (row.queues.includes("ADMIN_REVIEW_REQUIRED")) current.adminReview += 1;
     batches.set(row.expectedDocumentType, current);

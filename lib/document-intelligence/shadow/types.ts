@@ -105,7 +105,8 @@ export type ShadowReviewAction =
   | "request_supporting_document"
   | "mark_official_verification"
   | "rescan"
-  | "save_and_next";
+  | "save_and_next"
+  | "undo_last";
 
 export const CORRECTION_REASONS = [
   "OCR_CHARACTER_ERROR",

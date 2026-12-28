@@ -18,7 +18,8 @@ type WorkspacePayload = {
   categories: Array<{ category: string; documents: number; fields: number }>;
   queues: QueueStats[];
   filters: { documentTypes: string[]; authorities: string[]; insurers: string[]; templates: string[]; correctionReasons: string[] };
-  batches: Array<{ documentType: string; pending: number; systemIssues: number; adminReview: number }>;
+  batches: Array<{ documentType: string; pending: number; reviewed: number; systemIssues: number; adminReview: number }>;
+  lastReviewedDocumentId: string | null;
   recurringCorrections: Array<{
     key: string;
     documentType: string;
@@ -118,8 +119,6 @@ export function ShadowExceptionWorkspace() {
 
   useEffect(() => {
     void reload();
-    const timer = window.setInterval(() => void reload(), 8000);
-    return () => window.clearInterval(timer);
   }, [query]);
 
   async function reprocessCurrentTemplate() {
@@ -144,17 +143,30 @@ export function ShadowExceptionWorkspace() {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-base font-semibold">Shadow exception review</h2>
+            <p className="text-sm font-medium text-amber-700">
+              Shadow mode only. These actions stay in the local audit and do not approve, reject or activate production documents.
+            </p>
             <p className="text-sm text-muted-foreground">
               Local OCR audit. Extraction is separate from operational compliance and official verification.
             </p>
           </div>
-          <Button
-            type="button"
-            onClick={() => setReviewId(payload?.nextExceptionId || payload?.documents[0]?.documentId || null)}
-            disabled={!payload?.documents.length && !payload?.nextExceptionId}
-          >
-            Review next exception
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setReviewId(payload?.lastReviewedDocumentId || null)}
+              disabled={!payload?.lastReviewedDocumentId}
+            >
+              Resume last reviewed
+            </Button>
+            <Button
+              type="button"
+              onClick={() => setReviewId(payload?.nextExceptionId || payload?.documents[0]?.documentId || null)}
+              disabled={!payload?.documents.length && !payload?.nextExceptionId}
+            >
+              Review next exception
+            </Button>
+          </div>
         </div>
         <div className="mt-3 h-2 overflow-hidden rounded-full bg-muted">
           <div
@@ -194,7 +206,7 @@ export function ShadowExceptionWorkspace() {
             <div className="text-xs uppercase tracking-wide text-muted-foreground">{item.documentType.replace(/_/g, " ")}</div>
             <div className="text-lg font-semibold">{item.pending} pending</div>
             <div className="text-xs text-muted-foreground">
-              {item.adminReview} admin review · {item.systemIssues} system issues
+              {item.reviewed || 0} reviewed · {item.adminReview} admin review · {item.systemIssues} system issues
             </div>
           </button>
         ))}
@@ -284,6 +296,7 @@ export function ShadowExceptionWorkspace() {
         <FilterSelect label="Template" value={template} onChange={(value) => { setTemplate(value); setPage(1); }} options={payload?.filters.templates || []} />
         <FilterSelect label="Severity" value={severity} onChange={(value) => { setSeverity(value); setPage(1); }} options={["critical", "high", "medium", "low"]} />
         <FilterSelect label="Review status" value={reviewStatus} onChange={(value) => { setReviewStatus(value); setPage(1); }} options={["pending", "reviewed", "no_exception"]} />
+        <p className="self-center text-xs text-muted-foreground">Set Review status to reviewed to reopen a completed shadow decision.</p>
         <FilterSelect label="Confirmation" value={confirmation} onChange={(value) => { setConfirmation(value); setPage(1); }} options={["confirmed", "unconfirmed"]} />
         <FilterSelect label="Correction reason" value={correctionReason} onChange={(value) => { setCorrectionReason(value); setPage(1); }} options={payload?.filters.correctionReasons || []} />
       </div>
