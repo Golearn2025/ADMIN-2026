@@ -1,167 +1,334 @@
-// ============================================================================
-// useDriversPage - MAIN PAGE STATE MANAGEMENT
-// ============================================================================
-
 "use client";
 
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import type { Driver } from "../drivers.types";
-import { createClient } from "@/lib/supabase/client";
 import { apiFetch } from "@/lib/api/apiClient";
+import type { DriverFilterTab } from "../driverFilters";
+import type { DriverListCounts, DriverListSort } from "../list-query";
 
-interface AdvancedFilters {
+export interface AdvancedFilters {
   category: string[];
   make: string[];
+  model: string[];
   color: string[];
   year: number[];
+  level: string;
+  electric: string;
+  online: string;
+  jobs: string;
+  reviews: string;
 }
 
+export type FleetToolbarFilters = {
+  eligibility: string;
+  documents: string;
+  authority: string;
+  vehicleClass: string;
+};
+
+const STORAGE_KEY = "vl-drivers-fleet-state";
+const EMPTY_COUNTS: DriverListCounts = {
+  all: 0,
+  pending: 0,
+  approved: 0,
+  incomplete: 0,
+  suspended: 0,
+  inactive: 0,
+  ready: 0,
+  cannot_work: 0,
+  missing_docs: 0,
+  expired: 0,
+};
+
+const EMPTY_ADVANCED: AdvancedFilters = {
+  category: [],
+  make: [],
+  model: [],
+  color: [],
+  year: [],
+  level: "all",
+  electric: "all",
+  online: "all",
+  jobs: "all",
+  reviews: "all",
+};
+
+type StoredState = {
+  searchInput: string;
+  activeFilter: DriverFilterTab;
+  toolbar: FleetToolbarFilters;
+  page: number;
+  pageSize: number;
+  selectedDriverId: string | null;
+  profileOpen: boolean;
+  profileTab: string;
+  scrollTop: number;
+  sort: DriverListSort;
+  direction: "asc" | "desc";
+  advancedFilters: AdvancedFilters;
+};
+
+function readStoredState(): Partial<StoredState> {
+  if (typeof window === "undefined") return {};
+  try {
+    return JSON.parse(sessionStorage.getItem(STORAGE_KEY) || "{}") as Partial<StoredState>;
+  } catch {
+    return {};
+  }
+}
+
+const EMPTY_TOOLBAR: FleetToolbarFilters = {
+  eligibility: "all",
+  documents: "all",
+  authority: "all",
+  vehicleClass: "all",
+};
+
 export function useDriversPage() {
+  const stored = useRef<Partial<StoredState>>(readStoredState());
   const [drivers, setDrivers] = useState<Driver[]>([]);
-  const [selectedDriverId, setSelectedDriverId] = useState<string | null>(null);
+  const [orderedIds, setOrderedIds] = useState<string[]>([]);
+  const [selectedDriverId, setSelectedDriverId] = useState<string | null>(
+    stored.current.profileOpen ? stored.current.selectedDriverId ?? null : null
+  );
+  const [profileOpen, setProfileOpen] = useState(Boolean(stored.current.profileOpen));
+  const [profileTab, setProfileTab] = useState(stored.current.profileTab || "details");
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-
-  // Filters
-  const [searchQuery, setSearchQuery] = useState("");
-  const [complianceFilter, setComplianceFilter] = useState<string[]>([]);
-  const [onboardingFilter, setOnboardingFilter] = useState<string[]>([]);
-  const [advancedFilters, setAdvancedFilters] = useState<AdvancedFilters>({
-    category: [],
-    make: [],
-    color: [],
-    year: [],
+  const [searchInput, setSearchInput] = useState(stored.current.searchInput || "");
+  const [searchQuery, setSearchQuery] = useState(stored.current.searchInput || "");
+  const [activeFilter, setActiveFilterState] = useState<DriverFilterTab>(stored.current.activeFilter || "all");
+  const [toolbar, setToolbarState] = useState<FleetToolbarFilters>(stored.current.toolbar || EMPTY_TOOLBAR);
+  const [page, setPage] = useState(stored.current.page || 1);
+  const [pageSize, setPageSizeState] = useState(stored.current.pageSize || 20);
+  const [total, setTotal] = useState(0);
+  const [fleetTotal, setFleetTotal] = useState(0);
+  const [counts, setCounts] = useState<DriverListCounts>(EMPTY_COUNTS);
+  const [vehicleClasses, setVehicleClasses] = useState<string[]>([]);
+  const [vehicleModels, setVehicleModels] = useState<string[]>([]);
+  const [features, setFeatures] = useState({ driverCode: false, driverLevel: false });
+  const [sort, setSortState] = useState<DriverListSort>(stored.current.sort || "name");
+  const [direction, setDirection] = useState<"asc" | "desc">(stored.current.direction || "asc");
+  const [advancedFilters, setAdvancedFiltersState] = useState<AdvancedFilters>({
+    ...EMPTY_ADVANCED,
+    ...(stored.current.advancedFilters || {}),
   });
+  const restoredScroll = useRef(stored.current.scrollTop || 0);
+  const searchReady = useRef(false);
 
-  // ✅ FETCH ONCE - no dependencies causing re-fetch
   useEffect(() => {
-    fetchDrivers();
-  }, []); // ✅ EMPTY deps - fetch only once
+    if (!searchReady.current) {
+      searchReady.current = true;
+      return;
+    }
+    const timer = setTimeout(() => {
+      setSearchQuery(searchInput);
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
 
-  // ✅ REMOVED advanced filters re-fetch - causing loop
-// useEffect(() => {
-//   if (advancedFilters.category.length > 0 || advancedFilters.make.length > 0 || advancedFilters.color.length > 0 || advancedFilters.year.length > 0) {
-//     fetchDriversWithFilters();
-//   } else {
-//     fetchDrivers();
-//   }
-// }, [advancedFilters]);
+  const persist = useCallback(
+    (scrollTop?: number) => {
+      const payload: StoredState = {
+        searchInput,
+        activeFilter,
+        toolbar,
+        page,
+        pageSize,
+        selectedDriverId,
+        profileOpen,
+        profileTab,
+        scrollTop: scrollTop ?? restoredScroll.current,
+        sort,
+        direction,
+        advancedFilters,
+      };
+      sessionStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+    },
+    [searchInput, activeFilter, toolbar, page, pageSize, selectedDriverId, profileOpen, profileTab, sort, direction, advancedFilters]
+  );
 
   const fetchDrivers = useCallback(async () => {
     setIsLoading(true);
     setError(null);
-
     try {
-      const response = await apiFetch("/api/admin/drivers");
-
-      if (!response.ok) {
-        throw new Error("Failed to fetch drivers");
-      }
-
-      const data = await response.json();
-      setDrivers(data.drivers || []);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Unknown error");
-      console.error("Error fetching drivers:", err);
-    } finally {
-      setIsLoading(false);
-    }
-  }, []); // ✅ EMPTY deps - stable function
-
-  const fetchDriversWithFilters = async () => {
-    setIsLoading(true);
-    setError(null);
-
-    try {
-      // Get organization ID from API (same as fetchDrivers)
-      const response = await apiFetch("/api/admin/drivers/filtered", {
-        method: "POST",
-        body: JSON.stringify({
-          category: advancedFilters.category.length > 0 ? advancedFilters.category : null,
-          make: advancedFilters.make.length > 0 ? advancedFilters.make : null,
-          color: advancedFilters.color.length > 0 ? advancedFilters.color : null,
-          year: advancedFilters.year.length > 0 ? advancedFilters.year : null,
-        }),
+      const params = new URLSearchParams({
+        page: String(page),
+        pageSize: String(pageSize),
+        filter: ["all", "pending", "approved", "incomplete", "suspended", "inactive"].includes(activeFilter)
+          ? activeFilter
+          : "all",
+        sort,
+        direction,
+        eligibility: toolbar.eligibility,
+        documents: toolbar.documents,
+        authority: toolbar.authority,
+        vehicleClass: toolbar.vehicleClass,
+        level: advancedFilters.level || "all",
+        electric: advancedFilters.electric || "all",
+        online: advancedFilters.online || "all",
+        jobs: advancedFilters.jobs || "all",
+        reviews: advancedFilters.reviews || "all",
       });
+      if (searchQuery.trim()) params.set("search", searchQuery.trim());
+      if (advancedFilters.category.length) params.set("category", advancedFilters.category.join(","));
+      if (advancedFilters.make.length) params.set("make", advancedFilters.make.join(","));
+      if (advancedFilters.model.length) params.set("model", advancedFilters.model.join(","));
+      if (advancedFilters.color.length) params.set("color", advancedFilters.color.join(","));
+      if (advancedFilters.year.length) params.set("year", advancedFilters.year.join(","));
 
-      if (!response.ok) {
-        throw new Error("Failed to fetch filtered drivers");
-      }
-
+      const response = await apiFetch(`/api/admin/drivers/list?${params.toString()}`);
+      if (!response.ok) throw new Error("Failed to fetch drivers");
       const data = await response.json();
-      console.log("📊 RPC returned drivers:", data.drivers?.length || 0);
       setDrivers(data.drivers || []);
+      setOrderedIds(data.orderedIds || []);
+      setTotal(data.total || 0);
+      setFleetTotal(data.fleetTotal || 0);
+      setCounts(data.counts || EMPTY_COUNTS);
+      setVehicleClasses(data.vehicleClasses || []);
+      setVehicleModels(data.vehicleModels || []);
+      setFeatures({
+        driverCode: data.features?.driverCode === true,
+        driverLevel: data.features?.driverLevel === true,
+      });
+      if (data.page && data.page !== page) setPage(data.page);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unknown error");
-      console.error("Error fetching filtered drivers:", err);
     } finally {
       setIsLoading(false);
     }
+  }, [page, pageSize, searchQuery, activeFilter, toolbar, advancedFilters, sort, direction]);
+
+  useEffect(() => {
+    void fetchDrivers();
+  }, [fetchDrivers]);
+
+  useEffect(() => {
+    persist();
+  }, [persist]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const driverId = params.get("driver");
+    if (!driverId) return;
+    setSelectedDriverId(driverId);
+    const tab = params.get("tab");
+    if (tab) setProfileTab(tab);
+    setProfileOpen(true);
+  }, []);
+
+  const openProfile = (id: string, tab = "details") => {
+    setSelectedDriverId(id);
+    setProfileTab(tab);
+    setProfileOpen(true);
   };
 
-  // Filter drivers based on search and filters - MEMOIZED to prevent re-renders
-  const filteredDrivers = useMemo(() => {
-    return drivers.filter((driver) => {
-      // Search filter
-      if (searchQuery) {
-        const query = searchQuery.toLowerCase();
-        const matchesSearch =
-          driver.first_name.toLowerCase().includes(query) ||
-          driver.last_name.toLowerCase().includes(query) ||
-          driver.email?.toLowerCase().includes(query) ||
-          driver.phone?.toLowerCase().includes(query);
+  const closeProfile = () => {
+    setProfileOpen(false);
+  };
 
-        if (!matchesSearch) return false;
+  const selectDriverForAction = (id: string) => {
+    setSelectedDriverId(id);
+  };
+
+  const setActiveFilter = useCallback((value: DriverFilterTab) => {
+    setActiveFilterState(value);
+    setPage(1);
+  }, []);
+  const setToolbar = useCallback((value: FleetToolbarFilters) => {
+    setToolbarState(value);
+    setPage(1);
+  }, []);
+  const setPageSize = useCallback((value: number) => {
+    setPageSizeState(value);
+    setPage(1);
+  }, []);
+  const setAdvancedFilters = useCallback((value: AdvancedFilters) => {
+    setAdvancedFiltersState(value);
+    setPage(1);
+  }, []);
+  const setSort = useCallback((value: DriverListSort) => {
+    setSortState((current) => {
+      if (current === value) {
+        setDirection((dir) => (dir === "asc" ? "desc" : "asc"));
+      } else {
+        setDirection("asc");
       }
-
-      // Compliance filter
-      if (complianceFilter.length > 0) {
-        if (!complianceFilter.includes(driver.compliance_status)) {
-          return false;
-        }
-      }
-
-      // Onboarding filter
-      if (onboardingFilter.length > 0) {
-        if (!onboardingFilter.includes(driver.onboarding_status)) {
-          return false;
-        }
-      }
-
-      return true;
+      return value;
     });
-  }, [drivers, searchQuery, complianceFilter, onboardingFilter]);
+    setPage(1);
+  }, []);
 
-  // ✅ MOVED CONSOLE LOG OUTSIDE RENDER - only log when dependencies change
-  useEffect(() => {
-    console.log("🔢 Drivers count:", {
-      fromRPC: drivers.length,
-      afterClientFilter: filteredDrivers.length,
-      searchQuery,
-      complianceFilter,
-      onboardingFilter
-    });
-  }, [drivers.length, filteredDrivers.length, searchQuery, complianceFilter, onboardingFilter]);
+  const resetFilters = () => {
+    setSearchInput("");
+    setSearchQuery("");
+    setActiveFilterState("all");
+    setToolbarState(EMPTY_TOOLBAR);
+    setAdvancedFiltersState(EMPTY_ADVANCED);
+    setSortState("name");
+    setDirection("asc");
+    setPage(1);
+  };
 
-  const selectedDriver = selectedDriverId
-    ? drivers.find((d) => d.id === selectedDriverId) || null
-    : null;
+  const filtersApplied =
+    Boolean(searchInput.trim()) ||
+    activeFilter !== "all" ||
+    toolbar.eligibility !== "all" ||
+    toolbar.documents !== "all" ||
+    toolbar.authority !== "all" ||
+    toolbar.vehicleClass !== "all" ||
+    advancedFilters.category.length +
+      advancedFilters.make.length +
+      advancedFilters.model.length +
+      advancedFilters.color.length +
+      advancedFilters.year.length >
+      0 ||
+    advancedFilters.level !== "all" ||
+    advancedFilters.electric !== "all" ||
+    advancedFilters.online !== "all" ||
+    advancedFilters.jobs !== "all" ||
+    advancedFilters.reviews !== "all";
 
   return {
-    drivers: filteredDrivers,
-    selectedDriver,
+    drivers,
+    orderedIds,
     selectedDriverId,
-    setSelectedDriverId,
+    profileOpen,
+    profileTab,
+    openProfile,
+    closeProfile,
+    selectDriverForAction,
     isLoading,
     error,
-    searchQuery,
-    setSearchQuery,
-    complianceFilter,
-    setComplianceFilter,
-    onboardingFilter,
-    setOnboardingFilter,
+    searchInput,
+    setSearchInput,
+    activeFilter,
+    setActiveFilter,
+    toolbar,
+    setToolbar,
+    page,
+    setPage,
+    pageSize,
+    setPageSize,
+    total,
+    fleetTotal,
+    counts,
+    vehicleClasses,
+    vehicleModels,
+    features,
+    sort,
+    direction,
+    setSort,
     advancedFilters,
     setAdvancedFilters,
+    restoredScroll,
+    persistScroll: (scrollTop: number) => {
+      restoredScroll.current = scrollTop;
+      persist(scrollTop);
+    },
+    resetFilters,
+    filtersApplied,
     refetch: fetchDrivers,
   };
 }

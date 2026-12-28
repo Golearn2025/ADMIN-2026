@@ -5,9 +5,37 @@ const TEST_LABEL = /(?:date of the test|test date)/i;
 const EXPIRY_LABEL = /expiry date/i;
 const PLATE =
   /\b([A-Z]{2}\d{2}\s?[A-Z]{3}|[A-Z]\d{1,3}\s?[A-Z]{3}|[A-Z]{3}\s?\d{1,3}[A-Z])\b/;
+const CURRENT_PLATE = /^[A-Z]{2}\d{2}[A-Z]{3}$/;
 
 function setIfPresent(fields: StructuredFields, key: string, value: string | null) {
   if (value) fields[key] = value;
+}
+
+function motTestNumberFrom(text: string) {
+  const labelled = /mot test number|test number/i.exec(text);
+  if (!labelled || labelled.index == null) return null;
+  const window = text.slice(labelled.index, labelled.index + 120);
+  const match = window.match(/\b(\d{4}\s?\d{4}\s?\d{4})\b/);
+  return match?.[1]?.replace(/\s+/g, "") ?? null;
+}
+
+function recoverCurrentPlate(token: string) {
+  const compact = token.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (PLATE.test(compact)) return compact;
+  if (compact.length !== 7) return null;
+  const chars = compact.split("");
+  const letter = (value: string) => (value === "0" ? "O" : value === "1" ? "I" : value);
+  const digit = (value: string) => (value === "O" ? "0" : value === "I" ? "1" : value);
+  const recovered = [
+    letter(chars[0]),
+    letter(chars[1]),
+    digit(chars[2]),
+    digit(chars[3]),
+    letter(chars[4]),
+    letter(chars[5]),
+    letter(chars[6]),
+  ].join("");
+  return CURRENT_PLATE.test(recovered) ? recovered : null;
 }
 
 function plateFrom(text: string) {
@@ -18,6 +46,26 @@ function plateFrom(text: string) {
   if (labelledPlate && PLATE.test(labelledPlate.replace(/\s+/g, ""))) {
     return labelledPlate;
   }
+  if (labelledPlate) {
+    const recovered = recoverCurrentPlate(labelledPlate);
+    if (recovered) return recovered;
+  }
+
+  const lines = text.split("\n").map((line) => line.trim()).filter(Boolean);
+  for (let index = 0; index < lines.length; index += 1) {
+    if (!/registration(?:\s*number)?/i.test(lines[index])) continue;
+    for (const candidate of lines.slice(index, index + 5)) {
+      if (/country of registration|^gb$/i.test(candidate) || /registration(?:\s*number)?/i.test(candidate)) {
+        const sameLine = candidate.replace(/.*registration(?:\s*number)?/i, "").trim();
+        const recovered = recoverCurrentPlate(sameLine);
+        if (recovered) return recovered;
+        continue;
+      }
+      const recovered = recoverCurrentPlate(candidate);
+      if (recovered) return recovered;
+    }
+  }
+
   const match = PLATE.exec(text.toUpperCase());
   return match?.[1]?.replace(/\s+/g, " ").trim() ?? null;
 }
@@ -27,8 +75,13 @@ export function parseMotCertificate(text: string): StructuredFields {
     vehicle_registration: plateFrom(text),
     test_date: null,
     expiry_date: null,
-    test_result: /(?:pass|passed)/i.test(text) ? "PASS" : /(?:fail|failed)/i.test(text) ? "FAIL" : null,
+    test_result: /(?:^|[^a-z])pass(?:ed)?\d?(?:[^a-z]|$)/i.test(text)
+      ? "PASS"
+      : /(?:^|[^a-z])fail(?:ed)?(?:[^a-z]|$)/i.test(text)
+        ? "FAIL"
+        : null,
     mileage: text.match(/(?:mileage|odometer)[:\s]+([0-9,]+)/i)?.[1]?.replace(/,/g, "") ?? null,
+    mot_test_number: motTestNumberFrom(text),
   };
 
   const stacked = /date of the test[\s\S]{0,40}expiry date/i.test(text);
@@ -71,6 +124,7 @@ export function parseMotCertificate(text: string): StructuredFields {
 export function applyMotFields(text: string, fields: StructuredFields) {
   const parsed = parseMotCertificate(text);
   setIfPresent(fields, "vehicle_registration", parsed.vehicle_registration);
+  setIfPresent(fields, "mot_test_number", parsed.mot_test_number);
   setIfPresent(fields, "test_date", parsed.test_date);
   setIfPresent(fields, "expiry_date", parsed.expiry_date);
   setIfPresent(fields, "test_result", parsed.test_result);

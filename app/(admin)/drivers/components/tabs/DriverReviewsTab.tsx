@@ -3,6 +3,10 @@
 import { useEffect, useState } from "react";
 import { Star, Loader2, MessageSquare } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import {
+  formatDriverDisplayRating,
+  isStartingDisplayRating,
+} from "@/lib/features/drivers/display-rating";
 
 type ReviewRow = {
   id: string;
@@ -76,14 +80,27 @@ export function DriverReviewsTab({ driverId }: { driverId: string }) {
       <div className="rounded-lg border bg-card p-4 sm:p-6">
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-2">
-            <Star className="h-5 w-5 text-yellow-500" />
+            <div className="flex items-center gap-0.5" aria-hidden="true">
+              {Array.from({ length: 5 }).map((_, index) => (
+                <Star
+                  key={index}
+                  className={`h-5 w-5 ${
+                    isStartingDisplayRating(summary.count) || index < Math.round(summary.average)
+                      ? "fill-yellow-500 text-yellow-500"
+                      : "text-muted-foreground"
+                  }`}
+                />
+              ))}
+            </div>
             <span className="text-2xl font-bold">
-              {summary.count > 0 ? summary.average.toFixed(2) : "—"}
+              {formatDriverDisplayRating(summary.average, summary.count)}
             </span>
           </div>
           <Badge variant="secondary">{summary.count} reviews</Badge>
           <p className="text-xs text-muted-foreground">
-            Customer → driver ratings from completed trips
+            {isStartingDisplayRating(summary.count)
+              ? "Starting display rating. No customer reviews yet."
+              : "Customer → driver ratings from completed trips"}
           </p>
         </div>
       </div>

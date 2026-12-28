@@ -22,6 +22,8 @@ export async function GET(request: NextRequest) {
     const entityType = searchParams.get("entityType"); // driver | vehicle | all
     const status = searchParams.get("status");
     const filter = (searchParams.get("filter") || "").trim();
+    const documentType = (searchParams.get("documentType") || "").trim();
+    const authority = (searchParams.get("authority") || "").trim();
     const driverId = searchParams.get("driverId");
     const q = (searchParams.get("q") || "").trim();
     const page = Math.max(1, Number(searchParams.get("page") || 1));
@@ -105,6 +107,7 @@ export async function GET(request: NextRequest) {
       if (driverId) missing = missing.filter((row) => row.driver_id === driverId);
       if (entityType === "driver") missing = missing.filter((row) => row.entity_type === "driver_document");
       if (entityType === "vehicle") missing = missing.filter((row) => row.entity_type === "vehicle_document");
+      if (documentType) missing = missing.filter((row) => row.document_type === documentType);
       if (q) missing = missing.filter((row) => documentMatchesSearch(row, q));
       return NextResponse.json({
         documents: missing.slice(from, from + pageSize),
@@ -137,6 +140,9 @@ export async function GET(request: NextRequest) {
       if (entityType && entityType !== "all") {
         query = query.eq("entity_type", entityType);
       }
+
+      if (documentType) query = query.eq("document_type", documentType);
+      if (authority) query = query.eq("issuing_authority", authority);
 
       if (effectiveFilter === "verified") query = query.eq("status", "approved");
       else if (effectiveFilter === "needs_review") query = query.eq("status", "pending");
@@ -195,6 +201,7 @@ export async function GET(request: NextRequest) {
       name: string;
       phone: string | null;
       email: string | null;
+      driver_code: string | null;
     };
     type VehicleInfo = {
       plate: string;
@@ -223,6 +230,7 @@ export async function GET(request: NextRequest) {
         last_name?: string | null;
         phone?: string | null;
         email?: string | null;
+        driver_code?: string | null;
       }>
     ) => {
       for (const driver of rows) {
@@ -232,6 +240,7 @@ export async function GET(request: NextRequest) {
             "Unknown Driver",
           phone: (driver.phone || "").trim() || null,
           email: (driver.email || "").trim() || null,
+          driver_code: (driver.driver_code || "").trim() || null,
         };
       }
     };
@@ -288,7 +297,7 @@ export async function GET(request: NextRequest) {
     if (enrichDriverIds.length > 0) {
       const { data: drivers } = await admin
         .from("drivers")
-        .select("id, first_name, last_name, phone, email")
+        .select("id, first_name, last_name, phone, email, driver_code")
         .in("id", enrichDriverIds);
       upsertDrivers(drivers || []);
     }
@@ -325,7 +334,7 @@ export async function GET(request: NextRequest) {
     if (missingDriverIds.length > 0) {
       const { data: moreDrivers } = await admin
         .from("drivers")
-        .select("id, first_name, last_name, phone, email")
+        .select("id, first_name, last_name, phone, email, driver_code")
         .in("id", missingDriverIds);
       upsertDrivers(moreDrivers || []);
     }
@@ -364,6 +373,7 @@ export async function GET(request: NextRequest) {
         driver_id: resolvedDriverId || doc.driver_id,
         vehicle_id: resolvedVehicleId || doc.vehicle_id,
         driver_name: contact?.name || null,
+        driver_code: contact?.driver_code || null,
         driver_phone: contact?.phone || null,
         driver_email: contact?.email || null,
         vehicle_plate: plate,
@@ -409,6 +419,25 @@ export async function GET(request: NextRequest) {
       ...doc,
       identity_fields: typeof doc.id === "string" ? identityByDocumentId[doc.id] ?? null : null,
     }));
+
+    if (effectiveFilter === "ocr_issues") {
+      const ocrIds = enriched
+        .map((doc) => doc.id)
+        .filter((id): id is string => typeof id === "string" && id.length > 0);
+      const issueIds = new Set<string>();
+      for (let offset = 0; offset < ocrIds.length; offset += 200) {
+        const slice = ocrIds.slice(offset, offset + 200);
+        const { data: jobs } = await admin
+          .from("document_ocr_jobs")
+          .select("document_id, status")
+          .in("document_id", slice)
+          .in("status", ["failed", "processing"]);
+        for (const job of jobs || []) {
+          if (job.document_id) issueIds.add(job.document_id);
+        }
+      }
+      enriched = enriched.filter((doc) => typeof doc.id === "string" && issueIds.has(doc.id));
+    }
 
     if (q) {
       enriched = enriched.filter((doc) => {

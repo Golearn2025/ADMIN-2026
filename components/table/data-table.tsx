@@ -9,7 +9,7 @@ export type DataTableSortDir = "asc" | "desc";
 export interface DataTableColumn<T> {
   key: string;
   header: React.ReactNode;
-  cell: (row: T) => React.ReactNode;
+  cell: (row: T, index: number) => React.ReactNode;
   width?: string;
   /** Optional th/td class overrides (e.g. tighter padding on checkbox col). */
   className?: string;
@@ -40,6 +40,8 @@ interface DataTableProps<T> {
   sortKey?: string;
   sortDir?: DataTableSortDir;
   onSortChange?: (key: string) => void;
+  onRowClick?: (row: T) => void;
+  compact?: boolean;
 }
 
 export function DataTable<T>({
@@ -59,6 +61,8 @@ export function DataTable<T>({
   sortKey,
   sortDir,
   onSortChange,
+  onRowClick,
+  compact = false,
 }: DataTableProps<T>) {
   const [expandedRows, setExpandedRows] = useState<Set<string | number>>(new Set());
 
@@ -104,7 +108,7 @@ export function DataTable<T>({
       role="region"
       aria-label="Data table"
     >
-      <table className="w-full" role="table">
+      <table className="w-full max-sm:table-fixed" role="table">
         <thead className="sticky top-0 z-10 bg-muted/50">
           <tr className="border-b border-border bg-muted/50" role="row">
             {hasLeadingBarColumn && (
@@ -121,7 +125,9 @@ export function DataTable<T>({
                   key={column.key}
                   scope="col"
                   className={cn(
-                    "px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-muted-foreground",
+                    compact
+                      ? "px-2 py-2 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground sm:px-3"
+                      : "px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-muted-foreground",
                     column.className
                   )}
                   style={{ width: column.width }}
@@ -161,11 +167,14 @@ export function DataTable<T>({
                 <tr
                   className={[
                     "transition-colors hover:bg-muted/50",
+                    onRowClick ? "cursor-pointer" : "",
+                    compact ? "h-[72px]" : "",
                     getRowClassName?.(row) || "",
                   ]
                     .filter(Boolean)
                     .join(" ")}
                   role="row"
+                  onClick={onRowClick ? () => onRowClick(row) : undefined}
                 >
                   {hasLeadingBarColumn && (
                     <td className="booking-ops-bar-cell" role="cell" aria-hidden>
@@ -194,12 +203,12 @@ export function DataTable<T>({
                     <td
                       key={column.key}
                       className={cn(
-                        "px-6 py-4 text-sm text-foreground",
+                        compact ? "px-2 py-2 text-sm text-foreground sm:px-3" : "px-6 py-4 text-sm text-foreground",
                         column.className
                       )}
                       role="cell"
                     >
-                      {column.cell(row)}
+                      {column.cell(row, rowIndex)}
                     </td>
                   ))}
                 </tr>

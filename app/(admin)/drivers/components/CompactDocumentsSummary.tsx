@@ -67,7 +67,7 @@ export function CompactDocumentsSummary({
 
   return (
     <div className="rounded-xl border border-border bg-card p-4 shadow-lg md:p-6">
-      <div className="flex flex-col items-center gap-2 mb-3 text-center sm:flex-row sm:justify-between sm:text-left">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <FileText className="h-5 w-5 text-muted-foreground shrink-0" />
           <h3 className="text-sm font-semibold">Documents Overview</h3>
@@ -92,7 +92,7 @@ export function CompactDocumentsSummary({
         )}
       </div>
 
-      <p className="mb-1 text-center text-xs text-muted-foreground sm:text-left">
+      <p className="mb-1 text-xs text-muted-foreground">
         Activation package:{" "}
         <span className="font-medium text-foreground">{totalRequired} required</span>
         {" = "}
@@ -105,7 +105,7 @@ export function CompactDocumentsSummary({
         {" · "}
         Hire Agreement optional
       </p>
-      <p className="mb-4 text-center text-xs text-muted-foreground sm:text-left">
+      <p className="mb-4 text-xs text-muted-foreground">
         Car photos:{" "}
         <span className="font-medium text-foreground">
           {vehiclePhotosUploaded} uploaded

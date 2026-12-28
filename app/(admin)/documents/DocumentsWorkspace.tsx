@@ -4,11 +4,20 @@ import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { PageHeader } from "@/components/common";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { DataTableShell } from "@/components/table";
+import { documentTableColumns, type SharedDocumentRow } from "@/components/documents/SharedDocumentTable";
+import { FleetDriverDossier } from "@/components/documents/FleetDriverDossier";
 import { UnifiedDocumentReview } from "@/components/document-review/UnifiedDocumentReview";
+import { ShadowExceptionWorkspace } from "@/components/documents/ShadowExceptionWorkspace";
 import type { DocumentComplianceRecord, DriverCompliancePayload } from "@/lib/document-intelligence/types";
-import { DRIVER_DOC_LABELS, VEHICLE_DOC_LABELS } from "@/lib/features/drivers/compliance.utils";
-import { formatUkDate } from "@/lib/utils/uk-date";
+import {
+  DOCUMENT_LABELS,
+  DRIVER_DOCUMENT_ORDER,
+  VEHICLE_DOCUMENT_ORDER,
+  VEHICLE_PHOTO_ORDER,
+  fallbackComplianceRecord,
+} from "@/lib/features/documents/document-display";
+import { LICENCE_AUTHORITIES } from "@/lib/features/drivers/licence-authorities";
 
 type DocumentRow = {
   id: string;
@@ -17,203 +26,464 @@ type DocumentRow = {
   document_type: string;
   status: string;
   expiry_date?: string | null;
+  file_url?: string | null;
+  licence_number?: string | null;
+  issuing_authority?: string | null;
   driver_name?: string | null;
+  driver_code?: string | null;
   driver_phone?: string | null;
+  vehicle_plate?: string | null;
   entity_type?: string | null;
+  identity_fields?: Record<string, string | null> | null;
 };
 
 const FILTERS = [
   ["all", "All"],
   ["needs_review", "Needs Review"],
-  ["verified", "Verified"],
+  ["verified", "Approved"],
   ["missing", "Missing"],
-  ["expired", "Expired"],
+  ["expired", "Expired / Overdue"],
   ["expiring", "Expiring Soon"],
+  ["ocr_issues", "OCR Issues"],
   ["rejected", "Rejected"],
 ] as const;
 
-function labelFor(type: string) {
-  return DRIVER_DOC_LABELS[type] || VEHICLE_DOC_LABELS[type] || type.replace(/_/g, " ");
+const STORAGE_KEY = "vl-documents-workspace";
+
+type StoredState = {
+  view: "driver" | "document" | "exceptions";
+  filter: (typeof FILTERS)[number][0];
+  search: string;
+  page: number;
+  pageSize: number;
+  documentType: string;
+  authority: string;
+  expandedDriverId: string | null;
+  scrollY: number;
+};
+
+function resolveDocumentEntityType(row: DocumentRow): "driver_document" | "vehicle_document" {
+  if (row.entity_type === "vehicle_document" || row.entity_type === "vehicle") return "vehicle_document";
+  if (row.entity_type === "driver_document" || row.entity_type === "driver") return "driver_document";
+  if ((VEHICLE_DOCUMENT_ORDER as readonly string[]).includes(row.document_type)) return "vehicle_document";
+  if ((VEHICLE_PHOTO_ORDER as readonly string[]).includes(row.document_type)) return "vehicle_document";
+  if ((DRIVER_DOCUMENT_ORDER as readonly string[]).includes(row.document_type)) return "driver_document";
+  return row.vehicle_id && !row.driver_id ? "vehicle_document" : "driver_document";
 }
 
 function filterFromParam(value: string | null): (typeof FILTERS)[number][0] {
   return FILTERS.some(([key]) => key === value) ? (value as (typeof FILTERS)[number][0]) : "needs_review";
 }
 
+function readStored(): StoredState | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = sessionStorage.getItem(STORAGE_KEY);
+    return raw ? (JSON.parse(raw) as StoredState) : null;
+  } catch {
+    return null;
+  }
+}
+
 export default function DocumentsWorkspace() {
   const searchParams = useSearchParams();
-  const [view, setView] = useState<"driver" | "document">("document");
-  const [filter, setFilter] = useState<(typeof FILTERS)[number][0]>(() => filterFromParam(searchParams.get("filter")));
+  const [hydrated, setHydrated] = useState(false);
+  const [view, setView] = useState<"driver" | "document" | "exceptions">("document");
+  const [filter, setFilter] = useState<(typeof FILTERS)[number][0]>(() =>
+    filterFromParam(searchParams.get("filter"))
+  );
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
+  const [documentType, setDocumentType] = useState("");
+  const [authority, setAuthority] = useState("");
+  const [expandedDriverId, setExpandedDriverId] = useState<string | null>(null);
   const [rows, setRows] = useState<DocumentRow[]>([]);
+  const [driverRows, setDriverRows] = useState<DocumentRow[]>([]);
   const [total, setTotal] = useState(0);
-  const [counts, setCounts] = useState<Record<string, number>>({});
+  const [isLoading, setIsLoading] = useState(true);
   const [review, setReview] = useState<{
     driverId: string;
     driverName: string | null;
+    driverCode?: string | null;
+    vehicleRegistration?: string | null;
     phone?: string | null;
     record: DocumentComplianceRecord;
     queue: DocumentComplianceRecord[];
   } | null>(null);
 
   useEffect(() => {
-    setFilter(filterFromParam(searchParams.get("filter")));
-    setPage(1);
+    const stored = readStored();
+    if (stored) {
+      setView(stored.view || "document");
+      setFilter(stored.filter || filterFromParam(searchParams.get("filter")));
+      setSearch(stored.search || "");
+      setPage(stored.page || 1);
+      setPageSize(stored.pageSize || 20);
+      setDocumentType(stored.documentType || "");
+      setAuthority(stored.authority || "");
+      setExpandedDriverId(stored.expandedDriverId || null);
+    }
+    const param = searchParams.get("filter");
+    if (param) {
+      setFilter(filterFromParam(param));
+      setPage(1);
+    }
+    setHydrated(true);
+    if (stored?.scrollY) {
+      window.requestAnimationFrame(() => window.scrollTo(0, stored.scrollY));
+    }
   }, [searchParams]);
 
   useEffect(() => {
+    if (!hydrated) return;
+    const state: StoredState = {
+      view,
+      filter,
+      search,
+      page,
+      pageSize,
+      documentType,
+      authority,
+      expandedDriverId,
+      scrollY: window.scrollY,
+    };
+    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  }, [hydrated, view, filter, search, page, pageSize, documentType, authority, expandedDriverId]);
+
+  const queryBase = useMemo(() => {
     const params = new URLSearchParams({
-      page: String(page),
-      pageSize: "20",
       q: search,
+      filter,
     });
-    params.set("filter", filter);
+    if (documentType) params.set("documentType", documentType);
+    if (authority) params.set("authority", authority);
+    return params;
+  }, [search, filter, documentType, authority]);
+
+  useEffect(() => {
+    if (view !== "document") return;
+    const params = new URLSearchParams(queryBase);
+    params.set("page", String(page));
+    params.set("pageSize", String(pageSize));
+    setIsLoading(true);
     void fetch(`/api/admin/documents?${params.toString()}`)
       .then((response) => response.json())
       .then((payload) => {
         setRows(payload.documents || payload.data || []);
         setTotal(payload.total || 0);
-        setCounts(payload.counts || {});
       })
       .catch(() => {
         setRows([]);
         setTotal(0);
-      });
-  }, [filter, page, search]);
+      })
+      .finally(() => setIsLoading(false));
+  }, [view, page, pageSize, queryBase]);
 
-  const grouped = useMemo(() => {
+  useEffect(() => {
+    if (view !== "driver") return;
+    let cancelled = false;
+    setIsLoading(true);
+    async function loadAll() {
+      const collected: DocumentRow[] = [];
+      let current = 1;
+      let expected = Infinity;
+      while (collected.length < expected && current <= 20) {
+        const params = new URLSearchParams(queryBase);
+        params.set("page", String(current));
+        params.set("pageSize", "100");
+        const response = await fetch(`/api/admin/documents?${params.toString()}`);
+        const payload = await response.json();
+        const batch = payload.documents || [];
+        expected = payload.total || 0;
+        collected.push(...batch);
+        if (batch.length < 100) break;
+        current += 1;
+      }
+      if (!cancelled) setDriverRows(collected);
+    }
+    void loadAll()
+      .catch(() => {
+        if (!cancelled) setDriverRows([]);
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [view, queryBase]);
+
+  const groupedDrivers = useMemo(() => {
     const map = new Map<string, DocumentRow[]>();
-    for (const row of rows) {
-      const key = row.driver_id || row.driver_name || "unknown";
+    for (const row of driverRows) {
+      const key = row.driver_id || "unknown";
       map.set(key, [...(map.get(key) || []), row]);
     }
-    return [...map.entries()];
-  }, [rows]);
+    return [...map.entries()].map(([driverId, items]) => ({
+      driverId,
+      driverName: items[0]?.driver_name || "Driver",
+      driverCode: items[0]?.driver_code || null,
+      phone: items[0]?.driver_phone || null,
+      items,
+    }));
+  }, [driverRows]);
+
+  const pagedDrivers = groupedDrivers.slice((page - 1) * pageSize, page * pageSize);
+
+  function toSharedRow(row: DocumentRow): SharedDocumentRow {
+    return {
+      id: row.id,
+      documentType: row.document_type,
+      status: row.status,
+      expiryDate: row.expiry_date,
+      fileUrl: row.file_url,
+      entityType: resolveDocumentEntityType(row),
+      licenceNumber: row.licence_number,
+      issuingAuthority: row.issuing_authority,
+      vehiclePlate: row.vehicle_plate,
+      identityFields: row.identity_fields,
+      driverName: row.driver_name,
+      driverCode: row.driver_code,
+    };
+  }
 
   async function openReview(row: DocumentRow) {
     if (!row.driver_id) return;
-    if (row.status === "missing" || row.id.startsWith("missing-")) {
-      window.location.href = `/drivers?driver=${row.driver_id}`;
-      return;
-    }
     const response = await fetch(`/api/admin/drivers/${row.driver_id}/document-compliance`);
     const payload = (await response.json()) as DriverCompliancePayload;
-    const record = payload.documents.find((item) => item.documentId === row.id) || payload.documents[0];
-    if (!record) return;
+    const record =
+      payload.documents.find((item) => item.documentId === row.id) ||
+      fallbackComplianceRecord({
+        driverId: row.driver_id,
+        documentId: row.status === "missing" || row.id.startsWith("missing-") ? null : row.id,
+        documentType: row.document_type,
+        entityType: resolveDocumentEntityType(row),
+        vehicleId: row.vehicle_id,
+        status: row.status,
+        fileUrl: row.file_url,
+        expiryDate: row.expiry_date,
+      });
+    const queue = payload.documents.length
+      ? payload.documents
+      : [record];
     setReview({
       driverId: row.driver_id,
-      driverName: row.driver_name || null,
-      phone: row.driver_phone || null,
+      driverName: row.driver_name || payload.driverName || null,
+      driverCode: row.driver_code || null,
+      vehicleRegistration: row.vehicle_plate || null,
+      phone: row.driver_phone || payload.phone || null,
       record,
-      queue: payload.documents,
+      queue,
     });
   }
 
+  function closeReview() {
+    const y = readStored()?.scrollY || window.scrollY;
+    setReview(null);
+    window.requestAnimationFrame(() => window.scrollTo(0, y));
+  }
+
   return (
-    <div className="space-y-4 p-4 md:p-6">
-      <PageHeader title="Documents" subtitle="One workspace for driver and vehicle documents" />
+    <div className="min-w-0 max-w-full space-y-4 p-4 md:p-6">
+      <PageHeader title="Documents" subtitle="Driver and vehicle document review" />
       <div className="flex flex-wrap gap-2">
-        <Button type="button" variant={view === "driver" ? "default" : "outline"} onClick={() => setView("driver")}>
+        <Button type="button" variant={view === "driver" ? "default" : "outline"} onClick={() => { setView("driver"); setPage(1); }}>
           By Driver
         </Button>
-        <Button type="button" variant={view === "document" ? "default" : "outline"} onClick={() => setView("document")}>
+        <Button type="button" variant={view === "document" ? "default" : "outline"} onClick={() => { setView("document"); setPage(1); }}>
           By Document
         </Button>
+        <Button type="button" variant={view === "exceptions" ? "default" : "outline"} onClick={() => { setView("exceptions"); setPage(1); }}>
+          Exceptions
+        </Button>
       </div>
+      {view === "exceptions" ? <ShadowExceptionWorkspace /> : null}
+      {view !== "exceptions" ? (
       <div className="flex flex-wrap gap-2">
         {FILTERS.map(([key, label]) => (
           <Button key={key} type="button" size="sm" variant={filter === key ? "default" : "outline"} onClick={() => { setFilter(key); setPage(1); }}>
             {label}
-            {counts[key] != null ? ` (${counts[key]})` : ""}
           </Button>
         ))}
       </div>
-      <Input value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder="Search driver, plate or document" />
+      ) : null}
       {view === "document" ? (
-        <>
-          <div className="space-y-3 md:hidden">
-            {rows.map((row) => (
-              <div key={row.id} className="rounded-lg border border-border p-3">
-                <p className="break-words font-medium">{labelFor(row.document_type)}</p>
-                <p className="break-words text-sm text-muted-foreground">{row.driver_name || "—"}</p>
-                <p className="mt-1 text-sm">{row.status}{row.expiry_date ? ` · ${formatUkDate(row.expiry_date)}` : ""}</p>
-                <Button type="button" size="sm" className="mt-3 w-full" onClick={() => void openReview(row)}>
-                  {row.status === "missing" ? "Open driver" : "Review"}
-                </Button>
-              </div>
-            ))}
-          </div>
-          <div className="hidden overflow-x-auto rounded-lg border border-border md:block">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-border text-left text-xs uppercase text-muted-foreground">
-                  <th className="p-3">Document</th>
-                  <th className="p-3">Driver</th>
-                  <th className="p-3">Status</th>
-                  <th className="p-3">Expiry</th>
-                  <th className="p-3">Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row) => (
-                  <tr key={row.id} className="border-b border-border">
-                    <td className="p-3">{labelFor(row.document_type)}</td>
-                    <td className="p-3">{row.driver_name || "—"}</td>
-                    <td className="p-3">{row.status}</td>
-                    <td className="p-3">{row.expiry_date ? formatUkDate(row.expiry_date) : "—"}</td>
-                    <td className="p-3">
-                      <Button type="button" size="sm" onClick={() => void openReview(row)}>
-                        {row.status === "missing" ? "Open driver" : "Review"}
-                      </Button>
-                    </td>
-                  </tr>
+        <DataTableShell
+          columns={documentTableColumns({
+            showDriver: true,
+            page,
+            pageSize,
+            onReview: (row) => {
+              const source = rows.find((item) => item.id === row.id);
+              if (source) void openReview(source);
+            },
+          })}
+          rows={rows.map(toSharedRow)}
+          totalRows={total}
+          isLoading={isLoading}
+          searchValue={search}
+          onSearchChange={(value) => { setSearch(value); setPage(1); }}
+          searchPlaceholder="Search driver, plate or document"
+          filters={
+            <>
+              <select
+                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm sm:w-auto"
+                value={documentType}
+                onChange={(event) => { setDocumentType(event.target.value); setPage(1); }}
+              >
+                <option value="">Document Type</option>
+                {Object.entries(DOCUMENT_LABELS).map(([key, label]) => (
+                  <option key={key} value={key}>{label}</option>
                 ))}
-              </tbody>
-            </table>
-          </div>
-        </>
-      ) : (
-        <div className="space-y-4">
-          {grouped.map(([key, items]) => (
-            <div key={key} className="rounded-lg border border-border p-3">
-              <h3 className="mb-2 break-words font-semibold">{items[0]?.driver_name || "Driver"}</h3>
-              <div className="space-y-2">
-                {items.map((row) => (
-                  <div key={row.id} className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                    <span className="min-w-0 break-words text-sm">{labelFor(row.document_type)} · {row.status}</span>
-                    <Button type="button" size="sm" variant="outline" className="w-full sm:w-auto" onClick={() => void openReview(row)}>
-                      {row.status === "missing" ? "Open driver" : "Review"}
-                    </Button>
-                  </div>
+              </select>
+              <select
+                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm sm:w-auto"
+                value={authority}
+                onChange={(event) => { setAuthority(event.target.value); setPage(1); }}
+              >
+                <option value="">Authority</option>
+                {LICENCE_AUTHORITIES.map((item) => (
+                  <option key={item} value={item}>{item}</option>
                 ))}
-              </div>
-            </div>
-          ))}
+                <option value="DVLA">DVLA</option>
+              </select>
+            </>
+          }
+          page={page}
+          pageSize={pageSize}
+          onPageChange={setPage}
+          onPageSizeChange={(size) => { setPageSize(size); setPage(1); }}
+          emptyTitle="No documents found"
+          emptyDescription="No documents match the current filters."
+          compact
+          numberedPagination
+          paginationItemNoun="documents"
+          alwaysShowPagination
+          getRowKey={(row) => row.id}
+        />
+      ) : view === "driver" ? (
+        <DataTableShell
+          columns={[
+            {
+              key: "row",
+              header: "#",
+              width: "48px",
+              cell: (_row, index) => (
+                <span className="text-[13px] tabular-nums text-muted-foreground">
+                  {(page - 1) * pageSize + index + 1}
+                </span>
+              ),
+            },
+            {
+              key: "driver",
+              header: "Driver",
+              cell: (driver) => (
+                <div className="min-w-0">
+                  <div className="font-medium break-words">{driver.driverName}</div>
+                  <div className="text-xs text-[#D6B25E] sm:hidden">{driver.driverCode || "—"}</div>
+                </div>
+              ),
+            },
+            {
+              key: "code",
+              header: "Driver ID",
+              className: "hidden sm:table-cell",
+              cell: (driver) => <span className="whitespace-nowrap text-[#D6B25E]">{driver.driverCode || "—"}</span>,
+            },
+            {
+              key: "docs",
+              header: "Documents",
+              className: "hidden sm:table-cell",
+              cell: (driver) => (
+                <span className="text-muted-foreground">{driver.items.length} in this filter</span>
+              ),
+            },
+            {
+              key: "actions",
+              header: "Actions",
+              className: "sticky right-0 z-[2] w-[76px] bg-card text-right sm:w-auto",
+              cell: (driver) => (
+                <div className="text-right">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() =>
+                      setExpandedDriverId((current) => (current === driver.driverId ? null : driver.driverId))
+                    }
+                  >
+                    {expandedDriverId === driver.driverId ? "Hide" : "Open"}
+                  </Button>
+                </div>
+              ),
+            },
+          ]}
+          rows={pagedDrivers}
+          totalRows={groupedDrivers.length}
+          isLoading={isLoading}
+          searchValue={search}
+          onSearchChange={(value) => { setSearch(value); setPage(1); }}
+          searchPlaceholder="Search driver, plate or document"
+          filters={
+            <>
+              <select
+                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm sm:w-auto"
+                value={documentType}
+                onChange={(event) => { setDocumentType(event.target.value); setPage(1); }}
+              >
+                <option value="">Document Type</option>
+                {Object.entries(DOCUMENT_LABELS).map(([key, label]) => (
+                  <option key={key} value={key}>{label}</option>
+                ))}
+              </select>
+              <select
+                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm sm:w-auto"
+                value={authority}
+                onChange={(event) => { setAuthority(event.target.value); setPage(1); }}
+              >
+                <option value="">Authority</option>
+                {LICENCE_AUTHORITIES.map((item) => (
+                  <option key={item} value={item}>{item}</option>
+                ))}
+                <option value="DVLA">DVLA</option>
+              </select>
+            </>
+          }
+          page={page}
+          pageSize={pageSize}
+          onPageChange={setPage}
+          onPageSizeChange={(size) => { setPageSize(size); setPage(1); }}
+          emptyTitle="No drivers found"
+          emptyDescription="No drivers match the current filters."
+          compact
+          numberedPagination
+          paginationItemNoun="drivers"
+          alwaysShowPagination
+          getRowKey={(driver) => driver.driverId}
+        />
+      ) : null}
+
+      {view === "driver" && expandedDriverId ? (
+        <div className="overflow-x-auto rounded-lg border border-border bg-card">
+          <FleetDriverDossier driverId={expandedDriverId} />
         </div>
-      )}
-      <div className="flex flex-col gap-2 text-sm sm:flex-row sm:items-center sm:justify-between">
-        <span>{total} documents</span>
-        <div className="flex gap-2">
-          <Button type="button" variant="outline" disabled={page <= 1} onClick={() => setPage((value) => value - 1)}>
-            Previous
-          </Button>
-          <Button type="button" variant="outline" disabled={page * 20 >= total} onClick={() => setPage((value) => value + 1)}>
-            Next
-          </Button>
-        </div>
-      </div>
+      ) : null}
+
       {review && (
         <UnifiedDocumentReview
           driverId={review.driverId}
           driverName={review.driverName}
+          driverCode={review.driverCode}
+          vehicleRegistration={review.vehicleRegistration}
           phone={review.phone}
           record={review.record}
           queue={review.queue}
-          onClose={() => setReview(null)}
+          onClose={closeReview}
+          onNavigate={(next) => setReview({ ...review, record: next })}
           onApprovedNext={(next) => {
             if (!next) {
-              setReview(null);
+              closeReview();
               return;
             }
             setReview({ ...review, record: next });

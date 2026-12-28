@@ -13,6 +13,8 @@ interface Organization {
   is_active: boolean;
   is_default: boolean;
   member_count: number;
+  admin_count?: number;
+  client_count?: number;
 }
 
 interface OrganizationSwitcherProps {
@@ -147,7 +149,7 @@ export const OrganizationSwitcher = memo(function OrganizationSwitcher({
               <div className="text-xs text-muted-foreground">
                 {currentOrgId === "ALL" 
                   ? `Viewing ${organizations.length} organizations`
-                  : `${currentOrg?.member_count || 0} members`
+                  : `${currentOrg?.admin_count ?? currentOrg?.member_count ?? 0} admins · ${currentOrg?.client_count || 0} clients`
                 }
               </div>
             </div>
@@ -207,7 +209,7 @@ export const OrganizationSwitcher = memo(function OrganizationSwitcher({
                 <div>
                   <div className="font-medium text-sm">{org.name}</div>
                   <div className="text-xs opacity-80">
-                    {org.member_count || 0} members • {org.org_type || 'Standard'}
+                    {org.admin_count ?? org.member_count ?? 0} admins · {org.client_count || 0} clients • {org.org_type || 'Standard'}
                   </div>
                 </div>
               </div>

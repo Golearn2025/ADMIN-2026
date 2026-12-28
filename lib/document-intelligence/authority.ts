@@ -2,6 +2,8 @@ export const AUTHORITY_BUCKETS = [
   "TfL",
   "Hertsmere",
   "Castle Point",
+  "Surrey Heath",
+  "Reigate and Banstead",
   "Other",
   "missing",
   "unclear",
@@ -19,6 +21,7 @@ const TFL_PATTERNS = [
   /holder is entitled to car+y out private hire/i,
   /licensee with the provisions of the private hire/i,
   /this licence authorises the vehic/i,
+  /licensed london/i,
 ];
 
 export function normalizeLicenceAuthority(
@@ -30,6 +33,8 @@ export function normalizeLicenceAuthority(
   if (TFL_PATTERNS.some((pattern) => pattern.test(raw))) return "TfL";
   if (/hertsmere/i.test(raw)) return "Hertsmere";
   if (/castle point/i.test(raw)) return "Castle Point";
+  if (/surrey heath/i.test(raw)) return "Surrey Heath";
+  if (/reigate(?:\s+and\s+banstead)?/i.test(raw)) return "Reigate and Banstead";
   if (/^other$/i.test(raw)) return "Other";
 
   const looksLikeCouncil =
@@ -44,7 +49,13 @@ export function normalizeLicenceAuthority(
 
 export function authorityFromDocumentText(text: string): AuthorityBucket | null {
   const bucket = normalizeLicenceAuthority(text);
-  if (bucket === "TfL" || bucket === "Hertsmere" || bucket === "Castle Point") {
+  if (
+    bucket === "TfL" ||
+    bucket === "Hertsmere" ||
+    bucket === "Castle Point" ||
+    bucket === "Surrey Heath" ||
+    bucket === "Reigate and Banstead"
+  ) {
     return bucket;
   }
   return null;
@@ -59,6 +70,10 @@ export function driverAuthorityBucket(
   if (driver === "TfL" || vehicle === "TfL") return "TfL";
   if (driver === "Hertsmere" || vehicle === "Hertsmere") return "Hertsmere";
   if (driver === "Castle Point" || vehicle === "Castle Point") return "Castle Point";
+  if (driver === "Surrey Heath" || vehicle === "Surrey Heath") return "Surrey Heath";
+  if (driver === "Reigate and Banstead" || vehicle === "Reigate and Banstead") {
+    return "Reigate and Banstead";
+  }
   if (driver === "Other" || vehicle === "Other") return "Other";
   if (driver === "missing" && vehicle === "missing") return "missing";
   return "unclear";
@@ -76,7 +91,13 @@ export function readableLicenceAuthority(
   const raw = String(value || "").trim();
   if (!raw) return null;
   const bucket = normalizeLicenceAuthority(raw);
-  if (bucket === "TfL" || bucket === "Hertsmere" || bucket === "Castle Point") {
+  if (
+    bucket === "TfL" ||
+    bucket === "Hertsmere" ||
+    bucket === "Castle Point" ||
+    bucket === "Surrey Heath" ||
+    bucket === "Reigate and Banstead"
+  ) {
     return bucket;
   }
   if (bucket === "Other") return raw;

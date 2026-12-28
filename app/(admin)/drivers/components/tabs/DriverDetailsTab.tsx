@@ -4,17 +4,26 @@ import { Badge } from "@/components/ui/badge";
 import { 
   User, 
   Calendar, 
-  Shield, 
-  Activity, 
   Car,
   Hash,
   Building2,
   Clock,
-  Phone
+  Phone,
+  Mail,
+  Star,
+  PoundSterling,
 } from "lucide-react";
 import type { Driver } from "@/lib/features/drivers/drivers.types";
 import { DriverWhatsAppButton } from "../DriverWhatsAppButton";
 import { getTelHref } from "@/lib/utils/phone-links";
+import {
+  formatDriverDisplayRating,
+  isStartingDisplayRating,
+  driverReviewCount,
+} from "@/lib/features/drivers/display-rating";
+import { driverLevelLabel, normalizeDriverLevel } from "@/lib/features/drivers/fleet-table";
+import { formatGbp } from "@/lib/features/driver-payouts/money";
+import { formatUkDateTime } from "@/lib/utils/uk-date";
 
 interface DriverDetailsTabProps {
   driver: Driver;
@@ -76,6 +85,16 @@ export function DriverDetailsTab({ driver }: DriverDetailsTabProps) {
         <dl className="grid gap-4 sm:grid-cols-2">
           <div>
             <dt className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+              <Mail className="h-4 w-4" />
+              Email
+            </dt>
+            <dd className="mt-1 text-sm font-medium">
+              {driver.email || <span className="text-muted-foreground">No email</span>}
+            </dd>
+          </div>
+
+          <div>
+            <dt className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
               <Phone className="h-4 w-4" />
               Phone
             </dt>
@@ -96,6 +115,25 @@ export function DriverDetailsTab({ driver }: DriverDetailsTabProps) {
             </dd>
           </div>
 
+          {driver.driver_code ? (
+            <div>
+              <dt className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+                <Hash className="h-4 w-4" />
+                Driver code
+              </dt>
+              <dd className="mt-1 text-sm font-medium text-[#D6B25E]">{driver.driver_code}</dd>
+            </div>
+          ) : null}
+
+          {driver.chauffeur_level ? (
+            <div>
+              <dt className="text-sm font-medium text-muted-foreground">Chauffeur level</dt>
+              <dd className="mt-1 text-sm font-medium">
+                {driverLevelLabel(normalizeDriverLevel(driver.chauffeur_level))}
+              </dd>
+            </div>
+          ) : null}
+
           <div>
             <dt className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
               <Calendar className="h-4 w-4" />
@@ -109,14 +147,13 @@ export function DriverDetailsTab({ driver }: DriverDetailsTabProps) {
             </dd>
           </div>
 
-          
           <div>
             <dt className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
               <Building2 className="h-4 w-4" />
               Organization
             </dt>
-            <dd className="mt-1 text-sm font-mono text-xs truncate">
-              {driver.organization_id}
+            <dd className="mt-1 truncate text-sm font-medium">
+              {driver.organization_name || driver.organization_id}
             </dd>
           </div>
         </dl>
@@ -175,6 +212,63 @@ export function DriverDetailsTab({ driver }: DriverDetailsTabProps) {
               </Badge>
             </dd>
           </div>
+
+          <div>
+            <dt className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+              <Star className="h-4 w-4" />
+              Rating
+            </dt>
+            <dd className="mt-1 text-sm">
+              <div className="font-medium">
+                {formatDriverDisplayRating(driver.rating_average, driver.rating_count)}
+              </div>
+              <div className="text-xs text-muted-foreground">
+                {isStartingDisplayRating(driver.rating_count)
+                  ? "Starting display rating · 0 reviews"
+                  : `${driverReviewCount(driver.rating_count)} reviews`}
+              </div>
+            </dd>
+          </div>
+
+          <div>
+            <dt className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+              <PoundSterling className="h-4 w-4" />
+              Earnings
+            </dt>
+            <dd className="mt-1 text-sm font-medium">
+              {driver.earnings_available && driver.earnings_pence != null
+                ? formatGbp(driver.earnings_pence)
+                : "No earnings yet"}
+            </dd>
+          </div>
+
+          {driver.completed_jobs != null ? (
+            <div>
+              <dt className="text-sm font-medium text-muted-foreground">Completed jobs</dt>
+              <dd className="mt-1 text-sm font-medium">{driver.completed_jobs}</dd>
+            </div>
+          ) : null}
+
+          {driver.last_online_at ? (
+            <div>
+              <dt className="text-sm font-medium text-muted-foreground">Last seen</dt>
+              <dd className="mt-1 text-sm font-medium">{formatUkDateTime(driver.last_online_at)}</dd>
+            </div>
+          ) : null}
+
+          {driver.last_device_login_at ? (
+            <div>
+              <dt className="text-sm font-medium text-muted-foreground">Last sign-in</dt>
+              <dd className="mt-1 text-sm font-medium">{formatUkDateTime(driver.last_device_login_at)}</dd>
+            </div>
+          ) : null}
+
+          {driver.location_updated_at ? (
+            <div>
+              <dt className="text-sm font-medium text-muted-foreground">Last location update</dt>
+              <dd className="mt-1 text-sm font-medium">{formatUkDateTime(driver.location_updated_at)}</dd>
+            </div>
+          ) : null}
         </dl>
       </div>
 

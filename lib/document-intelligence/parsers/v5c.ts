@@ -1,7 +1,10 @@
 import type { StructuredFields } from "../types";
 import { findDates, firstDateAfter, parseUkDate } from "./dates";
 
-const UK_PLATE = /\b([A-Z]{2}\d{2}\s?[A-Z]{3})\b/;
+const UK_PLATE =
+  /\b([A-Z]{2}\d{2}\s?[A-Z]{3}|[A-Z]\d{1,3}\s?[A-Z]{3}|[A-Z]{3}\s?\d{1,3}[A-Z])\b/;
+const CURRENT_PLATE = /^[A-Z]{2}\d{2}[A-Z]{3}$/;
+const PREFIX_PLATE = /^[A-Z]\d{1,3}[A-Z]{3}$/;
 const UK_POSTCODE = /\b([A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2})\b/i;
 const DVLA_POSTCODE = /^SA99\s*1BA$/i;
 const COLOURS = new Set([
@@ -37,13 +40,41 @@ function clean(value: string | null | undefined) {
   return next || null;
 }
 
+function recoverPlateToken(value: string) {
+  const compact = value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (compact.length < 5 || compact.length > 8) return UK_PLATE.test(compact) ? compact : null;
+  const chars = compact.split("");
+  const letter = (item: string) => (item === "0" ? "O" : item === "1" ? "I" : item);
+  const digit = (item: string) => (item === "O" ? "0" : item === "I" ? "1" : item);
+  const prefix = [letter(chars[0]), ...chars.slice(1, -3).map(digit), letter(chars.at(-3)!), letter(chars.at(-2)!), letter(chars.at(-1)!)].join("");
+  if (PREFIX_PLATE.test(prefix) && chars.slice(1, -3).every((item) => /[0-9OI]/.test(item))) {
+    return prefix;
+  }
+  if (UK_PLATE.test(compact)) return compact;
+  if (compact.length === 7) {
+    const current = [
+      letter(chars[0]),
+      letter(chars[1]),
+      digit(chars[2]),
+      digit(chars[3]),
+      letter(chars[4]),
+      letter(chars[5]),
+      letter(chars[6]),
+    ].join("");
+    if (CURRENT_PLATE.test(current)) return current;
+  }
+  return PREFIX_PLATE.test(prefix) ? prefix : null;
+}
+
 function looksLikePlate(value: string) {
-  return UK_PLATE.test(value.toUpperCase().replace(/\s+/g, " "));
+  return Boolean(recoverPlateToken(value) || UK_PLATE.test(value.toUpperCase().replace(/\s+/g, " ")));
 }
 
 function plateFrom(value: string) {
+  const direct = recoverPlateToken(value);
+  if (direct) return direct;
   const match = UK_PLATE.exec(value.toUpperCase());
-  return match?.[1]?.replace(/\s+/g, " ") ?? null;
+  return match?.[1] ? recoverPlateToken(match[1]) || match[1].replace(/\s+/g, "") : null;
 }
 
 function isColour(value: string) {
@@ -81,8 +112,10 @@ export function applyV5cFields(source: string, fields: StructuredFields) {
       }
     }
 
-    const make = /(?:^|\b)(?:D\.?[1IT]:?\s*)?Make\s*[:.]?\s+(.+)$/i.exec(line);
-    if (make?.[1] && !/motor trader|sorn|tax/i.test(make[1])) {
+    const make =
+      /^(?:\[?D\.?1\]?:?\s*)?(?:Make|Mane)\s*[:.]?\s+(.+)$/i.exec(line) ||
+      /(?:^|\b)D\.?1:?\s*(?:Make|Mane)?\s*[:.]?\s+(.+)$/i.exec(line);
+    if (make?.[1] && !/motor trader|sorn|tax|sure that|circolazione/i.test(make[1])) {
       setIfPresent(fields, "vehicle_make", clean(make[1]));
     }
 
@@ -102,10 +135,48 @@ export function applyV5cFields(source: string, fields: StructuredFields) {
   }
 
   if (!fields.vehicle_registration) {
-    setIfPresent(fields, "vehicle_registration", plateFrom(source.toUpperCase()));
+    const labelled = source.match(
+      /(?:\[?A\]?\s*)?registration(?:\s*number)?[:\s]+([A-Z0-9]{2,4}\s?[A-Z0-9]{3,4})/i
+    );
+    if (labelled?.[1]) setIfPresent(fields, "vehicle_registration", plateFrom(labelled[1]));
   }
 
-  applyKeeperFromPostcode(lines, fields);
+  if (!fields.vehicle_make && /vehicle details|registration number/i.test(source)) {
+    const printedMake = source.match(/\b(MERCEDES[-\s]?BENZ|BMW|AUDI|TOYOTA|FORD|VOLKSWAGEN|KIA|HYUNDAI|NISSAN|TESLA)\b/i);
+    if (printedMake?.[1]) setIfPresent(fields, "vehicle_make", printedMake[1].replace(/\s+/g, "-").toUpperCase());
+  }
+
+  if (!fields.vehicle_registration) {
+    const withoutReference = source.replace(/document reference number[\s\S]{0,40}/gi, " ");
+    setIfPresent(fields, "vehicle_registration", plateFrom(withoutReference.toUpperCase()));
+  }
+
+  applyKeeperFromRegisteredSection(lines, fields);
+  if (!fields.keeper_name && !fields.keeper_address) {
+    applyKeeperFromPostcode(lines, fields);
+  }
+}
+
+function applyKeeperFromRegisteredSection(lines: string[], fields: StructuredFields) {
+  const keeperIndex = findKeeperHeading(lines);
+  if (keeperIndex < 0) return;
+  const block: string[] = [];
+  for (let index = keeperIndex + 1; index < lines.length && block.length < 8; index += 1) {
+    const line = lines[index];
+    if (/document reference|this document is not proof|special notes|registration certificate translations/i.test(line)) {
+      break;
+    }
+    if (/you must make sure|don't share|keep it safe/i.test(line)) continue;
+    if (!usefulLine(line)) continue;
+    block.push(line);
+  }
+  if (!block.length) return;
+  const postcodeIndex = block.findIndex((line) => UK_POSTCODE.test(line) && !DVLA_POSTCODE.test(line));
+  const name = block.find((line) => !/\d/.test(line) && !UK_POSTCODE.test(line) && usefulLine(line)) || null;
+  const addressLines =
+    postcodeIndex >= 0 ? block.slice(name ? 1 : 0, postcodeIndex + 1) : block.slice(name ? 1 : 0);
+  if (name) setIfPresent(fields, "keeper_name", clean(name));
+  if (addressLines.length) setIfPresent(fields, "keeper_address", clean(addressLines.join(", ")));
 }
 
 function findKeeperHeading(lines: string[]) {
@@ -137,6 +208,7 @@ function applyKeeperFromPostcode(lines: string[], fields: StructuredFields) {
   for (let index = preferred.index; index >= 0 && block.length < 5; index -= 1) {
     const line = lines[index];
     if (/registered keeper/i.test(line)) break;
+    if (/new keeper|selling or transferring|document reference/i.test(line)) break;
     if (!usefulLine(line)) {
       if (block.length) break;
       continue;

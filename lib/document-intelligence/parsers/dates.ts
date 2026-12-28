@@ -28,7 +28,7 @@ const MONTHS: Record<string, string> = {
 const MONTH_NAME =
   "(?:January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)";
 const DATE_TOKEN =
-  `(\\d{4}-\\d{2}-\\d{2}|\\d{1,2}[\\/.\\-]\\d{1,2}[\\/.\\-]\\d{4}|\\d{1,2}\\s+\\d{1,2}\\s+\\d{4}|\\d{1,2}\\s+${MONTH_NAME}\\s+\\d{4}|${MONTH_NAME}\\s+\\d{1,2}\\s+\\d{4})`;
+  `(\\d{4}-\\d{2}-\\d{2}|\\d{1,2}[\\/.\\-]\\d{1,2}[\\/.\\-]\\d{4}|\\d{1,2}\\s+\\d{1,2}\\s+\\d{4}|\\d{1,2}(?:st|nd|rd|th)?\\s+${MONTH_NAME}\\s+\\d{4}|${MONTH_NAME}\\s+\\d{1,2}(?:st|nd|rd|th)?\\s+\\d{4})`;
 
 function pad(value: string) {
   return value.padStart(2, "0");
@@ -44,7 +44,11 @@ function isoDate(year: string, month: string, day: string) {
 
 export function parseUkDate(value: string | null | undefined): string | null {
   if (!value) return null;
-  const text = value.replace(/,/g, " ").replace(/\s+/g, " ").trim();
+  const text = value
+    .replace(/,/g, " ")
+    .replace(/\b(\d{1,2})(st|nd|rd|th)\b/gi, "$1")
+    .replace(/\s+/g, " ")
+    .trim();
   if (!text) return null;
 
   const iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(text);
@@ -87,8 +91,12 @@ export function findDates(text: string): string[] {
 export function firstDateAfter(text: string, label: RegExp): string | null {
   const match = label.exec(text);
   if (!match || match.index == null) return null;
-  const window = text.slice(match.index + match[0].length, match.index + match[0].length + 80);
-  return findDates(window)[0] ?? null;
+  const after = text.slice(match.index + match[0].length, match.index + match[0].length + 80);
+  const foundAfter = findDates(after)[0];
+  if (foundAfter) return foundAfter;
+  const before = text.slice(Math.max(0, match.index - 48), match.index);
+  const foundBefore = findDates(before);
+  return foundBefore[foundBefore.length - 1] ?? null;
 }
 
 export function datesAfter(text: string, label: RegExp, limit = 2): string[] {

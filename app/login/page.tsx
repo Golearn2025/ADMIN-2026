@@ -1,5 +1,6 @@
 "use client";
 
+import { BrandLogo } from "@/components/brand/BrandLogo";
 import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/client";
 import { LogIn } from "lucide-react";
@@ -42,6 +43,9 @@ export default function LoginPage() {
         const context = await contextResponse.json();
         
         if (context.success) {
+          if (context.currentOrganizationId) {
+            localStorage.setItem("currentOrganizationId", context.currentOrganizationId);
+          }
           console.log("✅ Organization context set:", {
             currentOrg: context.currentOrganizationId,
             isSuperAdmin: context.isSuperAdmin,
@@ -70,9 +74,7 @@ export default function LoginPage() {
       <div className="w-full max-w-md space-y-8">
         <div className="text-center">
           <div className="mb-4 flex justify-center">
-            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-primary/10">
-              <LogIn className="h-8 w-8 text-primary" />
-            </div>
+            <BrandLogo className="h-20 w-20 rounded-xl" />
           </div>
           <h1 className="text-3xl font-bold tracking-tight text-foreground">
             Vantage Lane Admin

@@ -62,6 +62,57 @@ export type Driver = {
   compliance_status: "ok" | "missing" | "no_vehicle" | "expired";
   can_receive_jobs: boolean;
 
+  // List-only operational fields, loaded in batch with the page
+  vehicle_make?: string | null;
+  vehicle_model?: string | null;
+  vehicle_year?: number | null;
+  vehicle_color?: string | null;
+  vehicle_registration?: string | null;
+  extra_vehicle_count?: number;
+  has_vehicle?: boolean;
+  driver_authority?: string | null;
+  vehicle_authority?: string | null;
+  licensing_authority?: string | null;
+  licence_number?: string | null;
+  documents_uploaded_count?: number;
+  documents_approved_count?: number;
+  documents_missing_count?: number;
+  documents_optional_missing_count?: number;
+  documents_expired_count?: number;
+  documents_pending_count?: number;
+  documents_rejected_count?: number;
+  documents_expiring_count?: number;
+  documents_exempt_count?: number;
+  documents_driver_uploaded?: number;
+  documents_vehicle_uploaded?: number;
+  documents_photo_uploaded?: number;
+  documents_total_positions?: number;
+  documents_summary_label?: string;
+  documents_missing_labels?: string[];
+  documents_optional_missing_labels?: string[];
+  documents_expired_labels?: string[];
+  documents_next_expiry?: string | null;
+  documents_ocr_issue_count?: number;
+  eligibility_label?: string;
+  eligibility_reasons?: string[];
+  completed_jobs?: number | null;
+  last_online_at?: string | null;
+  last_device_login_at?: string | null;
+  location_updated_at?: string | null;
+  organization_name?: string | null;
+  earnings_available?: boolean;
+  earnings_pence?: number | null;
+  earnings_trip_count?: number | null;
+  vehicle_class?: string | null;
+  vehicle_model_id?: string | null;
+  vehicle_model_label?: string | null;
+  vehicle_is_electric?: boolean;
+  driver_code?: string | null;
+  chauffeur_level?: string | null;
+  mot_exempt?: boolean;
+  mot_operator_due?: string | null;
+  mot_certificate_expiry?: string | null;
+
   // Optional PHV operator licence (driver may also be an operator)
   operator_licence_authority?: string | null;
   operator_licence_number?: string | null;

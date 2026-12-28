@@ -1,3 +1,4 @@
+import { normalizeLicenceAuthority } from "./authority";
 import type { FieldValue } from "./types";
 
 const PLATE_KEYS = new Set([
@@ -48,9 +49,28 @@ export function normaliseComparable(
   if (!value) return null;
   const raw = collapseText(value);
   if (!raw) return null;
+  if (key === "covered_driver_names" || key === "covered_vehicle_registrations") {
+    return raw
+      .toUpperCase()
+      .split(/[,;&/]| AND /)
+      .map((part) => part.replace(/[^A-Z0-9]+/g, " ").trim())
+      .filter(Boolean)
+      .sort()
+      .join(" | ");
+  }
   if (key && PLATE_KEYS.has(key)) return normalizeRegistration(raw);
   if (key && DATE_KEYS.has(key)) return normalizeDateValue(raw) || raw.toUpperCase();
   if (key === "vehicle_make" || key === "vehicle_model") return normalizeMakeModel(raw);
+  if (key === "issuing_authority") {
+    const bucket = normalizeLicenceAuthority(raw);
+    if (bucket !== "missing" && bucket !== "unclear" && bucket !== "Other") {
+      return bucket.toUpperCase();
+    }
+    if (/\bDVLA\b/i.test(raw)) return "DVLA";
+  }
+  if (key === "address" || key === "keeper_address") {
+    return raw.toUpperCase().replace(/[^A-Z0-9]+/g, " ").replace(/\s+/g, " ").trim();
+  }
   return raw.toUpperCase();
 }
 

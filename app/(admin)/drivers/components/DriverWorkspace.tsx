@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { FileText, Car, Shield, Activity, User } from "lucide-react";
 import { useDriverDetails } from "@/lib/features/drivers/hooks/useDriverDetails";
@@ -21,11 +21,13 @@ import { buildDocumentsOverviewSummary } from "@/lib/features/drivers/compliance
 interface DriverWorkspaceProps {
   selectedDriverId: string | null;
   onRefresh?: () => void; // ✅ OPTIONAL - doar pentru driver actions
+  initialTab?: string;
 }
 
 export function DriverWorkspace({
   selectedDriverId,
   onRefresh,
+  initialTab = "details",
 }: DriverWorkspaceProps) {
   const { driver, driverDocuments, vehicles, vehicleDocuments, isLoading, refetch } = 
     useDriverDetails(selectedDriverId);
@@ -35,8 +37,12 @@ export function DriverWorkspace({
   const [dialogOpen, setDialogOpen] = useState(false);
   const [dialogAction, setDialogAction] = useState<"suspend" | "deactivate">("suspend");
   const [isProcessing, setIsProcessing] = useState(false);
-  const [activeTab, setActiveTab] = useState("details"); // ✅ CONTROLLED TABS
+  const [activeTab, setActiveTab] = useState(initialTab);
   const { toast } = useToast();
+
+  useEffect(() => {
+    setActiveTab(initialTab);
+  }, [initialTab, selectedDriverId]);
 
   // ✅ NO MORE handleRefresh - not needed without onRefresh
 
@@ -161,7 +167,7 @@ export function DriverWorkspace({
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="flex flex-col gap-4 p-3 md:gap-8 md:p-8">
+      <div className="flex flex-col gap-4 p-3 pb-24 md:gap-6 md:p-8 md:pb-8">
         {/* Hero Section */}
         <DriverDetailHeader driver={driver} onRefresh={onRefresh} />
 
@@ -215,6 +221,7 @@ export function DriverWorkspace({
             <DriverDocumentsTab 
               driverId={driver.id}
               driverName={driver.full_name || null}
+              driverCode={driver.driver_code || null}
               phone={driver.phone || null}
               profilePhotoUrl={driver.profile_photo_url}
               profilePhotoStatus={driver.profile_photo_status || "pending"}

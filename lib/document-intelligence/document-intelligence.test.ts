@@ -100,11 +100,11 @@ test("synthetic parsers extract only printed fields and never invent missing val
   }
 
   const incomplete = parseDocumentText("mot_certificate", "MOT CERTIFICATE\nRegistration: VL22 TST");
-  assert.equal(incomplete.mot_test_number, undefined);
+  assert.equal(incomplete.mot_test_number, null);
   assert.equal(
     parseDocumentText("mot_certificate", "MOT CERTIFICATE\nTest number: 1234 5678 9012\nRegistration: VL22 TST")
       .mot_test_number,
-    undefined
+    "123456789012"
   );
   assert.equal(incomplete.vehicle_registration, "VL22 TST");
   assert.equal(incomplete.expiry_date, null);
@@ -129,7 +129,7 @@ test("synthetic parsers extract only printed fields and never invent missing val
   assert.equal(realMot.vehicle_registration?.replace(/\s+/g, ""), "VL22TST");
   assert.equal(realMot.test_date, "2026-08-27");
   assert.equal(realMot.expiry_date, "2027-08-26");
-  assert.equal(realMot.mot_test_number, undefined);
+  assert.equal(realMot.mot_test_number, "123456789012");
 
   const haven = parseDocumentText(
     "insurance_certificate",
@@ -201,6 +201,33 @@ test("synthetic parsers extract only printed fields and never invent missing val
   assert.equal(photocard.expiry_date, "2030-05-04");
   assert.equal(photocard.licence_number, "SAMPL903020A99AB");
   assert.equal(photocard.address, "1 TEST STREET, LONDON");
+
+  const splitPhotocard = parseDocumentText(
+    "driving_licence",
+    [
+      "UK DRIVING LICENCE",
+      "1. SAMPLE",
+      "2. MR ALEX",
+      "3. 02.03.1990 UNITED KINGDOM",
+      "4a. 04.05.2020",
+      "4b. 04.05.2030",
+      "5.",
+      "SAMPL903020A99AB 12",
+    ].join("\n")
+  );
+  assert.equal(splitPhotocard.licence_number, "SAMPL903020A99AB");
+
+  const licenceBeforeLabel = parseDocumentText(
+    "driving_licence",
+    [
+      "UK DRIVING LICENCE",
+      "4b. 04.05.2030",
+      "SAMPL903020A99AB 12",
+      "5.",
+      "7.",
+    ].join("\n")
+  );
+  assert.equal(licenceBeforeLabel.licence_number, "SAMPL903020A99AB");
 });
 
 test("V5C parser reads vehicle details and registered keeper as two separate parts", () => {
@@ -223,12 +250,26 @@ test("V5C parser reads vehicle details and registered keeper as two separate par
       "New UK address (house number, street name, town or city):",
     ].join("\n")
   );
-  assert.equal(v5c.vehicle_registration, "VL22 TST");
+  assert.equal(v5c.vehicle_registration?.replace(/\s+/g, ""), "VL22TST");
   assert.equal(v5c.vehicle_make, "Mercedes");
   assert.equal(v5c.vehicle_model, "E-Class");
   assert.equal(v5c.vehicle_colour, "BLACK");
   assert.equal(v5c.keeper_name, "ALEX SAMPLE");
   assert.equal(v5c.keeper_address, "1 TEST STREET, LONDON, TW8 0AT");
+
+  const keeperNoise = parseDocumentText(
+    "v5c_logbook",
+    [
+      "UNITED KINGDOM REGISTRATION CERTIFICATE",
+      "Registration number",
+      "NO08 RYS",
+      "Registered keeper",
+      "You must make sure that the name and address printed here is correct.",
+      "D.1: Make MERCEDES-BENZ",
+    ].join("\n")
+  );
+  assert.equal(keeperNoise.vehicle_registration, "N008RYS");
+  assert.equal(keeperNoise.vehicle_make, "MERCEDES-BENZ");
 
   const vehiclePage = parseDocumentText(
     "v5c_logbook",
@@ -272,17 +313,20 @@ test("licence parsers read month-name expiry dates from TfL and council certific
   assert.equal(phv.vehicle_make, "Mercedes");
 });
 
-test("MOT payloads sent to Admin omit the MOT test number", () => {
+test("MOT payloads sent to Admin keep the MOT test number", () => {
   assert.deepEqual(
     omitMotTestNumber({
       mot_test_number: "123456789012",
       vehicle_registration: "VL22TST",
     }),
-    { vehicle_registration: "VL22TST" }
+    {
+      mot_test_number: "123456789012",
+      vehicle_registration: "VL22TST",
+    }
   );
 });
 
-test("MOT review compares dates and registration, without the MOT test number", () => {
+test("MOT review compares dates, registration and MOT test number", () => {
   const compared = compareFieldLayers({
     documentType: "mot_certificate",
     declared: {
@@ -300,7 +344,7 @@ test("MOT review compares dates and registration, without the MOT test number", 
     confirmed: {},
     official: {},
   });
-  assert.equal(compared.some((field) => field.key === "mot_test_number"), false);
+  assert.equal(compared.some((field) => field.key === "mot_test_number"), true);
   assert.equal(compared.find((field) => field.key === "vehicle_registration")?.matchStatus, "match");
   assert.equal(compared.find((field) => field.key === "expiry_date")?.matchStatus, "match");
 });
@@ -335,6 +379,7 @@ test("declared values are not overwritten by comparison helpers", () => {
 test("licence authority text maps to TfL or council buckets without inventing a council", () => {
   assert.equal(normalizeLicenceAuthority("TfL"), "TfL");
   assert.equal(normalizeLicenceAuthority("licensed driver on the TfL website"), "TfL");
+  assert.equal(normalizeLicenceAuthority("Licensed London"), "TfL");
   assert.equal(normalizeLicenceAuthority("Hertsmere"), "Hertsmere");
   assert.equal(normalizeLicenceAuthority("Castle Point Borough Council"), "Castle Point");
   assert.equal(normalizeLicenceAuthority("Please note the following important"), "unclear");

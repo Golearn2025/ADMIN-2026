@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { X } from "lucide-react";
 import { useMessagesUnreadBadge } from "@/lib/features/communications";
+import { BrandLogo } from "@/components/brand/BrandLogo";
 import { bottomNavItems, navConfig } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -29,7 +30,7 @@ export function MobileNav({ open, onClose }: MobileNavProps) {
       />
       <aside className="fixed inset-y-0 left-0 z-50 flex w-[min(100vw-3rem,18rem)] flex-col border-r border-border bg-card shadow-xl lg:hidden">
         <div className="flex h-16 items-center justify-between border-b border-border px-4">
-          <span className="text-sm font-semibold text-primary">Admin</span>
+          <BrandLogo className="h-10 w-10 rounded-md" />
           <Button variant="ghost" size="icon" onClick={onClose} aria-label="Închide">
             <X className="h-5 w-5" />
           </Button>
