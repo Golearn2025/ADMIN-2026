@@ -15,6 +15,7 @@ const CATEGORY_QUEUE: Record<ExceptionCategory, AdminQueue> = {
   unknown_template: "SYSTEM_ISSUE",
   missing_page: "DRIVER_ACTION_REQUIRED",
   wrong_document: "DRIVER_ACTION_REQUIRED",
+  optional_supporting_document: "DRIVER_ACTION_REQUIRED",
   external_verification_required: "OFFICIAL_VERIFICATION_REQUIRED",
   insurance_coverage_unclear: "OFFICIAL_VERIFICATION_REQUIRED",
   missing_required_information: "ADMIN_REVIEW_REQUIRED",
@@ -47,6 +48,9 @@ export function dataCheckStatus(input: {
     return "System issue";
   }
   if (input.exceptions.some((item) => item.category === "wrong_document")) return "Wrong document";
+  if (input.exceptions.some((item) => item.category === "optional_supporting_document")) {
+    return "Optional supporting document";
+  }
   if (input.exceptions.some((item) => item.category === "contradiction_with_confirmed_value")) {
     return "Confirmed value conflict";
   }

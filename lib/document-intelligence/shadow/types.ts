@@ -23,6 +23,7 @@ export const EXCEPTION_CATEGORIES = [
   "contradiction_with_confirmed_value",
   "insurance_coverage_unclear",
   "external_verification_required",
+  "optional_supporting_document",
   "processing_failure",
 ] as const;
 
