@@ -120,6 +120,38 @@ export type DocumentComplianceRecord = {
   autoReviewStatus?: string | null;
   autoReviewReason?: string | null;
   identitySatisfiedByDrivingLicence?: boolean;
+  identityAlternativeEvidence?: {
+    evidenceSource: string;
+    verificationState: string;
+    reason: string;
+    autoApprove: false;
+    requestReplacement: false;
+  } | null;
+  supportingEvidenceReview?: {
+    kind: string;
+    evidenceSource: string;
+    verificationState: string;
+    reason: string;
+    autoAccept: false;
+    autoReject: false;
+    autoApprove: false;
+    requestReplacement: false;
+  } | null;
+  statusDimensions?: {
+    approval: string;
+    approvalLabel: string;
+    extraction: string;
+    extractionLabel: string;
+    verification: string;
+    verificationLabel: string;
+    operationalCompliance: {
+      source: "existing_document_assessment";
+      infersFromOcrCompleteness: false;
+      infersFromAdministratorApproval: false;
+      label: string;
+    };
+    listDataCheck: string;
+  } | null;
   vehicleContext?: {
     plate?: string | null;
     make?: string | null;
@@ -152,6 +184,40 @@ export type DocumentComplianceRecord = {
     keeperSectionNeedsReview: boolean;
     missingRequiredPages: boolean;
     discrepancies: Array<{ code: string; message: string; fieldKey: string | null }>;
+    comparison?: {
+      registration: {
+        declared: string | null;
+        v5c: string | null;
+        phv: string | null;
+        mot: string | null;
+        insurance: string | null;
+      };
+      make: {
+        declared: string | null;
+        v5c: string | null;
+        phv: string | null;
+        mot: string | null;
+      };
+      declaredModel: string | null;
+      extractedModel: string | null;
+      catalogueModel: string | null;
+      colour: {
+        declared: string | null;
+        v5c: string | null;
+        phv: string | null;
+      };
+      declaredYear: number | null;
+      manufactureYear: string | null;
+      firstRegistrationDate: string | null;
+      keeper: {
+        v5cNamePresent: boolean;
+        differsFromDriver: boolean;
+        addressPresent: boolean;
+        automaticFailure: false;
+      };
+      unavailableOcrIsNotConfirmedDiscrepancy: true;
+      silentOverwrite: false;
+    };
   } | null;
 };
 

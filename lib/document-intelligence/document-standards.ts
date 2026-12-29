@@ -255,7 +255,11 @@ export const DOCUMENT_STANDARDS: Record<StructuredDocumentType, DocumentStandard
     acceptedEvidence: ["utility bill", "bank letter", "council tax", "other accepted proof"],
     applicableAuthority: "n/a",
     expiryRequired: false,
-    verificationRequirements: ["Collect only identity and address evidence"],
+    verificationRequirements: [
+      "Collect only identity and address evidence",
+      "A photocard is not accepted or rejected solely because it is a photocard",
+      "Master Business Rules do not define a separate recency window for address evidence",
+    ],
     ocrTemplate: "address-generic",
     frontendDisplay: { title: "Proof of Address", subtitle: "Driver documentation", showAllFields: true, progressiveEvidence: true },
     reviewActions: REVIEW_ACTIONS,

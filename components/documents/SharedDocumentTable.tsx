@@ -6,10 +6,10 @@ import { DataTable, type DataTableColumn } from "@/components/table/data-table";
 import { DocumentThumbPreview } from "@/components/document-intelligence/DocumentThumbPreview";
 import { DocumentStatusBadge } from "@/components/documents/DocumentStatusBadge";
 import {
-  dataCheckLabel,
   documentLabel,
   expiryDisplay,
   keyInformation,
+  statusDimensionsFromRow,
 } from "@/lib/features/documents/document-display";
 import type { DocumentEntityType, FieldComparison, StructuredFields } from "@/lib/document-intelligence/types";
 
@@ -31,16 +31,59 @@ export type SharedDocumentRow = {
   fields?: FieldComparison[] | null;
   driverName?: string | null;
   driverCode?: string | null;
+  extractedAt?: string | null;
+  classificationMismatch?: boolean;
+  classifiedAs?: string | null;
+  adminConfirmed?: boolean;
+  officialStatus?: string | null;
 };
 
+function fieldsFromRow(row: SharedDocumentRow): FieldComparison[] | null {
+  if (row.fields?.length) return row.fields;
+  if (Array.isArray(row.identityFields)) return row.identityFields;
+  if (row.identityFields && !Array.isArray(row.identityFields)) {
+    return Object.entries(row.identityFields)
+      .filter(([, value]) => Boolean(value))
+      .map(([key, value]) => ({
+        key,
+        label: key,
+        declared: value,
+        extracted: value,
+        confirmed: null,
+        official: null,
+        matchStatus: "not_checked" as const,
+        operational: value,
+      }));
+  }
+  return null;
+}
+
 function dataCheckFromRow(row: SharedDocumentRow) {
-  if (row.fields?.length) return dataCheckLabel(null, row.fields);
-  const identity = row.identityFields;
-  if (!identity) return "OCR pending";
-  if (Array.isArray(identity)) return dataCheckLabel(null, identity);
-  const entries = Object.entries(identity).filter(([, value]) => Boolean(value));
-  if (!entries.length) return "OCR pending";
-  return "Saved";
+  const fields = fieldsFromRow(row);
+  const dimensions = statusDimensionsFromRow({
+    documentType: row.documentType,
+    status: row.status,
+    fileUrl: row.fileUrl,
+    expiryDate: row.expiryDate,
+    fields,
+    extractedAt: row.extractedAt,
+    classificationMismatch: row.classificationMismatch,
+    classifiedAs: row.classifiedAs,
+    adminConfirmed: row.adminConfirmed,
+    officialStatus: row.officialStatus,
+  });
+  return dimensions;
+}
+
+function DataCheckCell({ row }: { row: SharedDocumentRow }) {
+  const dimensions = dataCheckFromRow(row);
+  return (
+    <div className="space-y-0.5 text-xs text-muted-foreground">
+      <div className="font-medium text-foreground">{dimensions.listDataCheck}</div>
+      <div>Extraction: {dimensions.extractionLabel}</div>
+      <div>Verification: {dimensions.verificationLabel}</div>
+    </div>
+  );
 }
 
 export function documentRowNumber(page: number, pageSize: number, index: number) {
@@ -121,6 +164,7 @@ export function documentTableColumns(opts: {
                 motCertificateExpiry: row.motCertificateExpiry,
               })}
             </div>
+            <DataCheckCell row={row} />
           </div>
         </div>
       ),
@@ -181,8 +225,8 @@ export function documentTableColumns(opts: {
     {
       key: "check",
       header: "Data Check",
-      className: "hidden xl:table-cell",
-      cell: (row) => <span className="text-muted-foreground">{dataCheckFromRow(row)}</span>,
+      className: "hidden lg:table-cell",
+      cell: (row) => <DataCheckCell row={row} />,
     },
     {
       key: "actions",

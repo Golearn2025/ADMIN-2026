@@ -1,5 +1,9 @@
 import type { DocumentEntityType } from "./types";
 
+export function previewSessionKey(documentId?: string | null, fileUrl?: string | null) {
+  return `${documentId || "none"}:${fileUrl || "none"}`;
+}
+
 export function documentEntityType(doc: {
   driver_id?: string | null;
   vehicle_id?: string | null;

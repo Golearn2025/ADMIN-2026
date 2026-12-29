@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import {
   documentPreviewHref,
   isPdfPreview,
+  previewSessionKey,
 } from "@/lib/document-intelligence/preview-url";
 import type { DocumentEntityType } from "@/lib/document-intelligence/types";
 
@@ -27,6 +28,7 @@ export function DocumentPreview({
   const [rotation, setRotation] = useState(0);
   const [page, setPage] = useState(1);
   const [fullscreen, setFullscreen] = useState(false);
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const previewUrl = documentPreviewHref({
     entityType,
     documentId,
@@ -40,6 +42,7 @@ export function DocumentPreview({
       fileUrl,
       size: "full",
     }) || fileUrl;
+  const sessionKey = previewSessionKey(documentId, previewUrl);
 
   useEffect(() => {
     setFailed(false);
@@ -47,7 +50,8 @@ export function DocumentPreview({
     setRotation(0);
     setPage(1);
     setFullscreen(false);
-  }, [previewUrl]);
+    setLoadedKey(null);
+  }, [sessionKey]);
 
   if (!fileUrl || !previewUrl) {
     return (
@@ -59,9 +63,10 @@ export function DocumentPreview({
 
   const pdf = isPdfPreview(fileUrl, mimeType);
   const pdfSrc = `${fullUrl || fileUrl}#page=${page}`;
+  const loading = loadedKey !== sessionKey && !failed;
 
   const pane = (
-    <div className={`flex h-full min-h-[180px] flex-col gap-2 ${fullscreen ? "" : "lg:min-h-[420px]"}`}>
+    <div className={`flex h-full min-h-[240px] flex-col gap-2 ${fullscreen ? "" : "lg:min-h-[520px]"}`}>
       <div className="flex flex-wrap items-center gap-1">
         <Button type="button" size="sm" variant="outline" onClick={() => setZoom((value) => Math.min(3, value + 0.2))}>
           <ZoomIn className="h-4 w-4" />
@@ -90,9 +95,20 @@ export function DocumentPreview({
           </>
         )}
       </div>
-      <div className="flex min-h-[140px] flex-1 items-center justify-center overflow-auto rounded-lg border border-border bg-muted/20 lg:min-h-[360px]">
+      <div className="relative flex min-h-[220px] flex-1 items-center justify-center overflow-auto rounded-lg border border-border bg-muted/20 lg:min-h-[480px]">
+        {loading ? (
+          <div className="absolute inset-0 z-[1] flex items-center justify-center bg-background/80 text-sm text-muted-foreground">
+            Loading preview…
+          </div>
+        ) : null}
         {pdf ? (
-          <iframe title={title} src={pdfSrc} className={`w-full bg-background ${fullscreen ? "h-[85vh]" : "h-[26dvh] lg:h-[70vh]"}`} />
+          <iframe
+            key={sessionKey}
+            title={title}
+            src={pdfSrc}
+            className={`w-full bg-background ${fullscreen ? "h-[85vh]" : "h-[42dvh] lg:h-[78vh]"}`}
+            onLoad={() => setLoadedKey(sessionKey)}
+          />
         ) : failed ? (
           <div className="p-4 text-sm text-muted-foreground">
             This photo could not be shown in the review pane.
@@ -100,11 +116,16 @@ export function DocumentPreview({
         ) : (
           // eslint-disable-next-line @next/next/no-img-element
           <img
+            key={sessionKey}
             src={previewUrl}
             alt={title}
-            className={`w-full object-contain ${fullscreen ? "max-h-[85vh]" : "max-h-[26dvh] lg:max-h-[70vh]"}`}
+            className={`w-full object-contain ${fullscreen ? "max-h-[85vh]" : "max-h-[42dvh] lg:max-h-[78vh]"} ${loading ? "opacity-0" : "opacity-100"}`}
             style={{ transform: `scale(${zoom}) rotate(${rotation}deg)` }}
-            onError={() => setFailed(true)}
+            onLoad={() => setLoadedKey(sessionKey)}
+            onError={() => {
+              setFailed(true);
+              setLoadedKey(sessionKey);
+            }}
           />
         )}
       </div>

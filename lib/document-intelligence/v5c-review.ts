@@ -126,6 +126,43 @@ export function reviewV5cIdentity(input: {
   const identityKeys = ["vehicle_registration", "vehicle_make", "vehicle_model", "vehicle_colour", "first_registration_date", "fuel_type", "vin", "vehicle_variant"];
   const identityPresent = identityKeys.filter((key) => Boolean(input.v5c[key])).length;
 
+  const declaredCatalogue = derivedCommercialCategory(input.declared.make, input.declared.model);
+  const extractedCatalogue = derivedCommercialCategory(make, model);
+  const comparison = {
+    registration: {
+      declared: input.declared.plate ?? null,
+      v5c: registration,
+      phv: input.phv?.vehicle_registration ?? null,
+      mot: input.mot?.vehicle_registration ?? null,
+      insurance: input.insurance?.covered_vehicle_registrations ?? input.insurance?.vehicle_registration ?? null,
+    },
+    make: {
+      declared: input.declared.make ?? null,
+      v5c: make,
+      phv: input.phv?.vehicle_make ?? null,
+      mot: input.mot?.vehicle_make ?? null,
+    },
+    declaredModel: input.declared.model ?? null,
+    extractedModel: model,
+    catalogueModel: declaredCatalogue?.modelLabel ?? extractedCatalogue?.modelLabel ?? null,
+    colour: {
+      declared: input.declared.colour ?? null,
+      v5c: colour,
+      phv: input.phv?.vehicle_colour ?? null,
+    },
+    declaredYear: input.declared.year ?? null,
+    manufactureYear,
+    firstRegistrationDate: firstRegistration,
+    keeper: {
+      v5cNamePresent: Boolean(keeper),
+      differsFromDriver: keeperDiffers,
+      addressPresent: Boolean(input.v5c.keeper_address),
+      automaticFailure: false as const,
+    },
+    unavailableOcrIsNotConfirmedDiscrepancy: true as const,
+    silentOverwrite: false as const,
+  };
+
   return {
     derivedCategory: catalogue,
     declaredYear: input.declared.year ?? null,
@@ -142,5 +179,6 @@ export function reviewV5cIdentity(input: {
     keeperSectionNeedsReview: !keeper || !input.v5c.keeper_address,
     missingRequiredPages: !registration || !make || !keeper,
     discrepancies,
+    comparison,
   };
 }

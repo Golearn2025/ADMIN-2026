@@ -716,6 +716,11 @@ export function DriverDocumentsTab({
       motTestDate: record?.motDue?.testDate,
       motCertificateExpiry: record?.motDue?.certificateExpiry,
       motOperatorDue: record?.motDue?.complianceDue || record?.motDue?.operatorDue,
+      extractedAt: record?.extractedAt,
+      classificationMismatch: record?.classificationMismatch,
+      classifiedAs: record?.classifiedAs,
+      adminConfirmed: record?.adminConfirmed,
+      officialStatus: record?.officialStatus,
     };
   };
 

@@ -9,6 +9,10 @@ import { formatUkDate, londonTodayIso } from "@/lib/utils/uk-date";
 import type { DocumentComplianceRecord, FieldComparison, StructuredFields } from "@/lib/document-intelligence/types";
 import { compareFieldLayers } from "@/lib/document-intelligence/comparison";
 import { emptyFieldsForType } from "@/lib/document-intelligence/field-catalog";
+import {
+  resolveDocumentStatusDimensions,
+  type StatusDimensionInput,
+} from "@/lib/document-intelligence/document-status-dimensions";
 
 export const DOCUMENT_LABELS: Record<string, string> = {
   profile_photo: "Profile Photo",
@@ -82,6 +86,10 @@ export function fieldText(
   }
   const value = fields[key];
   return value?.trim() || null;
+}
+
+export function statusDimensionsFromRow(input: StatusDimensionInput) {
+  return resolveDocumentStatusDimensions(input);
 }
 
 function joinParts(parts: Array<string | null | undefined>) {
@@ -216,36 +224,59 @@ export function expiryDisplay(input: {
 }
 
 export function documentStatusLabel(status: string | null | undefined, expiryDate?: string | null) {
-  if (!status || status === "missing") return "Missing";
+  if (!status || status === "missing") return "Not provided";
+  if (status === "replacement_requested") return "Replacement requested";
   if (status === "rejected") return "Rejected";
   if (status === "expired" || (expiryDate && expiryDate < londonTodayIso())) return "Expired";
   if (status === "approved") return "Approved";
-  if (status === "pending") return "Needs review";
+  if (status === "pending") return "Pending review";
   return status;
 }
 
 export function documentStatusTone(label: string): "success" | "warning" | "error" | "neutral" {
   if (label === "Approved") return "success";
-  if (label === "Needs review") return "warning";
-  if (label === "Missing") return "neutral";
+  if (label === "Pending review" || label === "Needs review") return "warning";
+  if (label === "Not provided" || label === "Missing") return "neutral";
   return "error";
 }
 
-export function dataCheckLabel(record?: DocumentComplianceRecord | null, fields?: FieldComparison[] | null) {
-  const list = fields || record?.fields || [];
-  if (!list.length) return "—";
-  if (list.some((field) => field.matchStatus === "mismatch")) return "Mismatch";
-  if (list.some((field) => field.matchStatus === "missing" || (!field.declared && !field.confirmed && !field.extracted))) {
-    return "Incomplete";
-  }
-  if (list.some((field) => field.confirmed)) return "Confirmed";
-  if (list.some((field) => field.extracted && !field.confirmed)) return "OCR only";
-  return "Saved";
+export function dataCheckLabel(
+  record?: DocumentComplianceRecord | StatusDimensionInput | null,
+  fields?: FieldComparison[] | null
+) {
+  const input: StatusDimensionInput = {
+    documentType: record && "documentType" in record ? record.documentType : "",
+    status: record && "status" in record ? record.status : null,
+    fileUrl: record && "fileUrl" in record ? record.fileUrl : null,
+    expiryDate:
+      record && "declaredExpiry" in record
+        ? record.declaredExpiry
+        : record && "expiryDate" in record
+          ? record.expiryDate
+          : null,
+    fields: fields || (record && "fields" in record ? record.fields : null),
+    extractedAt: record && "extractedAt" in record ? record.extractedAt : null,
+    classificationMismatch: record && "classificationMismatch" in record ? record.classificationMismatch : undefined,
+    classifiedAs: record && "classifiedAs" in record ? record.classifiedAs : null,
+    adminConfirmed: record && "adminConfirmed" in record ? record.adminConfirmed : undefined,
+    officialStatus: record && "officialStatus" in record ? record.officialStatus : null,
+    motDue: record && "motDue" in record ? record.motDue : null,
+  };
+  if (!input.documentType && !(fields || []).length) return "—";
+  return resolveDocumentStatusDimensions(input).listDataCheck;
 }
 
 export function needsReview(status: string | null | undefined, expiryDate?: string | null) {
   const label = documentStatusLabel(status, expiryDate);
-  return label === "Needs review" || label === "Rejected" || label === "Expired" || label === "Missing";
+  return (
+    label === "Pending review" ||
+    label === "Needs review" ||
+    label === "Rejected" ||
+    label === "Replacement requested" ||
+    label === "Expired" ||
+    label === "Not provided" ||
+    label === "Missing"
+  );
 }
 
 export function fallbackComplianceRecord(input: {
@@ -258,6 +289,13 @@ export function fallbackComplianceRecord(input: {
   fileUrl?: string | null;
   expiryDate?: string | null;
 }): DocumentComplianceRecord {
+  const fields = compareFieldLayers({
+    documentType: input.documentType,
+    declared: emptyFieldsForType(input.documentType),
+    extracted: emptyFieldsForType(input.documentType),
+    confirmed: emptyFieldsForType(input.documentType),
+    official: emptyFieldsForType(input.documentType),
+  });
   return {
     entityType: input.entityType,
     documentId: input.documentId,
@@ -268,13 +306,7 @@ export function fallbackComplianceRecord(input: {
     fileUrl: input.fileUrl ?? null,
     mimeType: null,
     declaredExpiry: input.expiryDate ?? null,
-    fields: compareFieldLayers({
-      documentType: input.documentType,
-      declared: emptyFieldsForType(input.documentType),
-      extracted: emptyFieldsForType(input.documentType),
-      confirmed: emptyFieldsForType(input.documentType),
-      official: emptyFieldsForType(input.documentType),
-    }),
+    fields,
     adminConfirmed: false,
     confirmedAt: null,
     officialStatus: null,
@@ -282,5 +314,12 @@ export function fallbackComplianceRecord(input: {
     extractedAt: null,
     sourceDocumentId: null,
     ocrConfidence: null,
+    statusDimensions: resolveDocumentStatusDimensions({
+      documentType: input.documentType,
+      status: input.status,
+      fileUrl: input.fileUrl,
+      expiryDate: input.expiryDate,
+      fields,
+    }),
   };
 }

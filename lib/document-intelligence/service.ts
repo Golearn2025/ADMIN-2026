@@ -65,6 +65,12 @@ import { bestRecordField, resolveMotOperatorDue } from "@/lib/compliance/mot-due
 import { VEHICLE_COLOR_LABELS } from "@/lib/vehicles/colors";
 import { VEHICLE_MODELS } from "@/lib/vehicles/catalog";
 import { derivedCommercialCategory, reviewV5cIdentity } from "./v5c-review";
+import { resolveDocumentStatusDimensions } from "./document-status-dimensions";
+import {
+  identityAlternativeEvidenceReview,
+  reviewOptionalSupportingEvidence,
+  reviewProofOfAddressEvidence,
+} from "./supporting-evidence";
 
 function asFields(value: unknown, documentType: string): StructuredFields {
   const empty = emptyFieldsForType(documentType);
@@ -244,7 +250,27 @@ function attachPhase3ReviewContext(
   const drivingLicence = documents.find((item) => item.documentType === "driving_licence" && item.fileUrl);
   for (const record of documents) {
     if (record.documentType === "proof_of_identity") {
-      record.identitySatisfiedByDrivingLicence = Boolean(drivingLicence) && !record.fileUrl;
+      record.identitySatisfiedByDrivingLicence = Boolean(drivingLicence?.fileUrl);
+      const alternative = identityAlternativeEvidenceReview({
+        identity: record,
+        drivingLicence,
+      });
+      record.identityAlternativeEvidence = alternative
+        ? {
+            evidenceSource: alternative.evidenceSource,
+            verificationState: alternative.verificationState,
+            reason: alternative.reason,
+            autoApprove: false,
+            requestReplacement: false,
+          }
+        : null;
+    }
+    if (record.documentType === "proof_of_address") {
+      const addressReview = reviewProofOfAddressEvidence({ record });
+      record.supportingEvidenceReview = addressReview;
+    }
+    if (record.documentType === "electronic_counterpart" || record.documentType === "hire_agreement") {
+      record.supportingEvidenceReview = reviewOptionalSupportingEvidence({ record });
     }
     const vehicle = vehicles.find((item) => item.id === record.vehicleId);
     const catalogModel = vehicle?.model_id ? VEHICLE_MODELS.find((item) => item.id === vehicle.model_id) : null;
@@ -282,6 +308,21 @@ function attachPhase3ReviewContext(
       mot: recordFieldMap(mot),
       insurance: recordFieldMap(insurance),
       driverName,
+    });
+  }
+  for (const record of documents) {
+    record.statusDimensions = resolveDocumentStatusDimensions({
+      documentType: record.documentType,
+      status: record.status,
+      fileUrl: record.fileUrl,
+      expiryDate: record.declaredExpiry,
+      fields: record.fields,
+      extractedAt: record.extractedAt,
+      classificationMismatch: record.classificationMismatch,
+      classifiedAs: record.classifiedAs,
+      adminConfirmed: record.adminConfirmed,
+      officialStatus: record.officialStatus,
+      motDue: record.motDue,
     });
   }
 }

@@ -1,11 +1,13 @@
 # 22 — Implementation tracking
 
-**Fază curentă:** 3 — Document Standards & Complete Admin Frontend  
+**Fază curentă:** 3B — Admin usability and document status corrections  
 **Status Faza 1:** LOCAL ACCEPTED, cu limitări; producția nu este finalizată  
 **Status Faza 2:** LOCAL ACCEPTED, cu limitări; producția nu este finalizată  
 **Status Faza 3:** implementare locală, netrimisă în producție  
+**Status Faza 3B:** implementare locală, review vizual blocat de ecranul Mac  
 **Checkpoint Faza 1 Admin:** `06b471a`  
 **Checkpoint Faza 2 Admin:** `049fee9`  
+**Checkpoint Faza 3 Admin:** `81c305d`  
 **Diff Driver App Faza 1:** `24-phase-1-driver-app-diff.md`  
 **Producție:** nemodificată
 
@@ -20,6 +22,7 @@ VL-DEC-001 … VL-DEC-020: **APPROVED** la 28/12/2026. Vezi `16-business-decisio
 | 1 Vehicle Age & Catalogue | LOCAL ACCEPTED | Limitări și dependențe deschise mai jos |
 | 2 Single Source of Truth & OCR | LOCAL ACCEPTED | Resolver unic, citiri/scrieri unificate, dry-run import |
 | 3 Document Standards & Admin | LOCAL COMPLETE, awaiting review | 12 scheme, review unificat, clasificare 137 OCR goale |
+| 3B Admin usability & status | LOCAL COMPLETE, visual recapture pending | Dimensiuni de status, identity/address/optional evidence, V5C comparison |
 | 4 Driver Profile & Onboarding | NOT STARTED | |
 | 5 Compliance & Activation | NOT STARTED | |
 | 6 Job Eligibility & Dispatch | NOT STARTED | Compatibilitatea 7 Series/i7 rămâne aici, plus coordonare Cristi pentru booking ids |

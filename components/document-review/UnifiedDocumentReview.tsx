@@ -12,6 +12,7 @@ import { fieldsForDocumentType } from "@/lib/document-intelligence/field-catalog
 import { isStructuredDocumentType } from "@/lib/document-intelligence/field-catalog";
 import { fieldReviewState, sourceLabel } from "@/lib/document-intelligence/field-review-state";
 import { standardForDocumentType } from "@/lib/document-intelligence/document-standards";
+import { fieldRequirement, resolveDocumentStatusDimensions } from "@/lib/document-intelligence/document-status-dimensions";
 import type { DocumentComplianceRecord, FieldComparison } from "@/lib/document-intelligence/types";
 import { LICENCE_AUTHORITIES } from "@/lib/features/drivers/licence-authorities";
 import { documentLabel, documentHasExpiry } from "@/lib/features/documents/document-display";
@@ -90,6 +91,19 @@ export function UnifiedDocumentReview({
   const [rejectReason, setRejectReason] = useState("");
 
   const structured = isStructuredDocumentType(record.documentType);
+  const dimensions = record.statusDimensions || resolveDocumentStatusDimensions({
+    documentType: record.documentType,
+    status: record.status,
+    fileUrl: record.fileUrl,
+    expiryDate: record.declaredExpiry,
+    fields: record.fields,
+    extractedAt: record.extractedAt,
+    classificationMismatch: record.classificationMismatch,
+    classifiedAs: record.classifiedAs,
+    adminConfirmed: record.adminConfirmed,
+    officialStatus: record.officialStatus,
+    motDue: record.motDue,
+  });
   const index = queue.findIndex(
     (item) =>
       item.documentType === record.documentType &&
@@ -306,6 +320,7 @@ export function UnifiedDocumentReview({
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden lg:grid lg:grid-cols-[55%_45%]">
           <div className="max-h-[34dvh] min-h-0 shrink-0 overflow-auto border-b border-border p-3 lg:max-h-none lg:border-b-0 lg:border-r lg:p-4">
             <DocumentPreview
+              key={`${record.documentType}:${record.documentId || "none"}:${record.fileUrl || "none"}`}
               fileUrl={record.fileUrl}
               mimeType={record.mimeType}
               title={documentLabel(record.documentType)}
@@ -340,10 +355,39 @@ export function UnifiedDocumentReview({
                         ? "Operator documentation"
                         : "Driver documentation"}
                     {standardForDocumentType(record.documentType)?.requirement === "optional" ? " · Optional" : ""}
-                    {record.identitySatisfiedByDrivingLicence
-                      ? " · UK photocard driving licence can satisfy identity without a duplicate upload"
-                      : ""}
                   </p>
+                ) : null}
+                <div className="grid gap-2 rounded-md border border-border p-3 text-xs sm:grid-cols-2">
+                  <p>Approval: {dimensions.approvalLabel}</p>
+                  <p>Extraction: {dimensions.extractionLabel}</p>
+                  <p>Verification: {dimensions.verificationLabel}</p>
+                  <p>Operational compliance: {dimensions.operationalCompliance.label}</p>
+                </div>
+                {record.identityAlternativeEvidence ? (
+                  <div className="rounded-md border border-border p-3 text-sm">
+                    <p>{record.identityAlternativeEvidence.reason}</p>
+                    <p className="text-xs text-muted-foreground">
+                      Evidence source: {record.identityAlternativeEvidence.evidenceSource}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      Verification: {record.identityAlternativeEvidence.verificationState}
+                    </p>
+                  </div>
+                ) : record.identitySatisfiedByDrivingLicence ? (
+                  <p className="text-sm">
+                    UK photocard driving licence can satisfy identity without a duplicate upload. Identity is not automatically approved.
+                  </p>
+                ) : null}
+                {record.supportingEvidenceReview ? (
+                  <div className="rounded-md border border-border p-3 text-sm">
+                    <p>{record.supportingEvidenceReview.reason}</p>
+                    <p className="text-xs text-muted-foreground">
+                      Evidence source: {record.supportingEvidenceReview.evidenceSource}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      Verification: {record.supportingEvidenceReview.verificationState}
+                    </p>
+                  </div>
                 ) : null}
                 {record.documentType === "mot_certificate" ? (
                   <div className="rounded-md border border-border p-3 text-sm">
@@ -390,6 +434,72 @@ export function UnifiedDocumentReview({
                         {item.message}
                       </p>
                     ))}
+                    {record.v5cReview?.comparison ? (
+                      <div className="mt-2 overflow-x-auto">
+                        <table className="w-full min-w-[420px] text-xs">
+                          <thead>
+                            <tr className="border-b border-border text-left">
+                              <th className="py-1 pr-2">Check</th>
+                              <th className="py-1 pr-2">Declared</th>
+                              <th className="py-1 pr-2">V5C</th>
+                              <th className="py-1 pr-2">Catalogue</th>
+                              <th className="py-1 pr-2">PHV</th>
+                              <th className="py-1 pr-2">MOT</th>
+                              <th className="py-1">Insurance</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            <tr className="border-b border-border/50">
+                              <td className="py-1 pr-2">Registration</td>
+                              <td className="py-1 pr-2">{record.v5cReview.comparison.registration.declared || "—"}</td>
+                              <td className="py-1 pr-2">{record.v5cReview.comparison.registration.v5c || "—"}</td>
+                              <td className="py-1 pr-2">—</td>
+                              <td className="py-1 pr-2">{record.v5cReview.comparison.registration.phv || "—"}</td>
+                              <td className="py-1 pr-2">{record.v5cReview.comparison.registration.mot || "—"}</td>
+                              <td className="py-1">{record.v5cReview.comparison.registration.insurance || "—"}</td>
+                            </tr>
+                            <tr className="border-b border-border/50">
+                              <td className="py-1 pr-2">Make</td>
+                              <td className="py-1 pr-2">{record.v5cReview.comparison.make.declared || "—"}</td>
+                              <td className="py-1 pr-2">{record.v5cReview.comparison.make.v5c || "—"}</td>
+                              <td className="py-1 pr-2">—</td>
+                              <td className="py-1 pr-2">{record.v5cReview.comparison.make.phv || "—"}</td>
+                              <td className="py-1 pr-2">{record.v5cReview.comparison.make.mot || "—"}</td>
+                              <td className="py-1">—</td>
+                            </tr>
+                            <tr className="border-b border-border/50">
+                              <td className="py-1 pr-2">Model</td>
+                              <td className="py-1 pr-2">{record.v5cReview.comparison.declaredModel || "—"}</td>
+                              <td className="py-1 pr-2">{record.v5cReview.comparison.extractedModel || "—"}</td>
+                              <td className="py-1 pr-2">{record.v5cReview.comparison.catalogueModel || "—"}</td>
+                              <td className="py-1 pr-2">—</td>
+                              <td className="py-1 pr-2">—</td>
+                              <td className="py-1">—</td>
+                            </tr>
+                            <tr className="border-b border-border/50">
+                              <td className="py-1 pr-2">Colour</td>
+                              <td className="py-1 pr-2">{record.v5cReview.comparison.colour.declared || "—"}</td>
+                              <td className="py-1 pr-2">{record.v5cReview.comparison.colour.v5c || "—"}</td>
+                              <td className="py-1 pr-2">—</td>
+                              <td className="py-1 pr-2">{record.v5cReview.comparison.colour.phv || "—"}</td>
+                              <td className="py-1 pr-2">—</td>
+                              <td className="py-1">—</td>
+                            </tr>
+                            <tr>
+                              <td className="py-1 pr-2">Year</td>
+                              <td className="py-1 pr-2">Declared {record.v5cReview.comparison.declaredYear ?? "—"}</td>
+                              <td className="py-1 pr-2">Manufacture {record.v5cReview.comparison.manufactureYear || "—"}</td>
+                              <td className="py-1 pr-2" colSpan={4}>
+                                First registration {record.v5cReview.comparison.firstRegistrationDate || "—"} · distinct from manufacture year
+                              </td>
+                            </tr>
+                          </tbody>
+                        </table>
+                        <p className="mt-2 text-xs text-muted-foreground">
+                          Declared model, extracted model and catalogue model are shown separately. Registered vehicle model and commercial category are not overwritten silently. Unavailable OCR fields are not confirmed discrepancies. Keeper differences stay separate from vehicle identity.
+                        </p>
+                      </div>
+                    ) : null}
                   </div>
                 ) : null}
                 {record.documentType === "insurance_certificate" ? (
@@ -411,10 +521,22 @@ export function UnifiedDocumentReview({
                         const kind = fieldKind(record.documentType, field.key);
                         const state = field.reviewState || fieldReviewState(field, { notApplicable: field.notApplicable });
                         const operational = field.operational || field.confirmed || null;
+                        const requirement = fieldRequirement(record.documentType, field.key);
                         return (
                           <Fragment key={field.key}>
-                            <tr className="border-b border-border/60 align-top">
-                              <td className="py-2 pr-3 font-medium">{fieldLabel(record.documentType, field)}</td>
+                            <tr className={`border-b border-border/60 align-top ${state === "MISMATCH" || field.conflict ? "bg-destructive/5" : ""}`}>
+                              <td className="py-2 pr-3 font-medium">
+                                {fieldLabel(record.documentType, field)}
+                                <div className="text-[11px] font-normal uppercase tracking-wide text-muted-foreground">
+                                  {requirement === "critical"
+                                    ? "Operationally critical"
+                                    : requirement === "required"
+                                      ? "Required"
+                                      : requirement === "authority_conditional"
+                                        ? "Authority-specific"
+                                        : "Optional"}
+                                </div>
+                              </td>
                               <td className="py-2 pr-3">
                                 {state === "NOT_APPLICABLE"
                                   ? "Not applicable"
@@ -423,8 +545,22 @@ export function UnifiedDocumentReview({
                                     : field.proposal
                                       ? "OCR proposal only"
                                       : "—"}
+                                <div className="text-xs text-muted-foreground">
+                                  Source: {sourceLabel(field.operationalSource)}
+                                </div>
+                                {field.confirmedByAdmin && field.confirmed ? (
+                                  <div className="text-xs text-emerald-700">Administrator confirmed</div>
+                                ) : null}
                                 {field.declared && !field.confirmedByAdmin ? (
                                   <div className="text-xs text-muted-foreground">Declared, not administrator-confirmed</div>
+                                ) : null}
+                                {state === "MISMATCH" || field.conflict ? (
+                                  <div className="text-xs text-destructive">
+                                    {field.mismatchReason || "Conflicting evidence"}
+                                  </div>
+                                ) : null}
+                                {requirement === "optional" && state === "MISSING" ? (
+                                  <div className="text-xs text-muted-foreground">Optional field missing. This is not an operational failure.</div>
                                 ) : null}
                               </td>
                               <td className="py-2">
