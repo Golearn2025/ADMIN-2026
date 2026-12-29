@@ -1,7 +1,7 @@
 "use client";
 
 import { DocumentStatusBadge } from "@/components/documents/DocumentStatusBadge";
-import { documentLabel } from "@/lib/features/documents/document-display";
+import { dataCheckLabel, documentLabel } from "@/lib/features/documents/document-display";
 import { documentPreviewHref } from "@/lib/document-intelligence/preview-url";
 import type { SharedDocumentRow } from "@/components/documents/SharedDocumentTable";
 
@@ -40,8 +40,14 @@ export function VehiclePhotoGallery({
                   className="absolute inset-0 h-full w-full object-contain"
                 />
               ) : (
-                <span className="absolute inset-0 flex items-center justify-center text-xs text-muted-foreground">
-                  Missing
+                <span className="absolute inset-0 flex items-center justify-center px-2 text-center text-xs text-muted-foreground">
+                  {dataCheckLabel({
+                    documentType: row.documentType,
+                    status: row.status,
+                    fileUrl: row.fileUrl,
+                    expiryDate: row.expiryDate,
+                    fields: row.fields,
+                  })}
                 </span>
               )}
             </div>

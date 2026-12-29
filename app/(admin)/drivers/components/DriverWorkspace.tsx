@@ -171,7 +171,7 @@ export function DriverWorkspace({
         {/* Hero Section */}
         <DriverDetailHeader driver={driver} onRefresh={onRefresh} />
 
-      {/* Documents Summary — driver + car papers; car photos optional */}
+      {/* Documents Summary — driver + car papers; vehicle photographs required separately */}
       {documentsSummary && (
         <CompactDocumentsSummary
           totalRequired={documentsSummary.totalRequired}

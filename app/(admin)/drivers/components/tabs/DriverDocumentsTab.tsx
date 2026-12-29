@@ -741,8 +741,9 @@ export function DriverDocumentsTab({
     REQUIRED_VEHICLE_PAPER_TYPES.length * Math.max(sortedVehicles.length, 1);
   const optional =
     OPTIONAL_DRIVER_DOCUMENT_TYPES.size +
-    REQUIRED_VEHICLE_PHOTO_TYPES.length * Math.max(sortedVehicles.length, 0) +
     (vehicleDocuments.some((doc) => doc.document_type === "hire_agreement") ? 1 : 0);
+  const requiredPhotographs =
+    1 + REQUIRED_VEHICLE_PHOTO_TYPES.length * Math.max(sortedVehicles.length, 0);
 
   return (
     <div className="space-y-5">
@@ -751,6 +752,7 @@ export function DriverDocumentsTab({
           total: driverRows.length + vehicleRows.length + photoRows.length,
           mandatory,
           optional,
+          requiredPhotographs,
           profilePhoto: profilePhotoUrl ? profilePhotoStatus : "missing",
         }}
         driverRows={driverRows}

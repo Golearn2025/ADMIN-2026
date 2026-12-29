@@ -29,6 +29,7 @@ export function DocumentDossier({
     mandatory: number;
     optional: number;
     profilePhoto: string;
+    requiredPhotographs?: number;
   };
   driverRows: SharedDocumentRow[];
   vehicleRows: SharedDocumentRow[];
@@ -47,6 +48,7 @@ export function DocumentDossier({
         <span>Total {counts.total}</span>
         <span>Mandatory {counts.mandatory}</span>
         <span>Optional {counts.optional}</span>
+        <span>Required photographs {counts.requiredPhotographs ?? "—"}</span>
         <span>Profile photo {counts.profilePhoto}</span>
       </div>
 
@@ -108,7 +110,7 @@ export function DocumentDossier({
 
       <section className="overflow-hidden rounded-lg border border-border bg-card">
         <div className="border-b border-border px-3 py-2">
-          <h2 className="text-sm font-semibold">Vehicle Photos</h2>
+          <h2 className="text-sm font-semibold">Required vehicle photographs</h2>
         </div>
         {vehicles.length === 0 ? (
           <p className="p-4 text-sm text-muted-foreground">No vehicles on this driver.</p>

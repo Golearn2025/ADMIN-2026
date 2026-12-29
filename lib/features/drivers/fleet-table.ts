@@ -1,10 +1,7 @@
 import { readableLicenceAuthority } from "@/lib/document-intelligence/authority";
 import { londonDatePlusDays, londonTodayIso } from "@/lib/utils/uk-date";
 import { getDriverAccountStatus } from "./account-status";
-import {
-  OPTIONAL_DRIVER_DOCUMENT_TYPES,
-  VEHICLE_PHOTO_LABELS,
-} from "./compliance.utils";
+import { OPTIONAL_DRIVER_DOCUMENT_TYPES } from "./compliance.utils";
 import type { Driver, ProfilePhotoStatus } from "./drivers.types";
 
 export const FLEET_DOCUMENT_POSITIONS = [
@@ -162,7 +159,7 @@ export function buildDocumentSummary(input: {
   const expiryDates: string[] = [];
 
   for (const type of FLEET_DOCUMENT_POSITIONS) {
-    const optional = OPTIONAL_DRIVER_DOCUMENT_TYPES.has(type) || type in VEHICLE_PHOTO_LABELS;
+    const optional = OPTIONAL_DRIVER_DOCUMENT_TYPES.has(type);
     const isExempt = type === "mot_certificate" && input.motExempt;
     const doc = driverByType.get(type) || vehicleByType.get(type);
     const label = DOCUMENT_LABELS[type] || type;

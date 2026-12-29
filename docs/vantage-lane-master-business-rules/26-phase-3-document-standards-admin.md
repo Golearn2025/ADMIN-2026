@@ -45,7 +45,7 @@ Confirmările live din producție sunt **263**, nu 262. Orice import viitor treb
 
 ## 2. Standarde versionate
 
-Configurația comună este `lib/document-intelligence/document-standards.ts`, versiunea `2026-12-28.phase3.v1`.
+Configurația comună este `lib/document-intelligence/document-standards.ts`. Versiunea Fazei 3 a fost `2026-12-28.phase3.v1`. Corecțiile finale de acceptanță au ridicat-o la `2026-12-29.phase3.v2`.
 
 Fiecare standard definește obligativitate, aplicabilitate condiționată, câmpuri obligatorii/opționale/critice, pagini, dovezi acceptate, autoritate, expirare, verificare, template OCR, afișare frontend, acțiuni de review și ghid de upload. Imaginile specimen nu au fost generate.
 

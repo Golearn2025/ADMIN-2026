@@ -29,7 +29,7 @@ Aceleași etichete sunt folosite în Driver Profile, Documents Centre și Fleet 
 
 ## 3. Câmpuri obligatorii și opționale
 
-Standardele versionate rămân `2026-12-28.phase3.v1`, cu note de review pentru Proof of Address.
+Standardele Fazei 3B au rămas `2026-12-28.phase3.v1`, cu note de review pentru Proof of Address. Corecțiile finale de acceptanță au ridicat versiunea la `2026-12-29.phase3.v2`.
 
 - kilometrajul MOT lipsa nu invalidează MOT
 - colour, capacity, grant date și restrictions PHV rămân NOT APPLICABLE când autoritatea nu le tipărește
@@ -79,7 +79,7 @@ Review-ul arată declared, V5C, catalogue, PHV, MOT și insurance. Modelul decla
 
 ## 9. Verificare vizuală
 
-Capturile CASE-DRV-001 nu au putut fi refăcute în această sesiune: ecranul Mac era blocat, iar browserul agent era pe pagina de login. Implementarea și testele au continuat. Producția nu a fost modificată.
+Capturile CASE-DRV-001 din sesiunea 3B au fost blocate de ecranul Mac. Recaptura finală sanitizată este în `phase-3-final-visual-review/`. Producția nu a fost modificată.
 
 ## 10. Producție
 

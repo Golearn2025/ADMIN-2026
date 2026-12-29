@@ -1,6 +1,7 @@
 import {
   REQUIRED_DRIVER_DOC_TYPES,
   REQUIRED_VEHICLE_PAPER_TYPES,
+  REQUIRED_VEHICLE_PHOTO_TYPES,
 } from "@/lib/features/drivers/compliance.utils";
 
 type QueryClient = {
@@ -30,7 +31,11 @@ export async function listMissingDocumentRows(
   const [{ data: drivers }, { data: vehicles }, { data: driverDocs }, { data: vehicleDocs }] =
     await Promise.all([
       driverIds.length
-        ? client.from("drivers").select("id, first_name, last_name, phone").in("id", driverIds).is("deleted_at", null)
+        ? client
+            .from("drivers")
+            .select("id, first_name, last_name, phone, profile_photo_url")
+            .in("id", driverIds)
+            .is("deleted_at", null)
         : Promise.resolve({ data: [] }),
       vehicleIds.length
         ? client
@@ -47,11 +52,12 @@ export async function listMissingDocumentRows(
         : Promise.resolve({ data: [] }),
     ]);
 
-  const driverName = new Map<string, { name: string; phone: string | null }>();
+  const driverName = new Map<string, { name: string; phone: string | null; profilePhotoUrl: string | null }>();
   for (const driver of drivers || []) {
     driverName.set(driver.id, {
       name: `${driver.first_name || ""} ${driver.last_name || ""}`.trim() || "Driver",
       phone: driver.phone || null,
+      profilePhotoUrl: driver.profile_photo_url || null,
     });
   }
 
@@ -65,6 +71,20 @@ export async function listMissingDocumentRows(
   const rows: MissingDocumentRow[] = [];
   for (const driver of drivers || []) {
     const contact = driverName.get(driver.id);
+    if (!contact?.profilePhotoUrl) {
+      rows.push({
+        id: `missing-driver-${driver.id}-profile_photo`,
+        driver_id: driver.id,
+        vehicle_id: null,
+        document_type: "profile_photo",
+        status: "missing",
+        expiry_date: null,
+        entity_type: "driver_document",
+        driver_name: contact?.name || null,
+        driver_phone: contact?.phone || null,
+        vehicle_plate: null,
+      });
+    }
     for (const type of REQUIRED_DRIVER_DOC_TYPES) {
       if (presentDriver.has(`${driver.id}:${type}`)) continue;
       rows.push({
@@ -84,7 +104,7 @@ export async function listMissingDocumentRows(
 
   for (const vehicle of vehicles || []) {
     const contact = vehicle.driver_id ? driverName.get(vehicle.driver_id) : null;
-    for (const type of REQUIRED_VEHICLE_PAPER_TYPES) {
+    for (const type of [...REQUIRED_VEHICLE_PAPER_TYPES, ...REQUIRED_VEHICLE_PHOTO_TYPES]) {
       if (presentVehicle.has(`${vehicle.id}:${type}`)) continue;
       rows.push({
         id: `missing-vehicle-${vehicle.id}-${type}`,

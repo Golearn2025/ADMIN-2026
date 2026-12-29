@@ -9,6 +9,10 @@ import {
 } from "@/lib/auth/document-staff";
 import { mergeDocumentIdentityFields } from "@/lib/document-intelligence/document-identity";
 import {
+  chunkDocumentIds,
+  resolveListDocumentStatus,
+} from "@/lib/document-intelligence/list-document-status";
+import {
   documentMatchesSearch,
   listMissingDocumentRows,
 } from "@/lib/document-intelligence/missing-documents";
@@ -109,8 +113,21 @@ export async function GET(request: NextRequest) {
       if (entityType === "vehicle") missing = missing.filter((row) => row.entity_type === "vehicle_document");
       if (documentType) missing = missing.filter((row) => row.document_type === documentType);
       if (q) missing = missing.filter((row) => documentMatchesSearch(row, q));
+      const missingDocuments = missing.slice(from, from + pageSize).map((row) => {
+        const listStatus = resolveListDocumentStatus({
+          documentType: row.document_type,
+          status: "missing",
+          fileUrl: null,
+        });
+        return {
+          ...row,
+          file_url: null,
+          fields: listStatus.fields,
+          status_dimensions: listStatus.dimensions,
+        };
+      });
       return NextResponse.json({
-        documents: missing.slice(from, from + pageSize),
+        documents: missingDocuments,
         total: missing.length,
         page,
         pageSize,
@@ -387,56 +404,103 @@ export async function GET(request: NextRequest) {
     const identityByDocumentId: Record<string, StructuredFields> = {};
     const ocrByDocumentId: Record<string, StructuredFields> = {};
     const confirmedByDocumentId: Record<string, StructuredFields> = {};
+    const declaredById: Record<string, StructuredFields> = {};
+    const officialById: Record<string, StructuredFields> = {};
+    const officialSourceById: Record<string, string | null> = {};
+    const extractedAtById: Record<string, string | null> = {};
+    const confirmedAtById: Record<string, string | null> = {};
     const documentIds = enriched
       .map((doc) => doc.id)
       .filter((id): id is string => typeof id === "string" && id.length > 0);
     if (documentIds.length > 0) {
-      const { data: fieldSets, error: fieldSetError } = await (admin as any)
-        .from("document_field_sets")
-        .select("document_id, layer, fields, source_document_id")
-        .in("document_id", documentIds)
-        .in("layer", ["declared", "ocr_extracted", "admin_confirmed", "officially_verified"]);
-      if (!fieldSetError) {
-        const declaredById: Record<string, StructuredFields> = {};
-        const extractedById: Record<string, StructuredFields> = {};
-        const confirmedById: Record<string, StructuredFields> = {};
-        const officialById: Record<string, StructuredFields> = {};
-        const officialSourceById: Record<string, string | null> = {};
-        for (const row of fieldSets ?? []) {
-          if (!row.document_id) continue;
-          const fields =
-            row.fields && typeof row.fields === "object" && !Array.isArray(row.fields)
-              ? (row.fields as StructuredFields)
-              : {};
-          if (row.layer === "declared") declaredById[row.document_id] = fields;
-          if (row.layer === "ocr_extracted") extractedById[row.document_id] = fields;
-          if (row.layer === "admin_confirmed") confirmedById[row.document_id] = fields;
-          if (row.layer === "officially_verified") {
-            officialById[row.document_id] = fields;
-            officialSourceById[row.document_id] = row.source_document_id ?? null;
-          }
+      const fieldSets: Array<{
+        document_id?: string | null;
+        layer?: string | null;
+        fields?: unknown;
+        source_document_id?: string | null;
+        extracted_at?: string | null;
+        confirmed_at?: string | null;
+      }> = [];
+      for (const chunk of chunkDocumentIds(documentIds)) {
+        const { data, error: fieldSetError } = await (admin as any)
+          .from("document_field_sets")
+          .select("document_id, layer, fields, source_document_id, extracted_at, confirmed_at")
+          .in("document_id", chunk)
+          .in("layer", ["declared", "ocr_extracted", "admin_confirmed", "officially_verified"]);
+        if (fieldSetError) {
+          console.error("Error fetching document field sets:", fieldSetError);
+          continue;
         }
-        for (const documentId of documentIds) {
-          const officialCurrent =
-            !officialSourceById[documentId] || officialSourceById[documentId] === documentId;
-          identityByDocumentId[documentId] = mergeDocumentIdentityFields(
-            declaredById[documentId],
-            confirmedById[documentId],
-            extractedById[documentId],
-            officialCurrent ? officialById[documentId] : {}
-          );
-          ocrByDocumentId[documentId] = extractedById[documentId] ?? {};
-          confirmedByDocumentId[documentId] = confirmedById[documentId] ?? {};
+        fieldSets.push(...(data ?? []));
+      }
+      const extractedById: Record<string, StructuredFields> = {};
+      const confirmedById: Record<string, StructuredFields> = {};
+      for (const row of fieldSets) {
+        if (!row.document_id) continue;
+        const fields =
+          row.fields && typeof row.fields === "object" && !Array.isArray(row.fields)
+            ? (row.fields as StructuredFields)
+            : {};
+        if (row.layer === "declared") declaredById[row.document_id] = fields;
+        if (row.layer === "ocr_extracted") {
+          extractedById[row.document_id] = fields;
+          extractedAtById[row.document_id] = row.extracted_at ?? null;
         }
+        if (row.layer === "admin_confirmed") {
+          confirmedById[row.document_id] = fields;
+          confirmedAtById[row.document_id] = row.confirmed_at ?? null;
+        }
+        if (row.layer === "officially_verified") {
+          officialById[row.document_id] = fields;
+          officialSourceById[row.document_id] = row.source_document_id ?? null;
+        }
+      }
+      for (const documentId of documentIds) {
+        const officialCurrent =
+          !officialSourceById[documentId] || officialSourceById[documentId] === documentId;
+        identityByDocumentId[documentId] = mergeDocumentIdentityFields(
+          declaredById[documentId],
+          confirmedById[documentId],
+          extractedById[documentId],
+          officialCurrent ? officialById[documentId] : {}
+        );
+        ocrByDocumentId[documentId] = extractedById[documentId] ?? {};
+        confirmedByDocumentId[documentId] = confirmedById[documentId] ?? {};
       }
     }
 
-    enriched = enriched.map((doc) => ({
-      ...doc,
-      identity_fields: typeof doc.id === "string" ? identityByDocumentId[doc.id] ?? null : null,
-      ocr_fields: typeof doc.id === "string" ? ocrByDocumentId[doc.id] ?? null : null,
-      confirmed_fields: typeof doc.id === "string" ? confirmedByDocumentId[doc.id] ?? null : null,
-    }));
+    enriched = enriched.map((doc) => {
+      const documentId = typeof doc.id === "string" ? doc.id : null;
+      const listStatus = resolveListDocumentStatus({
+        documentId,
+        documentType: String(doc.document_type || ""),
+        status: doc.status,
+        fileUrl: doc.file_url,
+        expiryDate: doc.expiry_date,
+        licenceNumber: (doc as { licence_number?: string | null }).licence_number,
+        issuingAuthority: (doc as { issuing_authority?: string | null }).issuing_authority,
+        vehiclePlate: doc.vehicle_plate,
+        declared: documentId ? declaredById[documentId] ?? null : null,
+        extracted: documentId ? ocrByDocumentId[documentId] ?? null : null,
+        confirmed: documentId ? confirmedByDocumentId[documentId] ?? null : null,
+        official: documentId ? officialById[documentId] ?? null : null,
+        extractedAt: documentId ? extractedAtById[documentId] ?? null : null,
+        confirmedAt: documentId ? confirmedAtById[documentId] ?? null : null,
+        officialSourceDocumentId: documentId ? officialSourceById[documentId] ?? null : null,
+      });
+      return {
+        ...doc,
+        identity_fields: documentId ? identityByDocumentId[documentId] ?? null : null,
+        ocr_fields: documentId ? ocrByDocumentId[documentId] ?? null : null,
+        confirmed_fields: documentId ? confirmedByDocumentId[documentId] ?? null : null,
+        fields: listStatus.fields,
+        extracted_at: listStatus.extractedAt,
+        admin_confirmed: listStatus.adminConfirmed,
+        classification_mismatch: listStatus.classificationMismatch,
+        classified_as: listStatus.classifiedAs,
+        status_dimensions: listStatus.dimensions,
+      };
+    });
 
     if (effectiveFilter === "ocr_issues") {
       const ocrIds = enriched

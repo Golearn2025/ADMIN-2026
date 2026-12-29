@@ -1,5 +1,5 @@
 import { londonTodayIso } from "@/lib/utils/uk-date";
-import { standardForDocumentType } from "./document-standards";
+import { isRequiredPhotographType, standardForDocumentType } from "./document-standards";
 import { isStructuredDocumentType } from "./field-catalog";
 import type { FieldComparison, MotOperatorDue } from "./types";
 
@@ -79,6 +79,7 @@ export type DocumentStatusDimensions = {
   listDataCheck: string;
   missingPhysicalDocument: boolean;
   optionalDocumentNotProvided: boolean;
+  missingRequiredPhotograph: boolean;
   existingDocumentWithoutOcr: boolean;
   existingDocumentWithPartialExtraction: boolean;
   missingRequiredInformation: boolean;
@@ -289,6 +290,7 @@ function operationalCompliance(input: StatusDimensionInput, approval: DocumentAp
 
 function listDataCheck(input: StatusDimensionInput, dimensions: Omit<DocumentStatusDimensions, "listDataCheck">) {
   if (dimensions.optionalDocumentNotProvided) return "Optional document not provided";
+  if (dimensions.missingRequiredPhotograph) return "Required photograph not provided";
   if (dimensions.missingPhysicalDocument) return "Missing physical document";
   if (PHOTO_TYPES.has(input.documentType) && input.fileUrl) return "Photo present";
   if (dimensions.expiredDocument) return "Expired document";
@@ -308,14 +310,16 @@ function listDataCheck(input: StatusDimensionInput, dimensions: Omit<DocumentSta
 
 export function resolveDocumentStatusDimensions(input: StatusDimensionInput): DocumentStatusDimensions {
   const hasFile = Boolean(input.fileUrl);
-  const optional = standardForDocumentType(input.documentType)?.requirement === "optional" || PHOTO_TYPES.has(input.documentType);
+  const optional = standardForDocumentType(input.documentType)?.requirement === "optional";
+  const requiredPhotograph = isRequiredPhotographType(input.documentType) || PHOTO_TYPES.has(input.documentType);
   const approval = approvalState(input);
   const expired = isExpired(input.expiryDate) || (input.status || "").toLowerCase() === "expired";
   const extraction = extractionStatus(input, hasFile);
   const verification = verificationState(input, hasFile);
   const fields = applicableFields(input);
 
-  const missingPhysicalDocument = !hasFile && !optional;
+  const missingRequiredPhotograph = !hasFile && requiredPhotograph;
+  const missingPhysicalDocument = !hasFile && !optional && !requiredPhotograph;
   const optionalDocumentNotProvided = !hasFile && optional;
   const existingDocumentWithoutOcr = hasFile && extraction === "not_extracted";
   const existingDocumentWithPartialExtraction = hasFile && extraction === "partially_extracted";
@@ -347,6 +351,7 @@ export function resolveDocumentStatusDimensions(input: StatusDimensionInput): Do
     operationalCompliance: operationalCompliance(input, approval, expiredDocument),
     missingPhysicalDocument,
     optionalDocumentNotProvided,
+    missingRequiredPhotograph,
     existingDocumentWithoutOcr,
     existingDocumentWithPartialExtraction,
     missingRequiredInformation,

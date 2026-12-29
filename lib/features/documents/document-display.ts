@@ -13,6 +13,7 @@ import {
   resolveDocumentStatusDimensions,
   type StatusDimensionInput,
 } from "@/lib/document-intelligence/document-status-dimensions";
+import { isOptionalDocumentType, isRequiredPhotographType } from "@/lib/document-intelligence/document-standards";
 
 export const DOCUMENT_LABELS: Record<string, string> = {
   profile_photo: "Profile Photo",
@@ -67,11 +68,16 @@ export function documentHasExpiry(type: string) {
 }
 
 export function isOptionalDocument(type: string) {
+  if (isRequiredPhotographType(type)) return false;
   return (
+    isOptionalDocumentType(type) ||
     OPTIONAL_DRIVER_DOCUMENT_TYPES.has(type) ||
-    OPTIONAL_VEHICLE_DOCUMENT_TYPES.has(type) ||
-    type in VEHICLE_PHOTO_LABELS
+    OPTIONAL_VEHICLE_DOCUMENT_TYPES.has(type)
   );
+}
+
+export function isRequiredPhotograph(type: string) {
+  return isRequiredPhotographType(type);
 }
 
 export function fieldText(
@@ -196,7 +202,7 @@ export function keyInformation(input: {
     ]);
   }
   if (type === "profile_photo" || type in VEHICLE_PHOTO_LABELS) {
-    return input.uploaded ? "Uploaded" : "Not uploaded";
+    return input.uploaded ? "Required photograph · Uploaded" : "Required photograph · Not uploaded";
   }
   return joinParts([
     fieldText(fields, "licence_number") || input.licenceNumber,

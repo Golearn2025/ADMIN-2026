@@ -34,7 +34,7 @@ export const VEHICLE_DOC_LABELS: Record<string, string> = {
   hire_agreement: "Hire Agreement (optional)",
 };
 
-/** Hire Agreement stays optional. Car photos count in the driver profile totals. */
+/** Hire Agreement stays optional. The four vehicle photographs are required and stay outside the 5+4 counters. */
 export const OPTIONAL_VEHICLE_DOCUMENT_TYPES = new Set(["hire_agreement"]);
 
 export const REQUIRED_DRIVER_DOC_TYPES = Object.keys(DRIVER_DOC_LABELS).filter(
@@ -42,7 +42,7 @@ export const REQUIRED_DRIVER_DOC_TYPES = Object.keys(DRIVER_DOC_LABELS).filter(
 );
 export const REQUIRED_VEHICLE_PAPER_TYPES = Object.keys(VEHICLE_PAPER_LABELS);
 export const REQUIRED_VEHICLE_PHOTO_TYPES = Object.keys(VEHICLE_PHOTO_LABELS);
-/** Required vehicle docs for compliance totals: 4 papers. Photos stay optional. */
+/** Required vehicle paperwork for the 5+4 counters: 4 papers. Photographs are required separately. */
 export const REQUIRED_VEHICLE_DOC_TYPES = [...REQUIRED_VEHICLE_PAPER_TYPES];
 
 export type ComplianceDocRow = {
@@ -224,9 +224,11 @@ export type DocumentsOverviewSummary = {
  * Pending uploads count as "In review", not "Missing".
  *
  * Activation package assumes at least 1 vehicle:
- * 5 driver docs + 4 car papers. Vehicle photos stay optional.
+ * 5 driver docs + 4 car papers. Vehicle photographs are required separately and are not optional.
+ * Profile photograph is required separately from those counters.
  * electronic_counterpart is optional and never included in totals.
  * hire_agreement is optional and never included in totals.
+ * Full activation enforcement remains Phase 5.
  */
 export function buildDocumentsOverviewSummary(
   driver: Driver,
@@ -245,7 +247,8 @@ export function buildDocumentsOverviewSummary(
   const vehiclePaperRequired =
     REQUIRED_VEHICLE_PAPER_TYPES.length * vehiclesForRequirement;
   const photoRows = vehicleRows.rows.filter((row) => row.kind === "photo");
-  const vehiclePhotoRequired = 0;
+  const vehiclePhotoRequired =
+    vehiclesCount === 0 ? 0 : REQUIRED_VEHICLE_PHOTO_TYPES.length * vehiclesCount;
   const vehiclePhotosUploaded = photoRows.filter((row) => row.status !== "missing").length;
   const vehiclePhotosMissing =
     vehiclesCount === 0

@@ -106,11 +106,13 @@ export function CompactDocumentsSummary({
         Hire Agreement optional
       </p>
       <p className="mb-4 text-xs text-muted-foreground">
-        Car photos:{" "}
+        Required vehicle photographs:{" "}
         <span className="font-medium text-foreground">
           {vehiclePhotosUploaded} uploaded
+          {vehiclePhotoRequired > 0 ? ` of ${vehiclePhotoRequired}` : ""}
         </span>
-        {" · optional"}
+        {vehiclePhotosMissing > 0 ? ` · ${vehiclePhotosMissing} required photographs missing` : ""}
+        {" · separate from the 5+4 document counters"}
       </p>
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">

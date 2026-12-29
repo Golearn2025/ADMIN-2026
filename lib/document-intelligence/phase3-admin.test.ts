@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { mergeAdminCorrectionFields } from "./admin-correction";
 import { compareFieldLayers } from "./comparison";
-import { DOCUMENT_STANDARDS, isOptionalDocumentType, standardForDocumentType } from "./document-standards";
+import { DOCUMENT_STANDARDS, DOCUMENT_STANDARDS_VERSION, isOptionalDocumentType, standardForDocumentType } from "./document-standards";
 import { classifyEmptyShadowResult, classifyEmptyShadowResults } from "./empty-ocr-classification";
 import { emptyFieldsForType, fieldsForDocumentType, isOcrSupportedDocumentType, isStructuredDocumentType } from "./field-catalog";
 import { fieldReviewState } from "./field-review-state";
@@ -59,6 +59,9 @@ test("all 12 document types have structured Admin schemas and versioned standard
   assert.equal(isOptionalDocumentType("hire_agreement"), true);
   assert.equal(isOptionalDocumentType("operator_licence"), true);
   assert.equal(isOptionalDocumentType("v5c_logbook"), false);
+  assert.equal(DOCUMENT_STANDARDS_VERSION, "2026-12-29.phase3.v2");
+  assert.equal(isOptionalDocumentType("profile_photo"), false);
+  assert.equal(isOptionalDocumentType("vehicle_photo_exterior_front"), false);
   assert.equal(isOcrSupportedDocumentType("proof_of_identity"), false);
   assert.equal(isOcrSupportedDocumentType("pco_licence"), true);
 });

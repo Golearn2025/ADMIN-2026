@@ -41,20 +41,6 @@ export type SharedDocumentRow = {
 function fieldsFromRow(row: SharedDocumentRow): FieldComparison[] | null {
   if (row.fields?.length) return row.fields;
   if (Array.isArray(row.identityFields)) return row.identityFields;
-  if (row.identityFields && !Array.isArray(row.identityFields)) {
-    return Object.entries(row.identityFields)
-      .filter(([, value]) => Boolean(value))
-      .map(([key, value]) => ({
-        key,
-        label: key,
-        declared: value,
-        extracted: value,
-        confirmed: null,
-        official: null,
-        matchStatus: "not_checked" as const,
-        operational: value,
-      }));
-  }
   return null;
 }
 

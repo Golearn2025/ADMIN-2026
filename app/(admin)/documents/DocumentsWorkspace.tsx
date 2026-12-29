@@ -35,6 +35,12 @@ type DocumentRow = {
   vehicle_plate?: string | null;
   entity_type?: string | null;
   identity_fields?: Record<string, string | null> | null;
+  fields?: SharedDocumentRow["fields"];
+  extracted_at?: string | null;
+  admin_confirmed?: boolean;
+  classification_mismatch?: boolean;
+  classified_as?: string | null;
+  official_status?: string | null;
 };
 
 const FILTERS = [
@@ -243,6 +249,12 @@ export default function DocumentsWorkspace() {
       issuingAuthority: row.issuing_authority,
       vehiclePlate: row.vehicle_plate,
       identityFields: row.identity_fields,
+      fields: row.fields,
+      extractedAt: row.extracted_at,
+      adminConfirmed: row.admin_confirmed,
+      classificationMismatch: row.classification_mismatch,
+      classifiedAs: row.classified_as,
+      officialStatus: row.official_status,
       driverName: row.driver_name,
       driverCode: row.driver_code,
     };

@@ -1,13 +1,14 @@
 # 22 — Implementation tracking
 
-**Fază curentă:** 3B — Admin usability and document status corrections  
+**Fază curentă:** 3 finală — corecții de acceptanță locale  
 **Status Faza 1:** LOCAL ACCEPTED, cu limitări; producția nu este finalizată  
 **Status Faza 2:** LOCAL ACCEPTED, cu limitări; producția nu este finalizată  
-**Status Faza 3:** implementare locală, netrimisă în producție  
-**Status Faza 3B:** implementare locală, review vizual blocat de ecranul Mac  
+**Status Faza 3:** LOCAL COMPLETE, cu corecții finale de acceptanță; netrimisă în producție  
+**Status Faza 3B:** LOCAL COMPLETE; review vizual final în `phase-3-final-visual-review/`  
 **Checkpoint Faza 1 Admin:** `06b471a`  
 **Checkpoint Faza 2 Admin:** `049fee9`  
 **Checkpoint Faza 3 Admin:** `81c305d`  
+**Checkpoint Faza 3B Admin:** `39533e7`  
 **Diff Driver App Faza 1:** `24-phase-1-driver-app-diff.md`  
 **Producție:** nemodificată
 
@@ -21,8 +22,9 @@ VL-DEC-001 … VL-DEC-020: **APPROVED** la 28/12/2026. Vezi `16-business-decisio
 |---|---|---|
 | 1 Vehicle Age & Catalogue | LOCAL ACCEPTED | Limitări și dependențe deschise mai jos |
 | 2 Single Source of Truth & OCR | LOCAL ACCEPTED | Resolver unic, citiri/scrieri unificate, dry-run import |
-| 3 Document Standards & Admin | LOCAL COMPLETE, awaiting review | 12 scheme, review unificat, clasificare 137 OCR goale |
-| 3B Admin usability & status | LOCAL COMPLETE, visual recapture pending | Dimensiuni de status, identity/address/optional evidence, V5C comparison |
+| 3 Document Standards & Admin | LOCAL COMPLETE | 12 scheme, review unificat, fotografii obligatorii separate de 5+4 |
+| 3B Admin usability & status | LOCAL COMPLETE | Dimensiuni de status, identity/address/optional evidence, V5C comparison |
+| 3 final acceptance | LOCAL COMPLETE | Fotografii obligatorii, By Document status, standarde `2026-12-29.phase3.v2` |
 | 4 Driver Profile & Onboarding | NOT STARTED | |
 | 5 Compliance & Activation | NOT STARTED | |
 | 6 Job Eligibility & Dispatch | NOT STARTED | Compatibilitatea 7 Series/i7 rămâne aici, plus coordonare Cristi pentru booking ids |

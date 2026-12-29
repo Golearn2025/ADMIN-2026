@@ -1,11 +1,23 @@
 import type { StructuredDocumentType } from "./types";
 
-export const DOCUMENT_STANDARDS_VERSION = "2026-12-28.phase3.v1";
+export const DOCUMENT_STANDARDS_VERSION = "2026-12-29.phase3.v2";
 
 export type DocumentRequirement = "mandatory" | "optional" | "conditional" | "supporting";
 
+export const REQUIRED_PHOTOGRAPH_TYPES = [
+  "profile_photo",
+  "vehicle_photo_exterior_front",
+  "vehicle_photo_exterior_rear",
+  "vehicle_photo_interior_front",
+  "vehicle_photo_interior_rear",
+] as const;
+
+export type RequiredPhotographType = (typeof REQUIRED_PHOTOGRAPH_TYPES)[number];
+
+export type DocumentStandardType = StructuredDocumentType | RequiredPhotographType;
+
 export type DocumentStandard = {
-  documentType: StructuredDocumentType;
+  documentType: DocumentStandardType;
   version: string;
   entity: "driver" | "vehicle" | "operator";
   requirement: DocumentRequirement;
@@ -348,8 +360,93 @@ export const DOCUMENT_STANDARDS: Record<StructuredDocumentType, DocumentStandard
   },
 };
 
+function photographStandard(input: {
+  documentType: RequiredPhotographType;
+  entity: "driver" | "vehicle";
+  title: string;
+  angle: string;
+  activationRule: string;
+}): DocumentStandard {
+  return {
+    documentType: input.documentType,
+    version: DOCUMENT_STANDARDS_VERSION,
+    entity: input.entity,
+    requirement: "mandatory",
+    conditionalApplicability: `${input.activationRule} Photographs stay separate from the 5+4 document counters. Full activation enforcement remains Phase 5.`,
+    requiredFields: [],
+    optionalFields: [],
+    operationallyCriticalFields: [],
+    requiredPagesOrSections: [input.angle],
+    acceptedEvidence: [input.title],
+    applicableAuthority: "n/a",
+    expiryRequired: false,
+    verificationRequirements: ["Manual photograph review. OCR is not applicable."],
+    ocrTemplate: "not-applicable",
+    frontendDisplay: {
+      title: input.title,
+      subtitle: "Required photograph, separate from the 5+4 document counters",
+      showAllFields: true,
+      progressiveEvidence: true,
+    },
+    reviewActions: REVIEW_ACTIONS,
+    uploadGuidance: guidance(
+      [input.angle],
+      [input.angle],
+      ["photograph"],
+      ["Treating a required photograph as optional"],
+      [input.angle]
+    ),
+  };
+}
+
+export const PHOTOGRAPH_STANDARDS: Record<RequiredPhotographType, DocumentStandard> = {
+  profile_photo: photographStandard({
+    documentType: "profile_photo",
+    entity: "driver",
+    title: "Driver Profile Photograph",
+    angle: "approved profile photograph",
+    activationRule: "VL-DEC-006: an approved driver profile photograph is required before driver activation.",
+  }),
+  vehicle_photo_exterior_front: photographStandard({
+    documentType: "vehicle_photo_exterior_front",
+    entity: "vehicle",
+    title: "Exterior Front Photo",
+    angle: "front",
+    activationRule: "VL-DEC-005: all four vehicle photographs are required, including Front.",
+  }),
+  vehicle_photo_exterior_rear: photographStandard({
+    documentType: "vehicle_photo_exterior_rear",
+    entity: "vehicle",
+    title: "Exterior Rear Photo",
+    angle: "rear",
+    activationRule: "VL-DEC-005: all four vehicle photographs are required, including Rear.",
+  }),
+  vehicle_photo_interior_front: photographStandard({
+    documentType: "vehicle_photo_interior_front",
+    entity: "vehicle",
+    title: "Interior Front Photo",
+    angle: "interior front",
+    activationRule: "VL-DEC-005: all four vehicle photographs are required. This Admin slot is one of the four required photographs.",
+  }),
+  vehicle_photo_interior_rear: photographStandard({
+    documentType: "vehicle_photo_interior_rear",
+    entity: "vehicle",
+    title: "Interior Rear Photo",
+    angle: "interior rear",
+    activationRule: "VL-DEC-005: all four vehicle photographs are required. This Admin slot is one of the four required photographs.",
+  }),
+};
+
+export function isRequiredPhotographType(documentType: string): documentType is RequiredPhotographType {
+  return (REQUIRED_PHOTOGRAPH_TYPES as readonly string[]).includes(documentType);
+}
+
 export function standardForDocumentType(documentType: string): DocumentStandard | null {
-  return (DOCUMENT_STANDARDS as Record<string, DocumentStandard>)[documentType] ?? null;
+  return (
+    (DOCUMENT_STANDARDS as Record<string, DocumentStandard>)[documentType] ??
+    (PHOTOGRAPH_STANDARDS as Record<string, DocumentStandard>)[documentType] ??
+    null
+  );
 }
 
 export function isOptionalDocumentType(documentType: string) {

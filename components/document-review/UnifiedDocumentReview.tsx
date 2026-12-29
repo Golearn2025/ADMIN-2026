@@ -11,7 +11,7 @@ import { WhatsAppMessageModal, type WhatsAppIssue } from "./WhatsAppMessageModal
 import { fieldsForDocumentType } from "@/lib/document-intelligence/field-catalog";
 import { isStructuredDocumentType } from "@/lib/document-intelligence/field-catalog";
 import { fieldReviewState, sourceLabel } from "@/lib/document-intelligence/field-review-state";
-import { standardForDocumentType } from "@/lib/document-intelligence/document-standards";
+import { isRequiredPhotographType, standardForDocumentType } from "@/lib/document-intelligence/document-standards";
 import { fieldRequirement, resolveDocumentStatusDimensions } from "@/lib/document-intelligence/document-status-dimensions";
 import type { DocumentComplianceRecord, FieldComparison } from "@/lib/document-intelligence/types";
 import { LICENCE_AUTHORITIES } from "@/lib/features/drivers/licence-authorities";
@@ -355,6 +355,7 @@ export function UnifiedDocumentReview({
                         ? "Operator documentation"
                         : "Driver documentation"}
                     {standardForDocumentType(record.documentType)?.requirement === "optional" ? " · Optional" : ""}
+                    {isRequiredPhotographType(record.documentType) ? " · Required photograph" : ""}
                   </p>
                 ) : null}
                 <div className="grid gap-2 rounded-md border border-border p-3 text-xs sm:grid-cols-2">
