@@ -55,6 +55,8 @@ const DOC_LABELS: Record<string, string> = {
   insurance_certificate: "Insurance Certificate",
   vehicle_photo_exterior_front: "Exterior Front Photo",
   vehicle_photo_exterior_rear: "Exterior Rear Photo",
+  vehicle_photo_exterior_side: "Exterior Side Photo",
+  vehicle_photo_interior: "Interior Photo",
   vehicle_photo_interior_front: "Interior Front Photo",
   vehicle_photo_interior_rear: "Interior Rear Photo",
 };

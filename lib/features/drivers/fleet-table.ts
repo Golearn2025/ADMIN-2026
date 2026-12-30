@@ -2,6 +2,7 @@ import { readableLicenceAuthority } from "@/lib/document-intelligence/authority"
 import { londonDatePlusDays, londonTodayIso } from "@/lib/utils/uk-date";
 import { getDriverAccountStatus } from "./account-status";
 import { OPTIONAL_DRIVER_DOCUMENT_TYPES } from "./compliance.utils";
+import { findDocumentForPhotoSlot, photoSlotForDocumentType } from "@/lib/document-intelligence/photo-slots";
 import type { Driver, ProfilePhotoStatus } from "./drivers.types";
 
 export const FLEET_DOCUMENT_POSITIONS = [
@@ -17,8 +18,8 @@ export const FLEET_DOCUMENT_POSITIONS = [
   "v5c_logbook",
   "vehicle_photo_exterior_front",
   "vehicle_photo_exterior_rear",
-  "vehicle_photo_interior_front",
-  "vehicle_photo_interior_rear",
+  "vehicle_photo_exterior_side",
+  "vehicle_photo_interior",
 ] as const;
 
 const DRIVER_POSITIONS = FLEET_DOCUMENT_POSITIONS.slice(0, 6);
@@ -38,8 +39,8 @@ const DOCUMENT_LABELS: Record<string, string> = {
   v5c_logbook: "V5C Logbook",
   vehicle_photo_exterior_front: "Exterior Front",
   vehicle_photo_exterior_rear: "Exterior Rear",
-  vehicle_photo_interior_front: "Interior Front",
-  vehicle_photo_interior_rear: "Interior Rear",
+  vehicle_photo_exterior_side: "Exterior Side",
+  vehicle_photo_interior: "Interior",
 };
 
 export type DriverLevel = "STANDARD" | "PREFERRED" | "VIP" | "ELITE";
@@ -140,6 +141,7 @@ export function buildDocumentSummary(input: {
       return [doc.document_type || "", doc];
     })
   );
+  const vehicleDocs = input.vehicleDocs;
 
   let uploaded = 0;
   let approved = 0;
@@ -161,7 +163,10 @@ export function buildDocumentSummary(input: {
   for (const type of FLEET_DOCUMENT_POSITIONS) {
     const optional = OPTIONAL_DRIVER_DOCUMENT_TYPES.has(type);
     const isExempt = type === "mot_certificate" && input.motExempt;
-    const doc = driverByType.get(type) || vehicleByType.get(type);
+    const photoSlot = photoSlotForDocumentType(type);
+    const doc =
+      driverByType.get(type) ||
+      (photoSlot ? findDocumentForPhotoSlot(vehicleDocs, photoSlot) : vehicleByType.get(type));
     const label = DOCUMENT_LABELS[type] || type;
     if (isExempt && !doc) {
       exempt += 1;

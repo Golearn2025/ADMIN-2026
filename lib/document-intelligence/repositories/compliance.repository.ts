@@ -287,6 +287,18 @@ export async function getDvlaCheck(supabase: any, checkId: string) {
   return data;
 }
 
+export async function findLatestOcrJob(supabase: any, documentId: string) {
+  const { data, error } = await supabase
+    .from("document_ocr_jobs")
+    .select("id, status, attempt, updated_at")
+    .eq("document_id", documentId)
+    .order("updated_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  return data as { id: string; status: string; attempt: number; updated_at: string } | null;
+}
+
 export async function insertOcrJob(
   supabase: any,
   row: {

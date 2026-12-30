@@ -75,7 +75,7 @@ export function parseDocumentText(
     setIfPresent(fields, "vehicle_model", fields.vehicle_model || capture(source, /model[:\s]+([A-Za-z0-9 -]+)/i));
     setIfPresent(fields, "vehicle_colour", fields.vehicle_colour || capture(source, /colou?r[:\s]+([A-Za-z]+)/i));
     setIfPresent(fields, "year_of_manufacture", capture(source, /(?:year of manufacture)[:\s]+(\d{4})/i));
-    setIfPresent(fields, "fuel_type", capture(source, /fuel(?: type)?[:\s]+([A-Za-z]+)/i));
+    setIfPresent(fields, "fuel_type", sanitizeFuelType(capture(source, /fuel(?: type)?[:\s]+([A-Za-z]+)/i)));
     setIfPresent(
       fields,
       "vin",
@@ -107,7 +107,60 @@ export function parseDocumentText(
   }
 
   applyFallbacks(documentType, source, fields);
+  sanitizeExtractedFields(documentType, source, fields);
   return fields;
+}
+
+const KNOWN_FUELS = new Set([
+  "PETROL",
+  "DIESEL",
+  "ELECTRICITY",
+  "ELECTRIC",
+  "HYBRID",
+  "HYBRID ELECTRIC",
+  "GAS",
+  "LPG",
+  "CNG",
+  "HYDROGEN",
+]);
+
+function sanitizeFuelType(value: string | null) {
+  if (!value) return null;
+  const normalized = value.trim().toUpperCase();
+  if (KNOWN_FUELS.has(normalized)) return normalized === "ELECTRIC" ? "ELECTRICITY" : normalized;
+  return null;
+}
+
+function sanitizeLicenceAddress(value: string | null) {
+  if (!value) return null;
+  if (/please note|licence holder|in the vehic|important information|of licence holder/i.test(value)) {
+    return null;
+  }
+  return value;
+}
+
+function sanitizeVehicleRegistration(value: string | null) {
+  if (!value) return null;
+  const compact = value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (compact.length < 5) return null;
+  return value;
+}
+
+function sanitizeExtractedFields(documentType: string, source: string, fields: StructuredFields) {
+  if (fields.address) fields.address = sanitizeLicenceAddress(fields.address);
+  if (fields.vehicle_registration) fields.vehicle_registration = sanitizeVehicleRegistration(fields.vehicle_registration);
+  if (fields.fuel_type) fields.fuel_type = sanitizeFuelType(fields.fuel_type);
+  if (fields.keeper_name && /^(black|white|silver|grey|gray|blue|red|green|brown)$/i.test(fields.keeper_name)) {
+    fields.keeper_name = null;
+  }
+  if (
+    (documentType === "pco_licence" || documentType === "phv_licence") &&
+    fields.expiry_date &&
+    (fields.expiry_date === fields.issue_date || fields.expiry_date === fields.licence_start_date)
+  ) {
+    const labelled = dateAfter(source, /expir(?:y|es|ation)\s*date/i);
+    fields.expiry_date = labelled && labelled !== fields.issue_date && labelled !== fields.licence_start_date ? labelled : null;
+  }
 }
 
 function parseLicenceAuthority(text: string): string | null {
@@ -168,6 +221,9 @@ function applyUkPhotocardFields(source: string, fields: StructuredFields) {
       const address = [first, ...extra].filter(Boolean).join(", ");
       setIfPresent(fields, "address", address || null);
     }
+
+    const categories = capture(line, /^9\.\s*([A-Z0-9\/+, ]+)$/i);
+    if (categories) setIfPresent(fields, "categories", categories.replace(/\s+/g, ""));
   }
 
   if (!fields.surname) {
@@ -227,8 +283,8 @@ function applyPrivateHireDriverFields(source: string, fields: StructuredFields) 
     if (!fields.surname) setIfPresent(fields, "surname", hertsmereSplit.surname);
   }
 
-  setIfPresent(fields, "address", capture(source, /(?:current address of licensee|address)[:\s]+(.+)/i));
-  setIfPresent(fields, "issue_date", dateAfter(source, /(?:issue(?:d)?\s*date|date of issue|date of grant|commences|start date|effect from)/i));
+  setIfPresent(fields, "address", sanitizeLicenceAddress(capture(source, /(?:current address of licensee|address)[:\s]+(.+)/i)));
+  setIfPresent(fields, "issue_date", dateAfter(source, /(?:issue(?:d)?\s*date|date of issue|date of grant|commences|effect from)/i));
   setIfPresent(
     fields,
     "expiry_date",
@@ -273,7 +329,9 @@ function applyPrivateHireVehicleFields(source: string, fields: StructuredFields)
   setIfPresent(
     fields,
     "vehicle_registration",
-    capture(source, /(?:vrm|vehicle registration(?: no)?|registration(?: number)?|\breg)[:\s]+([A-Z]{2}\d{2}\s*[A-Z]{3}|[A-Z0-9]{2,8})/i)
+    sanitizeVehicleRegistration(
+      capture(source, /(?:vrm|vehicle registration(?: no)?|registration(?: number)?|\breg)[:\s]+([A-Z]{2}\d{2}\s*[A-Z]{3}|[A-Z0-9]{2,8})/i)
+    )
   );
   setIfPresent(
     fields,

@@ -146,11 +146,11 @@ export function applyInsuranceFields(text: string, fields: StructuredFields) {
   setIfPresent(
     fields,
     "policy_start_date",
-    firstDateAfter(text, /(?:effective date of the commencement|commencement of insurance|start date)/i)
+    firstDateAfter(text, /(?:effective date of the commencement|commencement of insurance|period of cover[:\s]*from|start date)/i)
   );
   setIfPresent(
     fields,
     "expiry_date",
-    firstDateAfter(text, /(?:date of(?: the)? expiry of insurance|policy expiry date|expiry date)/i)
+    firstDateAfter(text, /(?:date of(?: the)? expiry of insurance|policy expiry date|expiry date|period of cover[\s\S]{0,40}\bto\b)/i)
   );
 }

@@ -121,16 +121,6 @@ export function ShadowExceptionWorkspace() {
     void reload();
   }, [query]);
 
-  async function reprocessCurrentTemplate() {
-    if (!template && !documentType) return;
-    await fetch("/api/admin/documents/shadow/reprocess", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ template: template || undefined, documentType: documentType || undefined }),
-    });
-    await reload();
-  }
-
   const processed = payload?.progress.processed || 0;
   const inventory = payload?.progress.inventory || 0;
   const total = payload?.totalExceptionDocuments || 0;
@@ -221,7 +211,7 @@ export function ShadowExceptionWorkspace() {
                 A correction stays on the reviewed document. Global parser changes need testing and a new template version.
               </p>
             </div>
-            <Button type="button" size="sm" variant="outline" disabled={!template && !documentType} onClick={() => void reprocessCurrentTemplate()}>
+            <Button type="button" size="sm" variant="outline" disabled title="Production exceptions are reviewed from Supabase. Targeted OCR reprocess is not started from this screen.">
               Targeted reprocess
             </Button>
           </div>

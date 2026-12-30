@@ -1,4 +1,5 @@
 import type { DriverDocument, VehicleDocument } from "@/lib/features/drivers/drivers.types";
+import { findDocumentForPhotoSlot } from "@/lib/document-intelligence/photo-slots";
 import type { DocumentComplianceRecord } from "@/lib/document-intelligence/types";
 import {
   DRIVER_DOCUMENT_ORDER,
@@ -86,7 +87,10 @@ export function buildDriverReviewQueue(input: {
   if (input.selectedVehicleId) {
     const vehicleDocs = input.vehicleDocuments.filter((item) => item.vehicle_id === input.selectedVehicleId);
     for (const type of [...VEHICLE_DOCUMENT_ORDER, ...VEHICLE_PHOTO_ORDER]) {
-      const doc = vehicleDocs.find((item) => item.document_type === type) || null;
+      const doc =
+        (VEHICLE_PHOTO_ORDER as readonly string[]).includes(type)
+          ? findDocumentForPhotoSlot(vehicleDocs, type) || null
+          : vehicleDocs.find((item) => item.document_type === type) || null;
       if (type === "hire_agreement" && !doc) continue;
       queue.push(
         recordForDocument({

@@ -79,6 +79,7 @@ export type FieldComparison = {
     | "NOT_APPLICABLE"
     | "NEEDS_REVIEW";
   notApplicable?: boolean;
+  hiddenFromReview?: boolean;
   mismatchReason?: string | null;
   evidencePage?: number | null;
   ocrConfidence?: number | null;
@@ -226,6 +227,7 @@ export type ComplianceSummary = {
     number: FieldValue;
     authority: FieldValue;
     expiry: FieldValue;
+    fullName: FieldValue;
     forenames: FieldValue;
     surname: FieldValue;
   };

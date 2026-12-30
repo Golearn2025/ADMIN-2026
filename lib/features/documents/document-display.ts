@@ -13,7 +13,12 @@ import {
   resolveDocumentStatusDimensions,
   type StatusDimensionInput,
 } from "@/lib/document-intelligence/document-status-dimensions";
-import { isOptionalDocumentType, isRequiredPhotographType } from "@/lib/document-intelligence/document-standards";
+import {
+  isOptionalDocumentType,
+  isPhotographStandardType,
+  isRequiredPhotographType,
+} from "@/lib/document-intelligence/document-standards";
+import { REQUIRED_VEHICLE_PHOTO_SLOTS } from "@/lib/document-intelligence/photo-slots";
 
 export const DOCUMENT_LABELS: Record<string, string> = {
   profile_photo: "Profile Photo",
@@ -41,12 +46,7 @@ export const VEHICLE_DOCUMENT_ORDER = [
   "hire_agreement",
 ] as const;
 
-export const VEHICLE_PHOTO_ORDER = [
-  "vehicle_photo_exterior_front",
-  "vehicle_photo_exterior_rear",
-  "vehicle_photo_interior_front",
-  "vehicle_photo_interior_rear",
-] as const;
+export const VEHICLE_PHOTO_ORDER = [...REQUIRED_VEHICLE_PHOTO_SLOTS] as const;
 
 const NO_EXPIRY_TYPES = new Set([
   "profile_photo",
@@ -77,7 +77,7 @@ export function isOptionalDocument(type: string) {
 }
 
 export function isRequiredPhotograph(type: string) {
-  return isRequiredPhotographType(type);
+  return isRequiredPhotographType(type) || isPhotographStandardType(type);
 }
 
 export function fieldText(

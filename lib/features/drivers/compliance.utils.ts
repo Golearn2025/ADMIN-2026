@@ -1,4 +1,9 @@
 import type { Driver, DriverDocument, VehicleDocument } from "./drivers.types";
+import {
+  REQUIRED_VEHICLE_PHOTO_SLOTS,
+  VEHICLE_PHOTO_SLOT_LABELS,
+  findDocumentForPhotoSlot,
+} from "@/lib/document-intelligence/photo-slots";
 
 export const DRIVER_DOC_LABELS: Record<string, string> = {
   driving_licence: "Driving Licence",
@@ -21,10 +26,7 @@ export const VEHICLE_PAPER_LABELS: Record<string, string> = {
 };
 
 export const VEHICLE_PHOTO_LABELS: Record<string, string> = {
-  vehicle_photo_exterior_front: "Exterior Front Photo",
-  vehicle_photo_exterior_rear: "Exterior Rear Photo",
-  vehicle_photo_interior_front: "Interior Front Photo",
-  vehicle_photo_interior_rear: "Interior Rear Photo",
+  ...VEHICLE_PHOTO_SLOT_LABELS,
 };
 
 /** All vehicle document labels shown in admin (papers + photos + optional). */
@@ -41,7 +43,7 @@ export const REQUIRED_DRIVER_DOC_TYPES = Object.keys(DRIVER_DOC_LABELS).filter(
   (type) => !OPTIONAL_DRIVER_DOCUMENT_TYPES.has(type)
 );
 export const REQUIRED_VEHICLE_PAPER_TYPES = Object.keys(VEHICLE_PAPER_LABELS);
-export const REQUIRED_VEHICLE_PHOTO_TYPES = Object.keys(VEHICLE_PHOTO_LABELS);
+export const REQUIRED_VEHICLE_PHOTO_TYPES = [...REQUIRED_VEHICLE_PHOTO_SLOTS];
 /** Required vehicle paperwork for the 5+4 counters: 4 papers. Photographs are required separately. */
 export const REQUIRED_VEHICLE_DOC_TYPES = [...REQUIRED_VEHICLE_PAPER_TYPES];
 
@@ -169,8 +171,9 @@ export function buildVehicleComplianceRows(
       });
     }
 
+    const vehicleDocsForVehicle = vehicleDocuments.filter((doc) => doc.vehicle_id === vid);
     for (const type of REQUIRED_VEHICLE_PHOTO_TYPES) {
-      const doc = byKey.get(`${vid}:${type}`);
+      const doc = findDocumentForPhotoSlot(vehicleDocsForVehicle, type);
       rows.push({
         key: `vehicle-${vid}-${type}`,
         label: VEHICLE_PHOTO_LABELS[type] || type,

@@ -3,6 +3,7 @@
 import { Fragment } from "react";
 import { Badge } from "@/components/ui/badge";
 import { fieldReviewState, sourceLabel } from "@/lib/document-intelligence/field-review-state";
+import { reviewVisibleFields } from "@/lib/document-intelligence/pco-name-fields";
 import type { FieldComparison } from "@/lib/document-intelligence/types";
 import { formatUkDate, looksLikeIsoDate } from "@/lib/utils/uk-date";
 
@@ -18,7 +19,8 @@ function reviewVariant(state: string) {
 }
 
 export function FieldComparisonTable({ fields }: { fields: FieldComparison[] }) {
-  if (fields.length === 0) {
+  const visibleFields = reviewVisibleFields(fields);
+  if (visibleFields.length === 0) {
     return (
       <p className="text-sm text-muted-foreground">
         No structured fields for this document type.
@@ -46,8 +48,8 @@ export function FieldComparisonTable({ fields }: { fields: FieldComparison[] }) 
             </tr>
           </thead>
           <tbody>
-            {fields.map((field, index) => {
-              const previous = fields[index - 1];
+            {visibleFields.map((field, index) => {
+              const previous = visibleFields[index - 1];
               const showSection = Boolean(field.section && field.section !== previous?.section);
               const state = field.reviewState || fieldReviewState(field, { notApplicable: field.notApplicable });
               return (

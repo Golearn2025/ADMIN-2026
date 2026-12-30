@@ -186,7 +186,7 @@ function applyKeeperFromRegisteredSection(lines: string[], fields: StructuredFie
   const name = block.find((line) => !/\d/.test(line) && !UK_POSTCODE.test(line) && usefulLine(line)) || null;
   const addressLines =
     postcodeIndex >= 0 ? block.slice(name ? 1 : 0, postcodeIndex + 1) : block.slice(name ? 1 : 0);
-  if (name) setIfPresent(fields, "keeper_name", clean(name));
+  if (name && !isColour(name)) setIfPresent(fields, "keeper_name", clean(name));
   if (addressLines.length) setIfPresent(fields, "keeper_address", clean(addressLines.join(", ")));
 }
 

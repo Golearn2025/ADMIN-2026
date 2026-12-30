@@ -30,6 +30,10 @@ import {
   VEHICLE_PHOTO_ORDER,
 } from "@/lib/features/documents/document-display";
 import { buildDriverReviewQueue, recordForDocument } from "@/lib/features/documents/review-queue";
+import {
+  findDocumentForPhotoSlot,
+  unmatchedLegacyInteriorDocuments,
+} from "@/lib/document-intelligence/photo-slots";
 
 function isVehiclePhotoDoc(doc: VehicleDocument): boolean {
   return Boolean(VEHICLE_PHOTO_LABELS[doc.document_type]);
@@ -222,19 +226,28 @@ export function DriverDocumentsTab({
   const vehiclePhotoDocuments = useMemo(() => {
     if (!selectedVehicleId) return [];
     const existing = selectedVehicleDocs.filter(isVehiclePhotoDoc);
-    return withMissingSlots(existing, VEHICLE_PHOTO_ORDER, (type) => ({
-      id: `missing-${selectedVehicleId}-${type}`,
-      vehicle_id: selectedVehicleId,
-      document_type: type,
-      status: "missing" as VehicleDocument["status"],
-      expiry_date: null,
-      created_at: "",
-      reviewed_at: null,
-      reviewed_by: null,
-      rejection_reason: null,
-      file_url: null,
-      file_name: null,
-    }));
+    const used = new Set<string>();
+    const slots = VEHICLE_PHOTO_ORDER.map((type) => {
+      const match = findDocumentForPhotoSlot(existing, type);
+      if (match) {
+        used.add(match.document_type);
+        return match;
+      }
+      return {
+        id: `missing-${selectedVehicleId}-${type}`,
+        vehicle_id: selectedVehicleId,
+        document_type: type,
+        status: "missing" as VehicleDocument["status"],
+        expiry_date: null,
+        created_at: "",
+        reviewed_at: null,
+        reviewed_by: null,
+        rejection_reason: null,
+        file_url: null,
+        file_name: null,
+      };
+    });
+    return [...slots, ...unmatchedLegacyInteriorDocuments(existing, used)];
   }, [selectedVehicleDocs, selectedVehicleId]);
 
   const selectedVehicle = sortedVehicles.find(

@@ -3,6 +3,7 @@ import {
   REQUIRED_VEHICLE_PAPER_TYPES,
   REQUIRED_VEHICLE_PHOTO_TYPES,
 } from "@/lib/features/drivers/compliance.utils";
+import { photoSlotSatisfiedByTypes } from "./photo-slots";
 
 type QueryClient = {
   from: (table: string) => any;
@@ -64,6 +65,12 @@ export async function listMissingDocumentRows(
   const presentDriver = new Set(
     (driverDocs || []).map((row: { driver_id: string; document_type: string }) => `${row.driver_id}:${row.document_type}`)
   );
+  const vehicleTypesById = new Map<string, string[]>();
+  for (const row of vehicleDocs || []) {
+    const list = vehicleTypesById.get(row.vehicle_id) || [];
+    list.push(row.document_type);
+    vehicleTypesById.set(row.vehicle_id, list);
+  }
   const presentVehicle = new Set(
     (vehicleDocs || []).map((row: { vehicle_id: string; document_type: string }) => `${row.vehicle_id}:${row.document_type}`)
   );
@@ -105,7 +112,11 @@ export async function listMissingDocumentRows(
   for (const vehicle of vehicles || []) {
     const contact = vehicle.driver_id ? driverName.get(vehicle.driver_id) : null;
     for (const type of [...REQUIRED_VEHICLE_PAPER_TYPES, ...REQUIRED_VEHICLE_PHOTO_TYPES]) {
-      if (presentVehicle.has(`${vehicle.id}:${type}`)) continue;
+      const types = vehicleTypesById.get(vehicle.id) || [];
+      const photoPresent = (REQUIRED_VEHICLE_PHOTO_TYPES as readonly string[]).includes(type)
+        ? photoSlotSatisfiedByTypes(types, type)
+        : presentVehicle.has(`${vehicle.id}:${type}`);
+      if (photoPresent) continue;
       rows.push({
         id: `missing-vehicle-${vehicle.id}-${type}`,
         driver_id: vehicle.driver_id || null,

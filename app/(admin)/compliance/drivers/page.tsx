@@ -81,8 +81,31 @@ export default function DriverRegisterPage() {
               <Input type="date" value={String(selected.date_of_birth || "").slice(0, 10)} onChange={(e) => setSelected({ ...selected, date_of_birth: e.target.value })} />
             </div>
             <div>
-              <Label>National Insurance number</Label>
-              <Input value={String(selected.national_insurance_number || "")} onChange={(e) => setSelected({ ...selected, national_insurance_number: e.target.value })} />
+              <Label>National Insurance Number</Label>
+              <Input
+                value={String(selected.national_insurance_number || "")}
+                onChange={(e) => setSelected({ ...selected, national_insurance_number: e.target.value })}
+                autoComplete="off"
+              />
+              <p className="mt-1 text-xs text-muted-foreground">
+                Masked in this register. Reveal the full value only for authorised operator records.
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                className="mt-2"
+                onClick={() => {
+                  void fetch(`/api/admin/drivers/${selected.driver_id}/national-insurance?reveal=1`)
+                    .then((response) => response.json())
+                    .then((payload) => {
+                      if (payload.national_insurance_number) {
+                        setSelected({ ...selected, national_insurance_number: payload.national_insurance_number });
+                      }
+                    });
+                }}
+              >
+                Reveal full number
+              </Button>
             </div>
             <div>
               <Label>Call sign</Label>

@@ -80,9 +80,20 @@ export function parseMotCertificate(text: string): StructuredFields {
       : /(?:^|[^a-z])fail(?:ed)?(?:[^a-z]|$)/i.test(text)
         ? "FAIL"
         : null,
-    mileage: text.match(/(?:mileage|odometer)[:\s]+([0-9,]+)/i)?.[1]?.replace(/,/g, "") ?? null,
+    mileage:
+      text.match(/(?:mileage|odometer)[^\d]{0,40}([0-9][0-9,]*)\s*(?:miles|mi)?/i)?.[1]?.replace(/,/g, "") ?? null,
     mot_test_number: motTestNumberFrom(text),
   };
+
+  if (fields.mot_test_number && !/^\d{12}$/.test(fields.mot_test_number)) {
+    fields.mot_test_number = null;
+  }
+  if (fields.mot_test_number) {
+    const vin = text.match(/(?:vehicle identification number|vin)[:\s]+([A-HJ-NPR-Z0-9]{11,17})/i)?.[1];
+    if (vin && vin.replace(/\s+/g, "").includes(fields.mot_test_number)) {
+      fields.mot_test_number = null;
+    }
+  }
 
   const stacked = /date of the test[\s\S]{0,40}expiry date/i.test(text);
   if (stacked) {

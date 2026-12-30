@@ -12,6 +12,7 @@ import {
 } from "./document-standards";
 import { resolveDocumentStatusDimensions } from "./document-status-dimensions";
 import { emptyFieldsForType } from "./field-catalog";
+import { reviewVisibleFields } from "./pco-name-fields";
 import {
   FIELD_SET_QUERY_CHUNK,
   chunkDocumentIds,
@@ -31,8 +32,8 @@ import type { Driver, DriverDocument, VehicleDocument } from "@/lib/features/dri
 const VEHICLE_PHOTOS = [
   "vehicle_photo_exterior_front",
   "vehicle_photo_exterior_rear",
-  "vehicle_photo_interior_front",
-  "vehicle_photo_interior_rear",
+  "vehicle_photo_exterior_side",
+  "vehicle_photo_interior",
 ] as const;
 
 test("standards version reflects final Phase 3 photograph and list-status corrections", () => {
@@ -194,8 +195,8 @@ test("fleet driver list does not classify missing vehicle photographs as optiona
   assert.deepEqual(summary.documents_missing_labels, [
     "Exterior Front",
     "Exterior Rear",
-    "Interior Front",
-    "Interior Rear",
+    "Exterior Side",
+    "Interior",
   ]);
 });
 
@@ -220,4 +221,88 @@ test("previous Phase 3B optional-document cases still pass and photos are no lon
   assert.equal(optional.listDataCheck, "Optional document not provided");
   assert.equal(previouslyWrongPhoto.listDataCheck, "Required photograph not provided");
   assert.notEqual(previouslyWrongPhoto.listDataCheck, "Optional document not provided");
+});
+
+test("TfL PCO with full name hides unused forenames and surname from review", () => {
+  const fields = compareFieldLayers({
+    documentType: "pco_licence",
+    declared: {
+      licence_number: "PCO-1",
+      issuing_authority: "TfL",
+      full_name: "ALEX SAMPLE HOLDER",
+      expiry_date: "2027-01-01",
+    },
+    extracted: {
+      licence_number: "PCO-1",
+      issuing_authority: "TfL",
+      full_name: "ALEX SAMPLE HOLDER",
+      expiry_date: "2027-01-01",
+    },
+    confirmed: {},
+    official: {},
+  });
+  const visible = reviewVisibleFields(fields).map((field) => field.key);
+  assert.equal(fields.find((field) => field.key === "full_name")?.hiddenFromReview, false);
+  assert.equal(fields.find((field) => field.key === "forenames")?.reviewState, "NOT_APPLICABLE");
+  assert.equal(fields.find((field) => field.key === "surname")?.reviewState, "NOT_APPLICABLE");
+  assert.equal(fields.find((field) => field.key === "forenames")?.hiddenFromReview, true);
+  assert.equal(fields.find((field) => field.key === "surname")?.hiddenFromReview, true);
+  assert.equal(visible.includes("full_name"), true);
+  assert.equal(visible.includes("forenames"), false);
+  assert.equal(visible.includes("surname"), false);
+});
+
+test("council PCO keeps forenames and surname when those values exist", () => {
+  const fields = compareFieldLayers({
+    documentType: "pco_licence",
+    declared: {
+      licence_number: "PCO-2",
+      issuing_authority: "Hertsmere",
+      full_name: "ALEX SAMPLE",
+      forenames: "ALEX",
+      surname: "SAMPLE",
+      expiry_date: "2027-01-01",
+    },
+    extracted: {
+      licence_number: "PCO-2",
+      issuing_authority: "Hertsmere",
+      forenames: "ALEX",
+      surname: "SAMPLE",
+    },
+    confirmed: {},
+    official: {},
+  });
+  const visible = reviewVisibleFields(fields).map((field) => field.key);
+  assert.equal(fields.find((field) => field.key === "forenames")?.hiddenFromReview, false);
+  assert.equal(fields.find((field) => field.key === "surname")?.hiddenFromReview, false);
+  assert.equal(visible.includes("forenames"), true);
+  assert.equal(visible.includes("surname"), true);
+});
+
+test("driving licence still shows forenames and surname", () => {
+  const fields = compareFieldLayers({
+    documentType: "driving_licence",
+    declared: { licence_number: "DL-1", surname: "SAMPLE", expiry_date: "2027-01-01" },
+    extracted: { licence_number: "DL-1", surname: "SAMPLE", forenames: "ALEX" },
+    confirmed: {},
+    official: {},
+  });
+  const visible = reviewVisibleFields(fields).map((field) => field.key);
+  assert.equal(visible.includes("forenames"), true);
+  assert.equal(visible.includes("surname"), true);
+  assert.equal(Boolean(fields.find((field) => field.key === "surname")?.hiddenFromReview), false);
+});
+
+test("PCO without a full-name layout still shows empty forenames and surname", () => {
+  const fields = compareFieldLayers({
+    documentType: "pco_licence",
+    declared: { licence_number: "PCO-3", issuing_authority: "Hertsmere", expiry_date: "2027-01-01" },
+    extracted: { licence_number: "PCO-3", issuing_authority: "Hertsmere" },
+    confirmed: {},
+    official: {},
+  });
+  const visible = reviewVisibleFields(fields).map((field) => field.key);
+  assert.equal(visible.includes("forenames"), true);
+  assert.equal(visible.includes("surname"), true);
+  assert.equal(fields.find((field) => field.key === "forenames")?.reviewState, "MISSING");
 });

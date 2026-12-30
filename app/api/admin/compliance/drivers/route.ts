@@ -1,5 +1,10 @@
 import { requireComplianceStaff } from "@/lib/compliance/auth";
 import { rangeFor, readListParams, sanitizeSearch } from "@/lib/compliance/list";
+import {
+  compactNationalInsuranceNumber,
+  isValidNationalInsuranceNumber,
+  maskNationalInsuranceNumber,
+} from "@/lib/features/drivers/national-insurance";
 import { NextRequest, NextResponse } from "next/server";
 
 export async function GET(request: NextRequest) {
@@ -29,8 +34,19 @@ export async function GET(request: NextRequest) {
 
   const { data, error, count } = await query;
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  const rows = (data || []).map((row) => {
+    const record = row as Record<string, unknown>;
+    const masked = maskNationalInsuranceNumber(
+      typeof record.national_insurance_number === "string" ? record.national_insurance_number : null
+    );
+    return {
+      ...record,
+      national_insurance_number: masked,
+      national_insurance_masked: masked,
+    };
+  });
   return NextResponse.json({
-    rows: data || [],
+    rows,
     total: count || 0,
     page: params.page,
     pageSize: params.pageSize,
@@ -53,13 +69,17 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ error: "Driver not found" }, { status: 404 });
   }
 
-  const payload = {
+  const compactNino = compactNationalInsuranceNumber(body.national_insurance_number);
+  if (compactNino && !isValidNationalInsuranceNumber(compactNino) && !String(body.national_insurance_number || "").includes("*")) {
+    return NextResponse.json({ error: "Invalid National Insurance Number format" }, { status: 400 });
+  }
+
+  const payload: Record<string, unknown> = {
     driver_id: driverId,
     organization_id: staffResult.staff.organizationId,
     address: body.address || null,
     postcode: body.postcode || null,
     date_of_birth: body.date_of_birth || null,
-    national_insurance_number: body.national_insurance_number || null,
     call_sign: body.call_sign || null,
     right_to_work_status: body.right_to_work_status || null,
     right_to_work_checked_on: body.right_to_work_checked_on || null,
@@ -67,6 +87,9 @@ export async function PATCH(request: NextRequest) {
     updated_by: staffResult.staff.userId,
     updated_at: new Date().toISOString(),
   };
+  if (!String(body.national_insurance_number || "").includes("*")) {
+    payload.national_insurance_number = compactNino || null;
+  }
 
   const { error } = await staffResult.staff.supabase
     .from("compliance_driver_register")

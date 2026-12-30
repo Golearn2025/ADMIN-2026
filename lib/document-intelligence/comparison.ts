@@ -3,6 +3,7 @@ import { fieldsForDocumentType } from "./field-catalog";
 import { fieldReviewState } from "./field-review-state";
 import { resolveFieldValue } from "./field-resolver";
 import { looksUnreadable, normaliseComparable } from "./normalize";
+import { shouldHidePcoSplitNameField } from "./pco-name-fields";
 import type { FieldComparison, FieldValue, MatchStatus, StructuredFields } from "./types";
 
 const PHV_AUTHORITY_OPTIONAL = new Set(["vehicle_colour", "passenger_capacity", "grant_date", "restrictions"]);
@@ -95,15 +96,18 @@ export function compareFieldLayers(input: {
       evidencePage: input.evidencePages?.[definition.key] ?? null,
       ocrConfidence: input.ocrConfidence ?? null,
     };
+    const hidePcoSplitName = shouldHidePcoSplitNameField(input.documentType, definition.key, input);
     const notApplicable =
-      input.documentType === "phv_licence" &&
-      PHV_AUTHORITY_OPTIONAL.has(definition.key) &&
-      !comparison.operational &&
-      !comparison.proposal &&
-      !comparison.declared &&
-      !comparison.confirmed &&
-      !comparison.extracted;
+      hidePcoSplitName ||
+      (input.documentType === "phv_licence" &&
+        PHV_AUTHORITY_OPTIONAL.has(definition.key) &&
+        !comparison.operational &&
+        !comparison.proposal &&
+        !comparison.declared &&
+        !comparison.confirmed &&
+        !comparison.extracted);
     comparison.notApplicable = notApplicable;
+    comparison.hiddenFromReview = hidePcoSplitName;
     comparison.mismatchReason =
       comparison.matchStatus === "mismatch"
         ? "Declared and OCR values differ"

@@ -13,6 +13,7 @@ import { isStructuredDocumentType } from "@/lib/document-intelligence/field-cata
 import { fieldReviewState, sourceLabel } from "@/lib/document-intelligence/field-review-state";
 import { isRequiredPhotographType, standardForDocumentType } from "@/lib/document-intelligence/document-standards";
 import { fieldRequirement, resolveDocumentStatusDimensions } from "@/lib/document-intelligence/document-status-dimensions";
+import { reviewVisibleFields } from "@/lib/document-intelligence/pco-name-fields";
 import type { DocumentComplianceRecord, FieldComparison } from "@/lib/document-intelligence/types";
 import { LICENCE_AUTHORITIES } from "@/lib/features/drivers/licence-authorities";
 import { documentLabel, documentHasExpiry } from "@/lib/features/documents/document-display";
@@ -131,8 +132,9 @@ export function UnifiedDocumentReview({
   }, [record]);
 
   const visibleFields = useMemo(() => {
-    if (!issuesOnly) return record.fields;
-    return record.fields.filter((field) => {
+    const reviewFields = reviewVisibleFields(record.fields);
+    if (!issuesOnly) return reviewFields;
+    return reviewFields.filter((field) => {
       const state = field.reviewState || fieldReviewState(field, { notApplicable: field.notApplicable });
       return state === "MISMATCH" || state === "MISSING" || state === "NEEDS_REVIEW" || state === "UNCONFIRMED";
     });

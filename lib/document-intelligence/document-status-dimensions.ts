@@ -111,6 +111,8 @@ const PHOTO_TYPES = new Set([
   "profile_photo",
   "vehicle_photo_exterior_front",
   "vehicle_photo_exterior_rear",
+  "vehicle_photo_exterior_side",
+  "vehicle_photo_interior",
   "vehicle_photo_interior_front",
   "vehicle_photo_interior_rear",
 ]);

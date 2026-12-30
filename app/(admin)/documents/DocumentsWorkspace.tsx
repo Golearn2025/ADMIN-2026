@@ -72,7 +72,13 @@ function resolveDocumentEntityType(row: DocumentRow): "driver_document" | "vehic
   if (row.entity_type === "vehicle_document" || row.entity_type === "vehicle") return "vehicle_document";
   if (row.entity_type === "driver_document" || row.entity_type === "driver") return "driver_document";
   if ((VEHICLE_DOCUMENT_ORDER as readonly string[]).includes(row.document_type)) return "vehicle_document";
-  if ((VEHICLE_PHOTO_ORDER as readonly string[]).includes(row.document_type)) return "vehicle_document";
+  if (
+    (VEHICLE_PHOTO_ORDER as readonly string[]).includes(row.document_type) ||
+    row.document_type === "vehicle_photo_interior_front" ||
+    row.document_type === "vehicle_photo_interior_rear"
+  ) {
+    return "vehicle_document";
+  }
   if ((DRIVER_DOCUMENT_ORDER as readonly string[]).includes(row.document_type)) return "driver_document";
   return row.vehicle_id && !row.driver_id ? "vehicle_document" : "driver_document";
 }

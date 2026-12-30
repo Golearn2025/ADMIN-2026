@@ -37,12 +37,20 @@ export async function withOcrTimeout<T>(work: Promise<T>, timeoutMs = OCR_JOB_TI
  * Marks stale processing jobs as failed so they can be retried later.
  * Does not rescan documents and must not be run against production without approval.
  */
+export function productionOcrRecoveryBlocked(supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL) {
+  if (process.env.OCR_ALLOW_PRODUCTION_RECOVERY === "1") return false;
+  return Boolean(supabaseUrl && /supabase\.co/i.test(supabaseUrl));
+}
+
 export async function recoverStaleOcrJobs(
   supabase: {
     from: (table: string) => any;
   },
   now = new Date()
 ) {
+  if (productionOcrRecoveryBlocked()) {
+    throw new Error("Stale OCR recovery is blocked against production");
+  }
   const staleBefore = new Date(now.getTime() - OCR_STALE_AFTER_MS).toISOString();
   const { data, error } = await supabase
     .from("document_ocr_jobs")

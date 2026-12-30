@@ -2,6 +2,7 @@
 
 import { Badge } from "@/components/ui/badge";
 import type { ComplianceSummary as ComplianceSummaryData } from "@/lib/document-intelligence/types";
+import { pcoDisplayName } from "@/lib/document-intelligence/pco-name-fields";
 import { formatUkDate } from "@/lib/utils/uk-date";
 
 function SummaryItem({ label, value }: { label: string; value: string | null }) {
@@ -41,9 +42,11 @@ export function ComplianceSummary({
           <SummaryItem label="Authority" value={summary.driverLicence.authority} />
           <SummaryItem
             label="Name"
-            value={[summary.driverLicence.forenames, summary.driverLicence.surname]
-              .filter(Boolean)
-              .join(" ") || null}
+            value={pcoDisplayName({
+              fullName: summary.driverLicence.fullName,
+              forenames: summary.driverLicence.forenames,
+              surname: summary.driverLicence.surname,
+            })}
           />
           <SummaryItem
             label="Expiry"

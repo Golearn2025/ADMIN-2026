@@ -24,6 +24,7 @@ import {
 import { driverLevelLabel, normalizeDriverLevel } from "@/lib/features/drivers/fleet-table";
 import { formatGbp } from "@/lib/features/driver-payouts/money";
 import { formatUkDateTime } from "@/lib/utils/uk-date";
+import { DriverNationalInsuranceCard } from "../DriverNationalInsuranceCard";
 
 interface DriverDetailsTabProps {
   driver: Driver;
@@ -271,6 +272,8 @@ export function DriverDetailsTab({ driver }: DriverDetailsTabProps) {
           ) : null}
         </dl>
       </div>
+
+      <DriverNationalInsuranceCard driverId={driver.id} />
 
       {/* System Information */}
       <div className="rounded-lg border border-border bg-card p-6">

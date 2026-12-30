@@ -15,6 +15,7 @@ import {
 import { FieldComparisonTable } from "./FieldComparisonTable";
 import { formatUkDate } from "@/lib/utils/uk-date";
 import { fieldsForDocumentType } from "@/lib/document-intelligence/field-catalog";
+import { reviewVisibleFields } from "@/lib/document-intelligence/pco-name-fields";
 import type { DocumentComplianceRecord } from "@/lib/document-intelligence/types";
 import {
   LICENCE_AUTHORITIES,
@@ -47,7 +48,13 @@ export function DocumentDetailsPanel({
   onScan?: () => Promise<void>;
   ocrEnabled?: boolean;
 }) {
-  const definitions = fieldsForDocumentType(record.documentType);
+  const hiddenKeys = new Set(
+    record.fields.filter((field) => field.hiddenFromReview).map((field) => field.key)
+  );
+  const definitions = fieldsForDocumentType(record.documentType).filter(
+    (definition) => !hiddenKeys.has(definition.key)
+  );
+  const visibleRecordFields = reviewVisibleFields(record.fields);
   const [draft, setDraft] = useState<Record<string, string>>({});
 
   useEffect(() => {
@@ -133,7 +140,7 @@ export function DocumentDetailsPanel({
         </a>
       )}
 
-      <FieldComparisonTable fields={record.fields} />
+      <FieldComparisonTable fields={visibleRecordFields} />
 
       <div className="grid gap-3 md:grid-cols-2">
         {definitions.map((definition, index) => (

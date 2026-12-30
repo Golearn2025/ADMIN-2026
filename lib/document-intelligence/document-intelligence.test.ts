@@ -202,6 +202,7 @@ test("synthetic parsers extract only printed fields and never invent missing val
   assert.equal(photocard.expiry_date, "2030-05-04");
   assert.equal(photocard.licence_number, "SAMPL903020A99AB");
   assert.equal(photocard.address, "1 TEST STREET, LONDON");
+  assert.equal(photocard.categories, "AM/B");
 
   const splitPhotocard = parseDocumentText(
     "driving_licence",
@@ -532,6 +533,7 @@ test("WhatsApp notify message lists a missing V5C keeper page", () => {
       { vehicle_id: "veh-1", document_type: "v5c_logbook", file_url: "file", status: "approved" },
       { vehicle_id: "veh-1", document_type: "vehicle_photo_exterior_front", file_url: "file", status: "approved" },
       { vehicle_id: "veh-1", document_type: "vehicle_photo_exterior_rear", file_url: "file", status: "approved" },
+      { vehicle_id: "veh-1", document_type: "vehicle_photo_exterior_side", file_url: "file", status: "approved" },
       { vehicle_id: "veh-1", document_type: "vehicle_photo_interior_front", file_url: "file", status: "approved" },
       { vehicle_id: "veh-1", document_type: "vehicle_photo_interior_rear", file_url: "file", status: "approved" },
     ],
