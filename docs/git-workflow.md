@@ -12,7 +12,7 @@ Branch-urile de versiune au forma `YYYY-MM-DD-vX.Y`.
 |---|---|---|
 | 1.15 | `2026-12-28-v1.15` | Ultima versiune identificată înainte de regula actuală |
 | 1.16 | `2026-12-30-v1.16` | Faze 1–5, VL-DEC-005 cu cele patru fotografii originale, fără enforcement |
-| 1.17 | `2026-12-30-v1.17` | Faza 6, motor unic de eligibilitate; enforcement în producție oprit până la aprobare |
+| 1.17 | `2026-12-30-v1.17` | Faza 6 publicată în Admin; motor unic în producție; enforcement oprit până la aprobare |
 
 ## Flux
 

@@ -14,6 +14,7 @@
 **Checkpoint Faza 3B Admin:** `39533e7`  
 **Checkpoint Faze 1–4 Admin:** `6cbf19d`  
 **Checkpoint Faza 5 Admin:** `d47f51d`  
+**Checkpoint Faza 6 Admin:** `7bd1e09`  
 **Versiune de lucru:** `2026-12-30-v1.17`  
 **Diff Driver App Faza 1:** `24-phase-1-driver-app-diff.md`  
 **Producție:** VL NEW actualizată la 30/12/2026 pentru migrări, import OCR permis și coloane goale. VL-DEC-005 nu cere scriere nouă în DB: `required_documents` păstrează pozele ca opționale, iar Exterior Side nu există în inventarul live.  
