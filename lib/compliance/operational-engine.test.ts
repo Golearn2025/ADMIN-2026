@@ -123,3 +123,79 @@ test("30-day grace applies only to internal requirements, not expired legal docu
   assert.equal(expiredResult.reasons.find((reason) => reason.code === "driving_licence_expired")?.remediableInternal, false);
   assert.equal(expiredResult.legalFailuresHaveNoGrace, true);
 });
+
+test("historically approved wrong MOT remains legally non-compliant even when OCR authority is TfL", () => {
+  const input = base();
+  input.documents[1].issuingAuthority = "TfL";
+  input.vehicles[0].documents[2] = {
+    documentType: "mot_certificate",
+    status: "approved",
+    expiryDate: "2027-11-24",
+    fileUrl: "x",
+    classifiedAs: "phv_licence",
+    classificationMismatch: true,
+    extractionStatus: "WRONG_DOCUMENT",
+  };
+  const result = evaluateOperationalCompliance(input);
+  assert.equal(result.currentlyCompliant, false);
+  assert.equal(result.reasons.some((reason) => reason.code === "mot_certificate_wrong_document"), true);
+  assert.equal(result.reasons.some((reason) => reason.code === "mot_needs_date_check"), false);
+  assert.equal(result.legalFailuresHaveNoGrace, true);
+});
+
+test("a wrong MOT document is invalid even when operator due dates cannot be calculated", () => {
+  const input = base();
+  input.vehicles[0].documents[2] = {
+    documentType: "mot_certificate",
+    status: "approved",
+    expiryDate: null,
+    fileUrl: "x",
+    classifiedAs: "phv_licence",
+    classificationMismatch: true,
+    extractionStatus: "WRONG_DOCUMENT",
+  };
+  input.vehicles[0].documents[3].firstRegistrationDate = null;
+  const result = evaluateOperationalCompliance(input);
+  assert.equal(result.currentlyCompliant, false);
+  assert.equal(result.reasons.some((reason) => reason.code === "mot_certificate_wrong_document"), true);
+  assert.equal(result.reasons.some((reason) => reason.code === "mot_needs_date_check"), false);
+});
+
+test("Hertsmere MOT without first registration stays restricted and has no 30-day grace", () => {
+  const input = base();
+  input.documents[1].issuingAuthority = "Hertsmere";
+  input.vehicles[0].documents[0].issuingAuthority = "Hertsmere";
+  input.vehicles[0].documents[2] = {
+    documentType: "mot_certificate",
+    status: "approved",
+    expiryDate: "2027-03-16",
+    fileUrl: "x",
+    testDate: "2026-03-11",
+  };
+  input.vehicles[0].documents[3].firstRegistrationDate = null;
+  const result = evaluateOperationalCompliance(input);
+  assert.equal(result.currentlyCompliant, false);
+  assert.equal(result.reasons.some((reason) => reason.code === "mot_needs_date_check"), true);
+  assert.equal(result.reasons.find((reason) => reason.code === "mot_needs_date_check")?.remediableInternal, false);
+  assert.equal(result.legalFailuresHaveNoGrace, true);
+});
+
+test("a TfL vehicle inside the new-vehicle exemption is not treated as missing MOT", () => {
+  const input = base();
+  input.vehicles[0].documents = input.vehicles[0].documents.filter((doc) => doc.documentType !== "mot_certificate");
+  const v5c = input.vehicles[0].documents.find((doc) => doc.documentType === "v5c_logbook");
+  if (v5c) v5c.firstRegistrationDate = "2026-11-18";
+  const result = evaluateOperationalCompliance(input);
+  assert.equal(result.reasons.some((reason) => reason.code === "mot_certificate_missing"), false);
+  assert.equal(result.currentlyCompliant, true);
+});
+
+test("missing mandatory photographs do not by themselves block currently compliant jobs", () => {
+  const input = base();
+  input.vehicles[0].documents = input.vehicles[0].documents.filter((doc) => !doc.documentType.startsWith("vehicle_photo_"));
+  const result = evaluateOperationalCompliance(input);
+  assert.equal(result.currentlyCompliant, true);
+  assert.equal(result.eligibleForActivation, false);
+  assert.equal(result.internalRemediationOpen, true);
+  assert.equal(result.internalGraceDays, 30);
+});

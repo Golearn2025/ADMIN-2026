@@ -241,14 +241,21 @@ export function buildEligibilityDisplay(driver: Driver): {
   const reasons: string[] = [];
   const account = getDriverAccountStatus(driver);
 
-  if (driver.can_receive_jobs) {
-    const reasons = ["Existing platform eligibility allows jobs."];
-    if (driver.fleet_currently_compliant === false) {
-      reasons.push("Phase 5 currently compliant is No. Live jobs remain available until enforcement is activated.");
-      for (const reason of driver.fleet_restriction_reasons || []) reasons.push(reason);
-    }
+  if (driver.fleet_job_eligibility === "Ready") {
+    const reasons = ["Unified eligibility allows jobs."];
     if (driver.fleet_next_action) reasons.push(`Next action: ${driver.fleet_next_action}`);
     return { eligibility_label: "Ready", eligibility_reasons: reasons };
+  }
+  if (driver.fleet_job_eligibility === "Restricted" || driver.fleet_job_eligibility === "Not Eligible") {
+    const reasons = [...(driver.fleet_restriction_reasons || [])];
+    if (driver.fleet_next_action) reasons.push(`Next action: ${driver.fleet_next_action}`);
+    if (driver.can_receive_jobs) {
+      reasons.push("Live jobs remain available until enforcement is activated.");
+    }
+    return {
+      eligibility_label: driver.fleet_job_eligibility,
+      eligibility_reasons: reasons.length ? reasons : ["Unified eligibility does not allow jobs."],
+    };
   }
   if (account === "pending") reasons.push("Driver approval pending.");
   if (account === "incomplete") reasons.push("Registration incomplete.");

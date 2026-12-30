@@ -33,10 +33,22 @@ export function DriversFleetToolbar({
         value={toolbar.eligibility}
         onChange={(event) => onToolbarChange({ ...toolbar, eligibility: event.target.value })}
       >
-        <option value="all">Eligibility: All</option>
+        <option value="all">Job eligibility: All</option>
         <option value="ready">Ready</option>
+        <option value="restricted">Restricted</option>
+        <option value="not_eligible">Not Eligible</option>
         <option value="cannot_work">Cannot Work</option>
         <option value="needs_verification">Needs Verification</option>
+      </select>
+      <select
+        className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm sm:w-auto"
+        value={toolbar.compliance || "all"}
+        onChange={(event) => onToolbarChange({ ...toolbar, compliance: event.target.value })}
+      >
+        <option value="all">Compliance: All</option>
+        <option value="Compliant">Compliant</option>
+        <option value="Needs Review">Needs Review</option>
+        <option value="Non-Compliant">Non-Compliant</option>
       </select>
       <select
         className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm sm:w-auto"

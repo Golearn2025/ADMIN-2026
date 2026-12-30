@@ -11,6 +11,7 @@ import { UnifiedDocumentReview } from "@/components/document-review/UnifiedDocum
 import { ShadowExceptionWorkspace } from "@/components/documents/ShadowExceptionWorkspace";
 import { AdminWorkQueuesWorkspace } from "@/components/documents/AdminWorkQueuesWorkspace";
 import { PhotoApprovalQueue } from "@/components/documents/PhotoApprovalQueue";
+import { DriverFleetStatusPanel } from "@/components/drivers/DriverFleetStatusPanel";
 import type { DocumentComplianceRecord, DriverCompliancePayload } from "@/lib/document-intelligence/types";
 import {
   DOCUMENT_LABELS,
@@ -139,9 +140,25 @@ export default function DocumentsWorkspace() {
       setExpandedDriverId(stored.expandedDriverId || null);
     }
     const param = searchParams.get("filter");
-    if (param) {
+    if (param === "photos") {
+      setView("photos");
+      setPage(1);
+    } else if (param === "exceptions") {
+      setView("exceptions");
+      setPage(1);
+    } else if (param === "queue" || param === "queues") {
+      setView("queues");
+      setPage(1);
+    } else if (param) {
       setFilter(filterFromParam(param));
       setPage(1);
+    }
+    const driverParam = searchParams.get("driver");
+    if (driverParam) {
+      setExpandedDriverId(driverParam);
+      if (param !== "photos" && param !== "exceptions" && param !== "queue" && param !== "queues") {
+        setView("driver");
+      }
     }
     setHydrated(true);
     if (stored?.scrollY) {
@@ -326,7 +343,7 @@ export default function DocumentsWorkspace() {
       </div>
       {view === "exceptions" ? <ShadowExceptionWorkspace /> : null}
       {view === "queues" ? <AdminWorkQueuesWorkspace /> : null}
-      {view === "photos" ? <PhotoApprovalQueue /> : null}
+      {view === "photos" ? <PhotoApprovalQueue driverId={expandedDriverId} /> : null}
       {view !== "exceptions" && view !== "queues" && view !== "photos" ? (
       <div className="flex flex-wrap gap-2">
         {FILTERS.map(([key, label]) => (
@@ -493,8 +510,11 @@ export default function DocumentsWorkspace() {
       ) : null}
 
       {view === "driver" && expandedDriverId ? (
-        <div className="overflow-x-auto rounded-lg border border-border bg-card">
-          <FleetDriverDossier driverId={expandedDriverId} />
+        <div className="space-y-3">
+          <DriverFleetStatusPanel driverId={expandedDriverId} />
+          <div className="overflow-x-auto rounded-lg border border-border bg-card">
+            <FleetDriverDossier driverId={expandedDriverId} />
+          </div>
         </div>
       ) : null}
 

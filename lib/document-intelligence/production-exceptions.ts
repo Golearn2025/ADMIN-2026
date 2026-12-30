@@ -15,6 +15,7 @@ export type ProductionExceptionFilters = {
   confirmation?: string;
   category?: string;
   queue?: string;
+  driverId?: string;
   page?: number;
   pageSize?: number;
 };
@@ -67,18 +68,20 @@ async function fetchAll(table: string, columns: string, filter?: { column: strin
 }
 
 async function loadUniverse() {
-  const [fieldSets, driverDocs, vehicleDocs, reviewAudits] = await Promise.all([
+  const [fieldSets, driverDocs, vehicleDocs, vehicles, reviewAudits] = await Promise.all([
     fetchAll(
       "document_field_sets",
       "driver_id, vehicle_id, document_id, document_type, layer, fields, extracted_at"
     ),
     fetchAll("driver_documents", "id, driver_id, document_type, status, file_url, mime_type"),
     fetchAll("vehicle_documents", "id, vehicle_id, document_type, status, file_url, mime_type"),
+    fetchAll("vehicles", "id, driver_id"),
     fetchAll("document_field_audit", "document_id, new_value, created_at", {
       column: "new_value",
       like: "exception_review:%",
     }),
   ]);
+  const driverByVehicle = new Map(vehicles.map((row) => [String(row.id), row.driver_id ? String(row.driver_id) : null]));
   const latestReview = new Map<string, string>();
   for (const row of reviewAudits.sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)))) {
     if (!row.document_id || !String(row.new_value || "").startsWith("exception_review:")) continue;
@@ -108,8 +111,8 @@ async function loadUniverse() {
     const extractionStatus = ocr.fields?._extraction_status || "NEEDS_REVIEW";
     documents.push({
       documentId,
-      driverId: ocr.driver_id,
-      vehicleId: ocr.vehicle_id,
+      driverId: ocr.driver_id || live?.driver_id || (ocr.vehicle_id ? driverByVehicle.get(String(ocr.vehicle_id)) : null) || (live?.vehicle_id ? driverByVehicle.get(String(live.vehicle_id)) : null),
+      vehicleId: ocr.vehicle_id || live?.vehicle_id || null,
       entityType: live?.entityType || "driver_document",
       expectedDocumentType: ocr.document_type,
       actualDocumentType: ocr.fields?._classified_as || null,
@@ -169,13 +172,14 @@ export async function loadProductionExceptionWorkspace(filters: ProductionExcept
     if (filters.confirmation === "confirmed" && !row.adminConfirmed) return false;
     if (filters.confirmation === "unconfirmed" && row.adminConfirmed) return false;
     if (filters.queue && isAdminQueue(filters.queue) && !row.queues.includes(filters.queue)) return false;
+    if (filters.driverId && row.driverId !== filters.driverId) return false;
     return true;
   });
 
   const pageSize = Math.min(100, Math.max(10, filters.pageSize || 25));
   const page = Math.max(1, filters.page || 1);
   const start = (page - 1) * pageSize;
-  const scoped = all;
+  const scoped = filters.driverId ? all.filter((row) => row.driverId === filters.driverId) : all;
   const queueStats = Object.fromEntries(
     ADMIN_QUEUES.map((queue) => {
       const rows = scoped.filter((row) => row.queues.includes(queue));

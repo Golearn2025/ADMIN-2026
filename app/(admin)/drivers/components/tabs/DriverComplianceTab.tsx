@@ -182,16 +182,18 @@ export function DriverComplianceTab({
 
       <div className="grid gap-3 grid-cols-1 sm:grid-cols-3">
         <SummaryCard icon={Shield} title="Compliance status">
-          {statusBadge(driver.compliance_status)}
+          <Badge variant={driver.fleet_compliance_status === "Compliant" ? "success" : driver.fleet_compliance_status === "Needs Review" ? "warning" : "destructive"}>
+            {driver.fleet_compliance_status || driver.compliance_status}
+          </Badge>
         </SummaryCard>
-        <SummaryCard icon={CheckCircle} title="Can receive jobs">
-          <Badge variant={driver.can_receive_jobs ? "success" : "destructive"}>
-            {driver.can_receive_jobs ? "YES" : "NO"}
+        <SummaryCard icon={CheckCircle} title="Job eligibility">
+          <Badge variant={driver.fleet_job_eligibility === "Ready" ? "success" : driver.fleet_job_eligibility === "Restricted" ? "warning" : "destructive"}>
+            {driver.fleet_job_eligibility || driver.eligibility_label || "Not Eligible"}
           </Badge>
         </SummaryCard>
         <SummaryCard icon={User} title="Account status">
-          <Badge variant={driver.is_active ? "success" : "secondary"}>
-            {driver.is_active ? "Active" : "Inactive"}
+          <Badge variant={driver.fleet_account_status === "Approved / Active" ? "success" : "secondary"}>
+            {driver.fleet_account_status || (driver.is_active ? "Active" : "Inactive")}
           </Badge>
         </SummaryCard>
       </div>
@@ -348,10 +350,10 @@ export function DriverComplianceTab({
             </p>
           </div>
           <Badge
-            variant={driver.can_receive_jobs ? "success" : "destructive"}
+            variant={driver.fleet_job_eligibility === "Ready" ? "success" : "destructive"}
             className="whitespace-normal text-center max-w-full"
           >
-            {driver.can_receive_jobs ? "Can receive jobs" : "Cannot receive jobs"}
+            {driver.fleet_job_eligibility === "Ready" ? "Ready for jobs" : driver.fleet_job_eligibility || "Restricted"}
           </Badge>
         </div>
       </section>

@@ -46,6 +46,15 @@ function stop(event: { stopPropagation: () => void }) {
 }
 
 function documentTone(driver: Driver): { className: string; label: string } {
+  if (driver.fleet_compliance_status === "Compliant") {
+    return { className: "text-emerald-400", label: "Currently compliant" };
+  }
+  if (driver.fleet_compliance_status === "Needs Review") {
+    return { className: "text-amber-400", label: "Needs Review" };
+  }
+  if (driver.fleet_compliance_status === "Non-Compliant") {
+    return { className: "text-red-400", label: "Non-Compliant" };
+  }
   const missing = driver.documents_missing_count ?? 0;
   const expired = driver.documents_expired_count ?? 0;
   const rejected = driver.documents_rejected_count ?? 0;
@@ -65,7 +74,7 @@ function documentTone(driver: Driver): { className: string; label: string } {
 
 function eligibilityVariant(label: string | undefined): "success" | "warning" | "error" | "neutral" {
   if (label === "Ready") return "success";
-  if (label === "Needs Verification") return "warning";
+  if (label === "Restricted" || label === "Needs Verification") return "warning";
   if (label === "No Vehicle") return "neutral";
   return "error";
 }
@@ -128,7 +137,11 @@ function DocumentSummaryCell({
       }}
     >
       <p className="text-[13px] font-medium text-emerald-400/90">
-        {`${driver.documents_uploaded_count ?? 0}/${driver.documents_total_positions ?? 14} uploaded`}
+        {driver.fleet_currently_compliant === true
+          ? "Currently compliant"
+          : driver.fleet_currently_compliant === false
+            ? "Not currently compliant"
+            : `${driver.documents_uploaded_count ?? 0}/${driver.documents_total_positions ?? 14} uploaded`}
       </p>
       <p className={`text-[12px] font-medium ${tone.className}`}>{tone.label}</p>
       <HoverPanel anchor={hover.anchor}>
@@ -154,7 +167,7 @@ function EligibilityCell({ driver }: { driver: Driver }) {
   const hover = useHoverAnchor();
   const label = driver.eligibility_label || "Cannot Work";
   const motMismatch =
-    driver.can_receive_jobs &&
+    driver.eligibility_label === "Ready" &&
     (driver.documents_expired_count || 0) > 0 &&
     driver.mot_operator_due &&
     driver.mot_certificate_expiry &&
@@ -177,7 +190,8 @@ function EligibilityCell({ driver }: { driver: Driver }) {
           <p key={reason}>{reason}</p>
         ))}
         <p className="mt-2 text-muted-foreground">
-          Platform Ready means the current platform calculation allows jobs. It is not an official TfL verification.
+          Calculated Job Eligibility comes from the central engine. Live can receive jobs: {driver.can_receive_jobs ? "Yes" : "No"}.
+          Enforcement is off, so live jobs still follow the current production rules.
         </p>
         {motMismatch ? (
           <p className="mt-1 text-amber-400">
@@ -310,7 +324,7 @@ export function getDriverColumns({
               <div className="mt-1 space-y-0.5 md:hidden">
                 <p className="text-[12px] text-muted-foreground">
                   {driver.vehicle_registration || "No vehicle"}
-                  {driver.documents_summary_label ? ` · ${driver.documents_summary_label}` : ""}
+                  {driver.fleet_compliance_status ? ` · ${driver.fleet_compliance_status}` : driver.documents_summary_label ? ` · ${driver.documents_summary_label}` : ""}
                 </p>
                 <p className="text-[12px] text-muted-foreground">{driver.eligibility_label || "Cannot Work"}</p>
               </div>
@@ -418,17 +432,36 @@ export function getDriverColumns({
     },
     {
       key: "account",
-      header: "Account",
+      header: "Account Status",
       sortable: true,
       className: "hidden lg:table-cell",
       cell: (driver) => {
         const account = getDriverAccountStatus(driver);
-        return <Badge variant={ACCOUNT_VARIANT[account]}>{accountStatusLabel(account)}</Badge>;
+        return <Badge variant={ACCOUNT_VARIANT[account]}>{driver.fleet_account_status || accountStatusLabel(account)}</Badge>;
       },
     },
     {
+      key: "compliance",
+      header: "Compliance Status",
+      sortable: true,
+      className: "hidden md:table-cell",
+      cell: (driver) => (
+        <Badge
+          variant={
+            driver.fleet_compliance_status === "Compliant"
+              ? "success"
+              : driver.fleet_compliance_status === "Needs Review"
+                ? "warning"
+                : "error"
+          }
+        >
+          {driver.fleet_compliance_status || "—"}
+        </Badge>
+      ),
+    },
+    {
       key: "eligibility",
-      header: "Eligibility",
+      header: "Job Eligibility",
       sortable: true,
       className: "hidden md:table-cell",
       cell: (driver) => <EligibilityCell driver={driver} />,

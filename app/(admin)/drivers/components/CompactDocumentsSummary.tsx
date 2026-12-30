@@ -17,6 +17,9 @@ interface CompactDocumentsSummaryProps {
   vehicles: number;
   readyToReview?: boolean;
   readyToApprove?: boolean;
+  jobEligibility?: string;
+  currentlyCompliant?: boolean;
+  complianceStatus?: string;
 }
 
 function StatCard({
@@ -62,8 +65,11 @@ export function CompactDocumentsSummary({
   vehicles,
   readyToReview = false,
   readyToApprove = false,
+  jobEligibility,
+  currentlyCompliant,
+  complianceStatus,
 }: CompactDocumentsSummaryProps) {
-  const hasIssues = expired > 0 || missing > 0;
+  const hasIssues = expired > 0 || missing > 0 || currentlyCompliant === false;
 
   return (
     <div className="rounded-xl border border-border bg-card p-4 shadow-lg md:p-6">
@@ -72,19 +78,37 @@ export function CompactDocumentsSummary({
           <FileText className="h-5 w-5 text-muted-foreground shrink-0" />
           <h3 className="text-sm font-semibold">Documents Overview</h3>
         </div>
-        {readyToApprove && (
+        {jobEligibility === "Ready" && (
+          <Badge variant="success" className="gap-1 shrink-0">
+            <CheckCircle className="h-3 w-3" />
+            Job Ready
+          </Badge>
+        )}
+        {jobEligibility === "Restricted" && (
+          <Badge variant="warning" className="gap-1 shrink-0">
+            <AlertTriangle className="h-3 w-3" />
+            Job Restricted
+          </Badge>
+        )}
+        {jobEligibility === "Not Eligible" && (
+          <Badge variant="destructive" className="gap-1 shrink-0">
+            <XCircle className="h-3 w-3" />
+            Not Eligible
+          </Badge>
+        )}
+        {!jobEligibility && readyToApprove && (
           <Badge variant="success" className="gap-1 shrink-0">
             <CheckCircle className="h-3 w-3" />
             Ready to approve
           </Badge>
         )}
-        {!readyToApprove && readyToReview && (
+        {!jobEligibility && !readyToApprove && readyToReview && (
           <Badge variant="secondary" className="gap-1 shrink-0">
             <Clock className="h-3 w-3" />
             All uploaded — review
           </Badge>
         )}
-        {!readyToApprove && !readyToReview && hasIssues && (
+        {!jobEligibility && !readyToApprove && !readyToReview && hasIssues && (
           <Badge variant="destructive" className="gap-1 shrink-0">
             <AlertTriangle className="h-3 w-3" />
             {missing} missing of {totalRequired}
@@ -92,6 +116,13 @@ export function CompactDocumentsSummary({
         )}
       </div>
 
+      <p className="mb-1 text-xs text-muted-foreground">
+        Currently compliant documents:{" "}
+        <span className="font-medium text-foreground">
+          {currentlyCompliant === true ? "Yes" : currentlyCompliant === false ? "No" : "Pending"}
+        </span>
+        {complianceStatus ? ` · Compliance ${complianceStatus}` : ""}
+      </p>
       <p className="mb-1 text-xs text-muted-foreground">
         Activation package:{" "}
         <span className="font-medium text-foreground">{totalRequired} required</span>

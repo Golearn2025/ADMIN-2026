@@ -1,5 +1,6 @@
 import { requireDriverDocumentScope } from "@/lib/auth/document-staff";
 import { applyAdminCorrection } from "@/lib/document-intelligence/service";
+import { invalidateFleetDriverStatusCache } from "@/lib/compliance/fleet-driver-status";
 import type { DocumentEntityType } from "@/lib/document-intelligence/types";
 import { createClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
@@ -35,6 +36,7 @@ export async function PATCH(
       partial: body.partial === true,
     });
 
+    invalidateFleetDriverStatusCache();
     return NextResponse.json(payload);
   } catch (error) {
     console.error("Document compliance PATCH error:", error);

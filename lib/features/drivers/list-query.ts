@@ -74,9 +74,9 @@ export function driverMatchesSecondary(
   secondary: DriverListSecondaryFilter
 ): boolean {
   if (!secondary) return true;
-  if (secondary === "ready") return driver.can_receive_jobs === true;
+  if (secondary === "ready") return driver.eligibility_label === "Ready";
   if (secondary === "cannot_work") {
-    return getDriverAccountStatus(driver) === "approved" && driver.can_receive_jobs !== true;
+    return getDriverAccountStatus(driver) === "approved" && driver.eligibility_label !== "Ready";
   }
   if (secondary === "missing_docs") return driver.compliance_status === "missing";
   if (secondary === "expired") return driver.compliance_status === "expired";
@@ -126,7 +126,7 @@ export function sortDriversForList(
     } else if (sort === "documents") {
       result = (left.documents_missing_count || 0) - (right.documents_missing_count || 0);
     } else if (sort === "eligibility") {
-      result = Number(right.can_receive_jobs) - Number(left.can_receive_jobs);
+      result = Number(right.eligibility_label === "Ready") - Number(left.eligibility_label === "Ready");
     } else if (sort === "activity") {
       result = (left.completed_jobs || 0) - (right.completed_jobs || 0);
     } else if (filter === "pending" && sort === "name") {
@@ -157,8 +157,8 @@ export function countDriverList(drivers: Driver[]): DriverListCounts {
   };
   for (const driver of drivers) {
     counts[getDriverAccountStatus(driver)] += 1;
-    if (driver.can_receive_jobs === true) counts.ready += 1;
-    if (getDriverAccountStatus(driver) === "approved" && driver.can_receive_jobs !== true) {
+    if (driver.eligibility_label === "Ready") counts.ready += 1;
+    if (getDriverAccountStatus(driver) === "approved" && driver.eligibility_label !== "Ready") {
       counts.cannot_work += 1;
     }
     if (driver.compliance_status === "missing") counts.missing_docs += 1;

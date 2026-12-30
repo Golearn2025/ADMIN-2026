@@ -121,6 +121,10 @@ export type Driver = {
   fleet_documents_approved?: boolean;
   fleet_next_action?: string;
   fleet_restriction_reasons?: string[];
+  fleet_job_eligibility?: "Ready" | "Restricted" | "Not Eligible";
+  fleet_compliance_status?: "Compliant" | "Needs Review" | "Non-Compliant";
+  fleet_account_status?: "Incomplete" | "Pending Review" | "Approved / Active" | "Suspended" | "Inactive";
+  fleet_assessment_accepted?: boolean;
   completed_jobs?: number | null;
   last_online_at?: string | null;
   last_device_login_at?: string | null;

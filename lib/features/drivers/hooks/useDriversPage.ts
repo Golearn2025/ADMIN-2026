@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from "react";
+import { useSearchParams } from "next/navigation";
 import type { Driver } from "../drivers.types";
 import { apiFetch } from "@/lib/api/apiClient";
 import type { DriverFilterTab } from "../driverFilters";
@@ -21,6 +22,7 @@ export interface AdvancedFilters {
 
 export type FleetToolbarFilters = {
   eligibility: string;
+  compliance: string;
   documents: string;
   authority: string;
   vehicleClass: string;
@@ -79,17 +81,19 @@ function readStoredState(): Partial<StoredState> {
 
 const EMPTY_TOOLBAR: FleetToolbarFilters = {
   eligibility: "all",
+  compliance: "all",
   documents: "all",
   authority: "all",
   vehicleClass: "all",
 };
 
 export function useDriversPage() {
+  const searchParams = useSearchParams();
   const stored = useRef<Partial<StoredState>>(readStoredState());
   const [drivers, setDrivers] = useState<Driver[]>([]);
   const [orderedIds, setOrderedIds] = useState<string[]>([]);
   const [selectedDriverId, setSelectedDriverId] = useState<string | null>(
-    stored.current.profileOpen ? stored.current.selectedDriverId ?? null : null
+    searchParams.get("driver") || (stored.current.profileOpen ? stored.current.selectedDriverId ?? null : null)
   );
   const [profileOpen, setProfileOpen] = useState(Boolean(stored.current.profileOpen));
   const [profileTab, setProfileTab] = useState(stored.current.profileTab || "details");
@@ -115,6 +119,14 @@ export function useDriversPage() {
   });
   const restoredScroll = useRef(stored.current.scrollTop || 0);
   const searchReady = useRef(false);
+
+  useEffect(() => {
+    const driverId = new URLSearchParams(window.location.search).get("driver");
+    if (driverId) {
+      setSelectedDriverId(driverId);
+      setProfileOpen(true);
+    }
+  }, []);
 
   useEffect(() => {
     if (!searchReady.current) {
@@ -162,6 +174,7 @@ export function useDriversPage() {
         sort,
         direction,
         eligibility: toolbar.eligibility,
+        compliance: toolbar.compliance || "all",
         documents: toolbar.documents,
         authority: toolbar.authority,
         vehicleClass: toolbar.vehicleClass,
@@ -209,14 +222,13 @@ export function useDriversPage() {
   }, [persist]);
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const driverId = params.get("driver");
+    const driverId = searchParams.get("driver");
     if (!driverId) return;
     setSelectedDriverId(driverId);
-    const tab = params.get("tab");
+    const tab = searchParams.get("tab");
     if (tab) setProfileTab(tab);
     setProfileOpen(true);
-  }, []);
+  }, [searchParams]);
 
   const openProfile = (id: string, tab = "details") => {
     setSelectedDriverId(id);

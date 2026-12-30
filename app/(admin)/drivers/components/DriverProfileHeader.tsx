@@ -11,6 +11,10 @@ interface DriverProfileHeaderProps {
 
 export function DriverProfileHeader({ driver }: DriverProfileHeaderProps) {
   const getComplianceBadge = () => {
+    const status = driver.fleet_compliance_status;
+    if (status === "Compliant") return <Badge variant="success">Compliant</Badge>;
+    if (status === "Needs Review") return <Badge variant="warning">Needs Review</Badge>;
+    if (status === "Non-Compliant") return <Badge variant="destructive">Non-Compliant</Badge>;
     switch (driver.compliance_status) {
       case "ok":
         return <Badge variant="success">Compliant</Badge>;
@@ -91,8 +95,14 @@ export function DriverProfileHeader({ driver }: DriverProfileHeaderProps) {
               ) : (
                 <Badge variant="secondary">Inactive</Badge>
               )}
-              {driver.can_receive_jobs && (
-                <Badge variant="default">Can Receive Jobs</Badge>
+              {driver.fleet_job_eligibility === "Ready" && (
+                <Badge variant="default">Job Ready</Badge>
+              )}
+              {driver.fleet_job_eligibility === "Restricted" && (
+                <Badge variant="warning">Job Restricted</Badge>
+              )}
+              {driver.fleet_job_eligibility === "Not Eligible" && (
+                <Badge variant="destructive">Not Eligible</Badge>
               )}
             </div>
           </div>

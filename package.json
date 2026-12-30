@@ -18,6 +18,7 @@
     "ocr:shadow-reextract": "tsx scripts/shadow-reextract.ts",
     "test:compliance": "tsx --test lib/compliance/compliance.test.ts lib/compliance/mot-due.test.ts lib/features/admin-alerts/expiry-ack.test.ts lib/compliance/operational-engine.test.ts",
     "test:phase5": "tsx --test lib/document-intelligence/auto-approval-evaluator.test.ts lib/document-intelligence/phase5-auto-review.test.ts lib/compliance/operational-engine.test.ts lib/compliance/fleet-driver-status.test.ts",
+    "test:phase6": "tsx --test lib/eligibility/unified-decision.test.ts lib/eligibility/eligibility.test.ts lib/compliance/operational-engine.test.ts lib/compliance/fleet-driver-status.test.ts lib/compliance/evidence-resolution.test.ts lib/compliance/mot-due.test.ts",
     "test:vehicles": "tsx --test lib/vehicles/year-policy.test.ts",
     "ocr:scan-all": "tsx scripts/scan-all-document-ocr.ts",
     "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,css,md}\"",

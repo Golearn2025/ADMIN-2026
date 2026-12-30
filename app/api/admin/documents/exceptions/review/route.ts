@@ -5,6 +5,7 @@ import {
   applyProductionExceptionReview,
   isExceptionReviewAction,
 } from "@/lib/document-intelligence/production-exception-review";
+import { invalidateFleetDriverStatusCache } from "@/lib/compliance/fleet-driver-status";
 
 export const runtime = "nodejs";
 
@@ -32,6 +33,7 @@ export async function POST(request: NextRequest) {
       fields: body.fields,
       correctionReason: body.correctionReason,
     });
+    invalidateFleetDriverStatusCache();
     return NextResponse.json(result);
   } catch (error) {
     return NextResponse.json(

@@ -67,19 +67,31 @@ export function isExpiredDocuments(driver: Driver): boolean {
 
 /** Approved and documents/vehicle currently allow jobs */
 export function isReadyToWork(driver: Driver): boolean {
-  return isApprovedDriver(driver) && driver.can_receive_jobs === true;
+  return isApprovedDriver(driver) && driver.eligibility_label === "Ready";
 }
 
 /** Approved account, but cannot take jobs today */
 export function isCannotWork(driver: Driver): boolean {
-  return isApprovedDriver(driver) && driver.can_receive_jobs !== true;
+  return isApprovedDriver(driver) && driver.eligibility_label !== "Ready";
 }
 
 export function getDriverWorkStatus(driver: Driver): DriverWorkStatus {
-  if (driver.can_receive_jobs) {
+  if (driver.eligibility_label === "Ready") {
     return {
       label: "Ready",
       className: "bg-emerald-500/10 text-emerald-600 border-emerald-500/20",
+    };
+  }
+  if (driver.eligibility_label === "Restricted") {
+    return {
+      label: "Restricted",
+      className: "bg-amber-500/10 text-amber-600 border-amber-500/20",
+    };
+  }
+  if (driver.eligibility_label === "Not Eligible") {
+    return {
+      label: "Not Eligible",
+      className: "bg-red-500/10 text-red-600 border-red-500/20",
     };
   }
   if (driver.compliance_status === "expired") {

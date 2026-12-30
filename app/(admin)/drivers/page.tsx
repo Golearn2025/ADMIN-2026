@@ -10,6 +10,7 @@ import { DriversAdvancedFilters, DriversFleetToolbar } from "./components/Driver
 import { DriverActionDialog } from "./components/DriverActionDialog";
 import { DriverLevelDialog } from "./components/DriverLevelDialog";
 import { getDriverColumns } from "./drivers.columns";
+import { EnforcementOffBanner } from "@/components/compliance/EnforcementOffBanner";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -322,6 +323,7 @@ export default function DriversPage() {
           </div>
           <div className="relative min-h-0 flex-1 overflow-auto">
             <DriverWorkspace
+              key={driversState.selectedDriverId}
               selectedDriverId={driversState.selectedDriverId}
               initialTab={driversState.profileTab}
               onRefresh={() => {
@@ -339,6 +341,9 @@ export default function DriversPage() {
             onFilterChange={driversState.setActiveFilter}
             onAddDriver={() => setAddOpen(true)}
           />
+          <div className="px-4 pb-3 md:px-6">
+            <EnforcementOffBanner />
+          </div>
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
             <DataTableShell
               columns={columns}
@@ -370,7 +375,7 @@ export default function DriversPage() {
                     />
                   ) : null}
                   <p className="px-4 pb-3 pt-2 text-xs text-muted-foreground md:px-6">
-                    Job eligibility uses the current platform calculation. It is not an official TfL verification.
+                    Account Status, Compliance Status and Job Eligibility are calculated. Live can receive jobs remains a separate production flag while enforcement is off.
                   </p>
                 </>
               }

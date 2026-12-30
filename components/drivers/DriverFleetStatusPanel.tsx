@@ -14,6 +14,7 @@ type FleetStatus = {
   liveCanReceiveJobs: boolean;
   canReceiveJobsIfEnforced: boolean;
   photosOnly: boolean;
+  photosApproved?: boolean;
   needsPhotoUpload: boolean;
   needsOfficialVerification: boolean;
   needsAdminIntervention: boolean;
@@ -21,7 +22,20 @@ type FleetStatus = {
   nextAction: string;
   restrictionReasons: string[];
   liveRestrictionReasons: string[];
+  accountStatus?: string;
+  complianceStatus?: string;
+  jobEligibility?: string;
+  assessmentAccepted?: boolean;
 };
+
+function StatusChip({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-lg border border-border p-3">
+      <p className="text-xs uppercase tracking-wide text-muted-foreground">{label}</p>
+      <p className="mt-1 text-sm font-medium">{value}</p>
+    </div>
+  );
+}
 
 function Flag({ label, value }: { label: string; value: boolean }) {
   return (
@@ -57,29 +71,31 @@ export function DriverFleetStatusPanel({ driverId }: { driverId: string }) {
       <div>
         <h3 className="text-lg font-semibold">Compliance decision</h3>
         <p className="text-sm text-muted-foreground">
-          Same source of truth as Drivers List and Documents. Dispatch still falls back to live driver_compliance_v3, and Driver App still uses driver_app_vehicle, until enforcement is authorised. Live Can Receive Jobs is shown separately from the Phase 5 calculation. Enforcement is not active.
+          One calculated decision for Admin. Enforcement is off. Live can receive jobs still follows the current production rules.
         </p>
       </div>
       <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-        <Flag label="Approved" value={status.accountApproved} />
+        <StatusChip label="Account Status" value={status.accountStatus || (status.accountApproved ? "Approved / Active" : "Incomplete")} />
+        <StatusChip label="Compliance Status" value={status.complianceStatus || (status.currentlyCompliant ? "Compliant" : "Non-Compliant")} />
+        <StatusChip label="Job Eligibility" value={status.jobEligibility || "Not Eligible"} />
+        <Flag label="Currently compliant documents" value={status.currentlyCompliant} />
         <Flag label="Documents approved" value={status.documentsApproved} />
-        <Flag label="Mandatory present" value={status.mandatoryPresent} />
-        <Flag label="Currently compliant" value={status.currentlyCompliant} />
+        <Flag label="Mandatory photographs approved" value={status.photosApproved === true} />
         <Flag label="Identity reviewed" value={status.identityReviewed} />
+        <Flag label="Assessment accepted" value={status.assessmentAccepted === true} />
         <Flag label="Officially verified" value={status.officiallyVerified} />
         <Flag label="Activation ready" value={status.activationReady} />
-        <Flag label="Can receive jobs, live" value={status.liveCanReceiveJobs} />
-        <Flag label="Can receive jobs if enforced" value={status.canReceiveJobsIfEnforced} />
+        <Flag label="Live can receive jobs" value={status.liveCanReceiveJobs} />
       </div>
       <p className="text-sm">
         Next action: <span className="font-medium">{status.nextAction}</span>
       </p>
       <p className="text-sm text-muted-foreground">
-        If enforcement were activated, jobs would be {status.canReceiveJobsIfEnforced ? "allowed" : "blocked"} for this driver.
+        After enforcement, jobs would be {status.jobEligibility === "Ready" ? "allowed" : "blocked"} for this driver.
       </p>
       {status.restrictionReasons.length ? (
         <div>
-          <p className="text-sm font-medium">Phase 5 restriction reasons</p>
+          <p className="text-sm font-medium">Restriction reasons</p>
           <ul className="mt-1 list-disc pl-5 text-sm text-muted-foreground">
             {status.restrictionReasons.map((reason) => (
               <li key={reason}>{reason}</li>

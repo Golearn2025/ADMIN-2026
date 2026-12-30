@@ -54,6 +54,7 @@ type AdminDriverListRequest = {
   color: string[];
   year: number[];
   eligibility: string;
+  compliance: string;
   documents: string;
   authority: string;
   vehicleClass: string;
@@ -125,6 +126,7 @@ export async function GET(request: NextRequest) {
       color: csv(params.get("color")),
       year: csv(params.get("year")).map(Number).filter((value) => Number.isFinite(value)),
       eligibility: params.get("eligibility") || "all",
+      compliance: params.get("compliance") || "all",
       documents: params.get("documents") || "all",
       authority: params.get("authority") || "all",
       vehicleClass: params.get("vehicleClass") || "all",
@@ -323,9 +325,9 @@ export async function GET(request: NextRequest) {
         vehicle_class: vehicle?.category_id
           ? categoryById.get(vehicle.category_id) || VEHICLE_CATEGORY_LABELS[vehicle.category_id] || vehicle.category_id
           : null,
-        driver_authority: displayAuthority(licence?.issuing_authority),
-        vehicle_authority: displayAuthority(vehicleLicence?.issuing_authority),
-        licensing_authority: displayAuthority(licence?.issuing_authority),
+        driver_authority: displayAuthority(fleetByDriver.get(driver.id)?.driverAuthority || licence?.issuing_authority),
+        vehicle_authority: displayAuthority(fleetByDriver.get(driver.id)?.vehicleAuthority || vehicleLicence?.issuing_authority),
+        licensing_authority: displayAuthority(fleetByDriver.get(driver.id)?.driverAuthority || licence?.issuing_authority),
         licence_number: licence?.licence_number ?? null,
         completed_jobs: jobsByDriver.get(driver.id) ?? 0,
         last_online_at: extra?.last_online_at ?? driver.last_online_at ?? null,
@@ -347,6 +349,10 @@ export async function GET(request: NextRequest) {
         fleet_documents_approved: fleet?.documentsApproved,
         fleet_next_action: fleet?.nextAction,
         fleet_restriction_reasons: fleet?.restrictionReasons,
+        fleet_job_eligibility: fleet?.jobEligibility,
+        fleet_compliance_status: fleet?.complianceStatus,
+        fleet_account_status: fleet?.accountStatus,
+        fleet_assessment_accepted: fleet?.assessmentAccepted,
       });
       return {
         ...next,
@@ -358,6 +364,10 @@ export async function GET(request: NextRequest) {
         fleet_documents_approved: fleet?.documentsApproved,
         fleet_next_action: fleet?.nextAction,
         fleet_restriction_reasons: fleet?.restrictionReasons,
+        fleet_job_eligibility: fleet?.jobEligibility,
+        fleet_compliance_status: fleet?.complianceStatus,
+        fleet_account_status: fleet?.accountStatus,
+        fleet_assessment_accepted: fleet?.assessmentAccepted,
       };
     });
 
@@ -380,16 +390,19 @@ export async function GET(request: NextRequest) {
     const searched = enriched.filter((driver) => {
       if (advancedDriverIds && !advancedDriverIds.has(driver.id)) return false;
       if (!driverMatchesSearch(driver, query.search)) return false;
-      if (query.eligibility === "ready" && driver.can_receive_jobs !== true) return false;
+      if (query.eligibility === "ready" && driver.eligibility_label !== "Ready") return false;
+      if (query.eligibility === "restricted" && driver.eligibility_label !== "Restricted") return false;
+      if (query.eligibility === "not_eligible" && driver.eligibility_label !== "Not Eligible") return false;
       if (
         query.eligibility === "cannot_work" &&
-        (driver.can_receive_jobs === true || driver.eligibility_label === "Needs Verification")
+        (driver.eligibility_label === "Ready" || driver.eligibility_label === "Needs Verification")
       ) {
         return false;
       }
       if (query.eligibility === "needs_verification" && driver.eligibility_label !== "Needs Verification") {
         return false;
       }
+      if (query.compliance !== "all" && driver.fleet_compliance_status !== query.compliance) return false;
       if (query.documents === "complete" && ((driver.documents_missing_count || 0) > 0 || (driver.documents_expired_count || 0) > 0 || (driver.documents_pending_count || 0) > 0 || (driver.documents_rejected_count || 0) > 0)) {
         return false;
       }

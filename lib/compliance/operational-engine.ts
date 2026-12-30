@@ -1,5 +1,6 @@
 import { londonToday, resolveMotOperatorDue } from "./mot-due";
 import { authorityMatchStatus, normalizeLicenceAuthority } from "@/lib/document-intelligence/authority";
+import { classificationContradictsDocument } from "@/lib/compliance/evidence-resolution";
 import { photoSlotSatisfiedByTypes, REQUIRED_VEHICLE_PHOTO_SLOTS } from "@/lib/document-intelligence/photo-slots";
 import { isAcceptedVehicleYear } from "@/lib/vehicles/year-policy";
 
@@ -17,8 +18,12 @@ export type OperationalDocument = {
   expiryDate: string | null;
   fileUrl: string | null;
   issuingAuthority?: string | null;
+  authorityConflict?: boolean;
   testDate?: string | null;
   firstRegistrationDate?: string | null;
+  classifiedAs?: string | null;
+  classificationMismatch?: boolean;
+  extractionStatus?: string | null;
 };
 
 export type OperationalDriverInput = {
@@ -155,6 +160,22 @@ export function evaluateOperationalCompliance(input: OperationalDriverInput): Op
         remediableInternal: false,
       });
     }
+    if (
+      classificationContradictsDocument({
+        documentType: type,
+        classifiedAs: doc.classifiedAs,
+        classificationMismatch: doc.classificationMismatch,
+        extractionStatus: doc.extractionStatus,
+      })
+    ) {
+      push(reasons, {
+        code: `${type}_wrong_document`,
+        scope: "driver",
+        message: `${type.replace(/_/g, " ")} classification does not match the uploaded document.`,
+        legal: true,
+        remediableInternal: false,
+      });
+    }
   }
 
   if (!identitySatisfied) {
@@ -203,6 +224,29 @@ export function evaluateOperationalCompliance(input: OperationalDriverInput): Op
     for (const type of VEHICLE_MANDATORY) {
       const doc = currentDoc(vehicle.documents, type);
       if (!doc) {
+        if (type === "mot_certificate") {
+          const mot = resolveMotOperatorDue({
+            driverAuthority: pco?.issuingAuthority,
+            vehicleAuthority: currentDoc(vehicle.documents, "phv_licence")?.issuingAuthority,
+            testDate: null,
+            certificateExpiry: null,
+            firstRegistrationDate: currentDoc(vehicle.documents, "v5c_logbook")?.firstRegistrationDate,
+            today,
+          });
+          if (mot.exempt) {
+            continue;
+          }
+          if (mot.authority === "TfL" && !mot.firstRegistrationDate) {
+            push(vehicleReasons, {
+              code: "mot_needs_date_check",
+              scope: "vehicle",
+              message: "The MOT operator due date cannot be calculated.",
+              legal: true,
+              remediableInternal: false,
+            });
+            continue;
+          }
+        }
         push(vehicleReasons, {
           code: `${type}_missing`,
           scope: "vehicle",
@@ -213,31 +257,39 @@ export function evaluateOperationalCompliance(input: OperationalDriverInput): Op
         continue;
       }
       if (type === "mot_certificate") {
-        const mot = resolveMotOperatorDue({
-          driverAuthority: pco?.issuingAuthority,
-          vehicleAuthority: currentDoc(vehicle.documents, "phv_licence")?.issuingAuthority,
-          testDate: doc.testDate,
-          certificateExpiry: doc.expiryDate,
-          firstRegistrationDate:
-            doc.firstRegistrationDate || currentDoc(vehicle.documents, "v5c_logbook")?.firstRegistrationDate,
-          today,
+        const motWrong = classificationContradictsDocument({
+          documentType: type,
+          classifiedAs: doc.classifiedAs,
+          classificationMismatch: doc.classificationMismatch,
+          extractionStatus: doc.extractionStatus,
         });
-        if (mot.needsDateCheck) {
-          push(vehicleReasons, {
-            code: "mot_needs_date_check",
-            scope: "vehicle",
-            message: "The MOT operator due date cannot be calculated.",
-            legal: true,
-            remediableInternal: false,
+        if (!motWrong) {
+          const mot = resolveMotOperatorDue({
+            driverAuthority: pco?.issuingAuthority,
+            vehicleAuthority: currentDoc(vehicle.documents, "phv_licence")?.issuingAuthority,
+            testDate: doc.testDate,
+            certificateExpiry: doc.expiryDate,
+            firstRegistrationDate:
+              doc.firstRegistrationDate || currentDoc(vehicle.documents, "v5c_logbook")?.firstRegistrationDate,
+            today,
           });
-        } else if (mot.complianceDue && mot.complianceDue < today) {
-          push(vehicleReasons, {
-            code: "mot_overdue",
-            scope: "vehicle",
-            message: `MOT is overdue under the operator rule since ${mot.complianceDue.split("-").reverse().join("/")}.`,
-            legal: true,
-            remediableInternal: false,
-          });
+          if (mot.needsDateCheck) {
+            push(vehicleReasons, {
+              code: "mot_needs_date_check",
+              scope: "vehicle",
+              message: "The MOT operator due date cannot be calculated.",
+              legal: true,
+              remediableInternal: false,
+            });
+          } else if (mot.complianceDue && mot.complianceDue < today) {
+            push(vehicleReasons, {
+              code: "mot_overdue",
+              scope: "vehicle",
+              message: `MOT is overdue under the operator rule since ${mot.complianceDue.split("-").reverse().join("/")}.`,
+              legal: true,
+              remediableInternal: false,
+            });
+          }
         }
       } else if (iso(doc.expiryDate) && iso(doc.expiryDate)! < today) {
         push(vehicleReasons, {
@@ -254,6 +306,22 @@ export function evaluateOperationalCompliance(input: OperationalDriverInput): Op
           scope: "vehicle",
           message: `${type.replace(/_/g, " ")} is not approved.`,
           legal: false,
+          remediableInternal: false,
+        });
+      }
+      if (
+        classificationContradictsDocument({
+          documentType: type,
+          classifiedAs: doc.classifiedAs,
+          classificationMismatch: doc.classificationMismatch,
+          extractionStatus: doc.extractionStatus,
+        })
+      ) {
+        push(vehicleReasons, {
+          code: `${type}_wrong_document`,
+          scope: "vehicle",
+          message: `${type.replace(/_/g, " ")} classification does not match the uploaded document.`,
+          legal: true,
           remediableInternal: false,
         });
       }
@@ -299,10 +367,19 @@ export function evaluateOperationalCompliance(input: OperationalDriverInput): Op
     }
 
     const phv = currentDoc(vehicle.documents, "phv_licence");
-    if (pco?.issuingAuthority && phv?.issuingAuthority) {
-      const match = authorityMatchStatus(pco.issuingAuthority, phv.issuingAuthority);
-      const left = normalizeLicenceAuthority(pco.issuingAuthority);
-      const right = normalizeLicenceAuthority(phv.issuingAuthority);
+    if (pco?.authorityConflict || phv?.authorityConflict) {
+      push(vehicleReasons, {
+        code: "authority_needs_check",
+        scope: "vehicle",
+        message: "Driver or vehicle licensing authority evidence conflicts and must be verified.",
+        legal: true,
+        remediableInternal: false,
+      });
+    }
+    if (pco?.issuingAuthority || phv?.issuingAuthority || pco || phv) {
+      const match = authorityMatchStatus(pco?.issuingAuthority, phv?.issuingAuthority);
+      const left = normalizeLicenceAuthority(pco?.issuingAuthority);
+      const right = normalizeLicenceAuthority(phv?.issuingAuthority);
       const named = (bucket: string) => bucket !== "unclear" && bucket !== "missing";
       if (named(left) && named(right) && (match === "mismatch" || left !== right)) {
         push(vehicleReasons, {
@@ -312,7 +389,7 @@ export function evaluateOperationalCompliance(input: OperationalDriverInput): Op
           legal: true,
           remediableInternal: false,
         });
-      } else if (!named(left) || !named(right)) {
+      } else if ((pco || phv) && (!named(left) || !named(right))) {
         push(vehicleReasons, {
           code: "authority_needs_check",
           scope: "vehicle",

@@ -244,7 +244,11 @@ BEGIN
     FROM public.booking_legs bl
     WHERE bl.id = p_leg_id;
 
-    IF leg_model IS NOT NULL AND vehicle_row.model_id IS DISTINCT FROM leg_model THEN
+    IF leg_model IS NOT NULL AND vehicle_row.model_id IS DISTINCT FROM leg_model
+       AND NOT (
+         leg_model IN ('bmw-7-series', 'bmw-i7')
+         AND vehicle_row.model_id IN ('bmw-7-series', 'bmw-i7')
+       ) THEN
       reasons := reasons || jsonb_build_array(jsonb_build_object(
         'code', 'VEHICLE_MODEL_MISMATCH',
         'severity', 'block',
@@ -499,7 +503,10 @@ WHERE bl.deleted_at IS NULL
       AND d.is_active = true
       AND d.status = 'approved'
       AND (
-        bl.vehicle_model_id IS NOT NULL AND v.model_id = bl.vehicle_model_id
+        bl.vehicle_model_id IS NOT NULL AND (
+          v.model_id = bl.vehicle_model_id
+          OR (bl.vehicle_model_id IN ('bmw-7-series', 'bmw-i7') AND v.model_id IN ('bmw-7-series', 'bmw-i7'))
+        )
         OR bl.vehicle_model_id IS NULL AND bl.vehicle_category_id IS NOT NULL AND v.category_id = bl.vehicle_category_id
       )
       AND job_offer_wave_allows_driver(bl.id, d.id)

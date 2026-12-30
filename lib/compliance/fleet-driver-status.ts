@@ -4,7 +4,20 @@ import { evaluateOperationalCompliance, type OperationalDocument } from "@/lib/c
 import { evaluateAutoApproval, type AutoApprovalContext } from "@/lib/document-intelligence/auto-approval-evaluator";
 import { looksUnreadable, normalizeDateValue, normaliseComparable } from "@/lib/document-intelligence/normalize";
 import { normalizeIdentity } from "@/lib/document-intelligence/auto-review";
+import {
+  classificationNeedsReview,
+  firstPresentDate,
+  resolveDocumentAuthority,
+} from "@/lib/compliance/evidence-resolution";
 import { photoSlotSatisfiedByTypes, REQUIRED_VEHICLE_PHOTO_SLOTS } from "@/lib/document-intelligence/photo-slots";
+import { getDriverAccountStatus } from "@/lib/features/drivers/account-status";
+import {
+  decideUnifiedEligibility,
+  type AccountStatusLabel,
+  type ComplianceStatusLabel,
+  type JobEligibilityLabel,
+} from "@/lib/eligibility/unified-decision";
+import { prioritizeRestrictionReasons } from "@/lib/compliance/work-queue";
 import type { ShadowException } from "@/lib/document-intelligence/shadow/types";
 import type { StructuredFields } from "@/lib/document-intelligence/types";
 
@@ -38,6 +51,7 @@ export type DriverFleetStatus = {
   canReceiveJobsIfEnforced: boolean;
   autoApprovableEligibleDocs: boolean;
   photosOnly: boolean;
+  photosApproved: boolean;
   needsPhotoUpload: boolean;
   needsOfficialVerification: boolean;
   needsAdminIntervention: boolean;
@@ -51,7 +65,22 @@ export type DriverFleetStatus = {
   remainingAdminItems: number;
   remainingDriverItems: number;
   remainingPhotoItems: number;
+  accountStatus: AccountStatusLabel;
+  complianceStatus: ComplianceStatusLabel;
+  jobEligibility: JobEligibilityLabel;
+  assessmentAccepted: boolean;
+  driverAuthority: string | null;
+  vehicleAuthority: string | null;
+  workQueueBucket: WorkQueueBucket;
+  eligibilitySource: "admin_fleet_eligibility_v1" | "admin-typescript";
 };
+
+export type WorkQueueBucket =
+  | "Admin Review Required"
+  | "Driver Action Required"
+  | "Official Verification Required"
+  | "System Issues"
+  | "No Action Required";
 
 export type FleetStatusSummary = {
   drivers: number;
@@ -73,6 +102,12 @@ export type FleetStatusSummary = {
   documentsApproved: number;
   identityReviewed: number;
   officiallyVerified: number;
+  jobReady: number;
+  jobRestricted: number;
+  jobNotEligible: number;
+  compliant: number;
+  needsReview: number;
+  nonCompliant: number;
 };
 
 function text(value: unknown) {
@@ -129,15 +164,28 @@ async function fetchAll(table: string, columns: string) {
 }
 
 function asDoc(row: Json, layers: Map<string, Record<string, Json>>): OperationalDocument {
-  const ocr = fieldsOf(layers.get(String(row.id))?.ocr_extracted);
+  const layer = layers.get(String(row.id)) || {};
+  const ocr = fieldsOf(layer.ocr_extracted);
+  const declared = fieldsOf(layer.declared);
+  const confirmed = fieldsOf(layer.admin_confirmed);
+  const authority = resolveDocumentAuthority({
+    ocr: ocr.issuing_authority,
+    table: text(row.issuing_authority),
+    declared: declared.issuing_authority,
+    confirmed: confirmed.issuing_authority,
+  });
   return {
     documentType: String(row.document_type),
     status: text(row.status),
-    expiryDate: text(row.expiry_date) || ocr.expiry_date || null,
+    expiryDate: text(row.expiry_date) || ocr.expiry_date || declared.expiry_date || null,
     fileUrl: text(row.file_url),
-    issuingAuthority: text(row.issuing_authority) || ocr.issuing_authority || null,
-    testDate: ocr.test_date || null,
-    firstRegistrationDate: ocr.first_registration_date || null,
+    issuingAuthority: authority.value,
+    authorityConflict: authority.conflict,
+    testDate: firstPresentDate(ocr.test_date, ocr.mot_test_date, declared.test_date),
+    firstRegistrationDate: firstPresentDate(ocr.first_registration_date, declared.first_registration_date),
+    classifiedAs: ocr._classified_as || null,
+    classificationMismatch: String(ocr._classification_mismatch || "") === "true",
+    extractionStatus: ocr._extraction_status || null,
   };
 }
 
@@ -149,6 +197,23 @@ function approved(doc: Json | undefined) {
   return Boolean(doc?.file_url) && String(doc?.status || "").toLowerCase() === "approved";
 }
 
+function identityDocumentReviewed(
+  dl: Json | undefined,
+  identity: Json | undefined,
+  layers: Map<string, Record<string, Json>>
+) {
+  if (approved(dl)) {
+    const ocr = fieldsOf(layers.get(String(dl?.id))?.ocr_extracted);
+    const number = normalizeIdentity(text(dl?.licence_number) || ocr.licence_number);
+    return Boolean(number && (ocr.surname || ocr.date_of_birth || ocr.expiry_date));
+  }
+  if (approved(identity)) {
+    const ocr = fieldsOf(layers.get(String(identity?.id))?.ocr_extracted);
+    return Boolean(ocr.surname || ocr.document_number || ocr.licence_number || ocr.date_of_birth);
+  }
+  return false;
+}
+
 function contradictions(confirmed: StructuredFields, ocr: StructuredFields) {
   return Object.keys(confirmed).some((key) => {
     if (key.startsWith("_") || !confirmed[key] || !ocr[key]) return false;
@@ -158,7 +223,75 @@ function contradictions(confirmed: StructuredFields, ocr: StructuredFields) {
   });
 }
 
+let fleetStatusCache: { at: number; rows: DriverFleetStatus[] } | null = null;
+const FLEET_STATUS_CACHE_MS = 15_000;
+
+export function invalidateFleetDriverStatusCache() {
+  fleetStatusCache = null;
+}
+
+function isInvalidComplianceFailure(reasons: Array<{ code: string; scope: string; legal: boolean }>) {
+  return reasons.some((reason) => {
+    if (reason.scope === "activation") return false;
+    return (
+      reason.code.endsWith("_missing") ||
+      reason.code.endsWith("_expired") ||
+      reason.code.endsWith("_wrong_document") ||
+      reason.code === "mot_overdue" ||
+      reason.code === "authority_mismatch" ||
+      reason.code === "no_vehicle" ||
+      reason.code === "identity_unsatisfied" ||
+      reason.code === "vehicle_year_policy" ||
+      (reason.legal && reason.code.endsWith("_not_currently_compliant"))
+    );
+  });
+}
+
+function workQueueBucketFor(input: {
+  nextAction: string;
+  needsAdminIntervention: boolean;
+  needsDriverUpload: boolean;
+  needsPhotoUpload: boolean;
+  needsOfficialVerification: boolean;
+  pendingReview: boolean;
+  systemIssue: boolean;
+}): WorkQueueBucket {
+  if (input.systemIssue) return "System Issues";
+  if (input.needsAdminIntervention || input.pendingReview || input.nextAction === "Administrator review") {
+    return "Admin Review Required";
+  }
+  if (input.needsDriverUpload || input.needsPhotoUpload || input.nextAction.startsWith("Driver must")) {
+    return "Driver Action Required";
+  }
+  if (input.needsOfficialVerification || input.nextAction === "Complete official verification") {
+    return "Official Verification Required";
+  }
+  if (input.nextAction === "No administrator action") return "No Action Required";
+  return "Admin Review Required";
+}
+
+type SqlFleetRow = {
+  driver_id: string;
+  account_status: DriverFleetStatus["accountStatus"];
+  compliance_status: DriverFleetStatus["complianceStatus"];
+  job_eligibility: DriverFleetStatus["jobEligibility"];
+  currently_compliant: boolean;
+};
+
+async function loadSqlFleetEligibility(): Promise<Map<string, SqlFleetRow> | null> {
+  const supabase = createAdminClient();
+  if (!supabase) return null;
+  const { data, error } = await supabase.rpc("admin_fleet_eligibility_v1");
+  if (error || !Array.isArray(data) || data.length === 0) return null;
+  return new Map(
+    data.map((row: SqlFleetRow) => [String(row.driver_id), row])
+  );
+}
+
 export async function loadFleetDriverStatuses(): Promise<DriverFleetStatus[]> {
+  if (fleetStatusCache && Date.now() - fleetStatusCache.at < FLEET_STATUS_CACHE_MS) {
+    return fleetStatusCache.rows;
+  }
   const today = londonToday();
   const [
     drivers,
@@ -180,7 +313,7 @@ export async function loadFleetDriverStatuses(): Promise<DriverFleetStatus[]> {
     fetchAll("document_field_sets", "document_id, driver_id, vehicle_id, document_type, layer, fields"),
     fetchAll("compliance_driver_register", "driver_id, date_of_birth, address, postcode"),
     fetchAll("driver_profile_extended", "driver_id, date_of_birth, home_address, deleted_at"),
-    fetchAll("vehicles", "id, driver_id, license_plate, year, status, deleted_at"),
+    fetchAll("vehicles", "id, driver_id, license_plate, year, status, deleted_at, updated_at"),
     fetchAll("driver_compliance_v3", "driver_id, can_receive_jobs, compliance_status"),
     fetchAll("chauffeur_profiles", "driver_id, current_status"),
     fetchAll("driver_app_vehicle", "driver_id, can_receive_jobs"),
@@ -198,7 +331,9 @@ export async function loadFleetDriverStatuses(): Promise<DriverFleetStatus[]> {
     if (row.layer === "officially_verified" && row.driver_id) officialDrivers.add(String(row.driver_id));
   }
   for (const row of dvlaChecks) {
-    if (row.used_at && row.driver_id) officialDrivers.add(String(row.driver_id));
+    if (row.used_at && row.driver_id && String(row.verification_result || "").toLowerCase() === "valid") {
+      officialDrivers.add(String(row.driver_id));
+    }
   }
 
   const registerByDriver = new Map(register.map((row) => [String(row.driver_id), row]));
@@ -206,7 +341,7 @@ export async function loadFleetDriverStatuses(): Promise<DriverFleetStatus[]> {
   const complianceByDriver = new Map(compliance.map((row) => [String(row.driver_id), row]));
   const submitted = new Set(
     profiles
-      .filter((row) => ["SUBMITTED", "REVIEWED", "ACCEPTED"].includes(String(row.current_status || "").toUpperCase()))
+      .filter((row) => ["REVIEWED", "ACCEPTED"].includes(String(row.current_status || "").toUpperCase()))
       .map((row) => String(row.driver_id))
   );
   const appEligible = new Set(appVehicles.filter((row) => row.can_receive_jobs === true).map((row) => String(row.driver_id)));
@@ -229,7 +364,18 @@ export async function loadFleetDriverStatuses(): Promise<DriverFleetStatus[]> {
     const profile = registerByDriver.get(driverId);
     const extra = extendedByDriver.get(driverId);
     const docsForDriver = driverDocs.filter((row) => String(row.driver_id) === driverId);
-    const driverVehicles = vehicles.filter((row) => String(row.driver_id) === driverId && !row.deleted_at);
+    const driverVehicles = vehicles
+      .filter((row) => String(row.driver_id) === driverId && !row.deleted_at && String(row.status) === "active")
+      .sort((left, right) => {
+        const legalCount = (vehicleId: unknown) =>
+          vehicleDocs.filter(
+            (doc) =>
+              String(doc.vehicle_id) === String(vehicleId) &&
+              doc.file_url &&
+              ["phv_licence", "insurance_certificate", "mot_certificate", "v5c_logbook"].includes(String(doc.document_type))
+          ).length;
+        return legalCount(right.id) - legalCount(left.id) || String(right.updated_at || "").localeCompare(String(left.updated_at || ""));
+      });
     const evaluated = evaluateOperationalCompliance({
       driverId,
       accountStatus: text(driver.status),
@@ -243,7 +389,7 @@ export async function loadFleetDriverStatuses(): Promise<DriverFleetStatus[]> {
       profilePhotoApproved: String(driver.profile_photo_status || "") === "approved",
       assessmentAccepted: submitted.has(driverId),
       documents: docsForDriver.map((row) => asDoc(row, layers)),
-      vehicles: driverVehicles.map((vehicle) => ({
+      vehicles: driverVehicles.slice(0, 1).map((vehicle) => ({
         vehicleId: String(vehicle.id),
         year: vehicle.year == null ? null : Number(vehicle.year),
         plate: text(vehicle.license_plate),
@@ -256,7 +402,8 @@ export async function loadFleetDriverStatuses(): Promise<DriverFleetStatus[]> {
     const vdocs = vehicle ? vehicleDocs.filter((row) => String(row.vehicle_id) === String(vehicle.id)) : [];
     const dl = currentFile(docsForDriver, "driving_licence");
     const identity = currentFile(docsForDriver, "proof_of_identity");
-    const identityReviewed = approved(dl) || approved(identity);
+    const identityReviewed = identityDocumentReviewed(dl, identity, layers);
+    const assessmentAccepted = submitted.has(driverId);
     const legalDocs = [
       ...LEGAL_DRIVER_DOCS.map((type) => currentFile(docsForDriver, type)),
       ...LEGAL_VEHICLE_DOCS.map((type) => currentFile(vdocs, type)),
@@ -336,7 +483,7 @@ export async function loadFleetDriverStatuses(): Promise<DriverFleetStatus[]> {
         status: text(doc.status),
         template: ocr._classification_template || null,
         classifiedAs: ocr._classified_as || null,
-        classificationMismatch: ocr._classification_mismatch === "true",
+        classificationMismatch: String(ocr._classification_mismatch || "") === "true",
         ocrFields: ocr,
         declaredFields: declared,
         confirmedFields: confirmed,
@@ -347,8 +494,19 @@ export async function loadFleetDriverStatuses(): Promise<DriverFleetStatus[]> {
         profileAddress: text(profile?.address),
         profilePostcode: text(profile?.postcode),
         driverLicenceNumber: text(dlDoc?.licence_number) || text(dlOcr?.licence_number),
-        driverAuthority: text(pco?.issuing_authority) || text(docsForDriver.find((row) => row.document_type === "pco_licence")?.issuing_authority),
-        vehicleAuthority: text(phv?.issuing_authority),
+        driverAuthority: resolveDocumentAuthority({
+          ocr: pco?.issuing_authority,
+          table: text(docsForDriver.find((row) => row.document_type === "pco_licence")?.issuing_authority),
+        }).value,
+        vehicleAuthority: resolveDocumentAuthority({
+          ocr: phv?.issuing_authority,
+          table: text(
+            vehicle
+              ? vehicleDocs.find((row) => String(row.vehicle_id) === String(vehicle.id) && row.document_type === "phv_licence")
+                  ?.issuing_authority
+              : null
+          ),
+        }).value,
         vehiclePlate: text(vehicle?.license_plate),
         firstRegistrationDate: text(v5c?.first_registration_date),
         declaredVehicleYear: text(vehicle?.year),
@@ -400,6 +558,17 @@ export async function loadFleetDriverStatuses(): Promise<DriverFleetStatus[]> {
       if (reason.scope === "activation") restrictionReasons.push(reason.message);
     }
 
+    const classificationReview = [...docsForDriver, ...vdocs].some((doc) => {
+      const ocr = fieldsOf(layers.get(String(doc.id))?.ocr_extracted);
+      return classificationNeedsReview({
+        documentType: String(doc.document_type),
+        classifiedAs: ocr._classified_as,
+        classificationMismatch: String(ocr._classification_mismatch || "") === "true",
+        extractionStatus: ocr._extraction_status,
+      });
+    });
+    if (classificationReview) needsAdminIntervention = true;
+
     const remainingPhotoItems = pendingPhotos.length + missingPhotoSlots.length;
     const remainingDriverItems = legalUploadReasons.length;
     const remainingAdminItems =
@@ -446,6 +615,31 @@ export async function loadFleetDriverStatuses(): Promise<DriverFleetStatus[]> {
       else liveRestrictionReasons.push("Live Drivers List / compliance view does not allow jobs.");
     }
 
+    const dateCheckReview = evaluated.reasons.some(
+      (reason) => reason.code === "mot_needs_date_check" || reason.code === "authority_needs_check"
+    );
+    const pendingReview =
+      pendingMandatory.length > 0 || pendingPhotos.length > 0 || classificationReview || dateCheckReview;
+    const invalidFailure = isInvalidComplianceFailure(evaluated.reasons);
+    const systemIssue = [...docsForDriver, ...vdocs].some((doc) => {
+      const extraction = String(fieldsOf(layers.get(String(doc.id))?.ocr_extracted)._extraction_status || "").toUpperCase();
+      return extraction === "FAILED" || extraction === "ERROR" || extraction === "OCR_FAILED";
+    });
+    const unified = decideUnifiedEligibility({
+      accountStatus: getDriverAccountStatus({
+        status: String(driver.status || ""),
+        is_approved: driver.is_approved === true,
+        onboarding_status: "",
+      }),
+      isActive: driver.is_active === true,
+      isApproved: driver.is_approved === true,
+      currentlyCompliant: evaluated.currentlyCompliant,
+      activationReady: evaluated.eligibleForActivation && assessmentAccepted,
+      pendingReview,
+      invalidFailure,
+      restrictionReasons,
+    });
+
     statuses.push({
       driverId,
       driverCode: text(driver.driver_code),
@@ -462,23 +656,63 @@ export async function loadFleetDriverStatuses(): Promise<DriverFleetStatus[]> {
       canReceiveJobsIfEnforced: evaluated.currentlyCompliant && accountApproved,
       autoApprovableEligibleDocs,
       photosOnly,
+      photosApproved,
       needsPhotoUpload: missingPhotoSlots.length > 0,
       needsOfficialVerification,
       needsAdminIntervention,
       needsDriverUpload,
       restrictedLive: !liveCanReceiveJobs,
       restrictedIfEnforced: !evaluated.jobEligibleIfEnforced,
-      restrictionReasons: [...new Set(restrictionReasons)],
+      restrictionReasons: prioritizeRestrictionReasons([...new Set(restrictionReasons)]),
       liveRestrictionReasons,
       nextAction,
       activationDistance,
       remainingAdminItems,
       remainingDriverItems,
       remainingPhotoItems,
+      accountStatus: unified.accountStatus,
+      complianceStatus: unified.complianceStatus,
+      jobEligibility: unified.jobEligibility,
+      assessmentAccepted,
+      driverAuthority: resolveDocumentAuthority({
+        ocr: ocrByDriverType.get(`${driverId}:pco_licence`)?.issuing_authority,
+        table: text(docsForDriver.find((row) => row.document_type === "pco_licence")?.issuing_authority),
+      }).value,
+      vehicleAuthority: resolveDocumentAuthority({
+        ocr: vehicle ? ocrByVehicleType.get(`${vehicle.id}:phv_licence`)?.issuing_authority : null,
+        table: text(vdocs.find((row) => row.document_type === "phv_licence")?.issuing_authority),
+      }).value,
+      workQueueBucket: workQueueBucketFor({
+        nextAction,
+        needsAdminIntervention,
+        needsDriverUpload,
+        needsPhotoUpload: missingPhotoSlots.length > 0,
+        needsOfficialVerification,
+        pendingReview,
+        systemIssue,
+      }),
+      eligibilitySource: "admin-typescript",
     });
   }
 
-  return statuses.sort((left, right) => left.activationDistance - right.activationDistance || String(left.driverCode).localeCompare(String(right.driverCode)));
+  const sqlFleet = process.env.PHASE6_SKIP_SQL_OVERLAY === "1" ? null : await loadSqlFleetEligibility();
+  const overlaid = statuses.map((row) => {
+    const sql = sqlFleet?.get(row.driverId);
+    if (!sql) return row;
+    return {
+      ...row,
+      accountStatus: sql.account_status || row.accountStatus,
+      complianceStatus: sql.compliance_status || row.complianceStatus,
+      jobEligibility: sql.job_eligibility || row.jobEligibility,
+      currentlyCompliant: sql.currently_compliant === true,
+      canReceiveJobsIfEnforced: sql.job_eligibility === "Ready",
+      eligibilitySource: "admin_fleet_eligibility_v1" as const,
+    };
+  });
+
+  const rows = overlaid.sort((left, right) => left.activationDistance - right.activationDistance || String(left.driverCode).localeCompare(String(right.driverCode)));
+  fleetStatusCache = { at: Date.now(), rows };
+  return rows;
 }
 
 export function summarizeFleet(statuses: DriverFleetStatus[]): FleetStatusSummary {
@@ -503,6 +737,12 @@ export function summarizeFleet(statuses: DriverFleetStatus[]): FleetStatusSummar
     documentsApproved: count((row) => row.documentsApproved),
     identityReviewed: count((row) => row.identityReviewed),
     officiallyVerified: count((row) => row.officiallyVerified),
+    jobReady: count((row) => row.jobEligibility === "Ready"),
+    jobRestricted: count((row) => row.jobEligibility === "Restricted"),
+    jobNotEligible: count((row) => row.jobEligibility === "Not Eligible"),
+    compliant: count((row) => row.complianceStatus === "Compliant"),
+    needsReview: count((row) => row.complianceStatus === "Needs Review"),
+    nonCompliant: count((row) => row.complianceStatus === "Non-Compliant"),
   };
 }
 

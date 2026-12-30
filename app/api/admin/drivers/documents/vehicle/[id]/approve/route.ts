@@ -1,4 +1,5 @@
 import { requireDocumentAccess } from "@/lib/auth/document-staff";
+import { invalidateFleetDriverStatusCache } from "@/lib/compliance/fleet-driver-status";
 import { createClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -53,6 +54,7 @@ export async function POST(
       );
     }
 
+    invalidateFleetDriverStatusCache();
     return NextResponse.json({ document });
   } catch (error) {
     console.error("API error:", error);

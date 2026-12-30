@@ -1,4 +1,5 @@
 import type { DriverJobEligibility, EligibilityReason } from "./types";
+import { isEligibilityEnforcementEnabled } from "./enforcement";
 
 type QueryClient = {
   rpc: (
@@ -38,6 +39,9 @@ export async function evaluateDriverJobEligibility(
   input: { driverId: string; vehicleId?: string | null; legId?: string | null }
 ): Promise<DriverJobEligibility> {
   const client = supabaseClient as QueryClient;
+  if (!isEligibilityEnforcementEnabled()) {
+    return liveProductionDecision(client, input);
+  }
   const { data, error } = await client.rpc("driver_job_eligibility", {
     p_driver_id: input.driverId,
     p_vehicle_id: input.vehicleId ?? null,
@@ -47,29 +51,8 @@ export async function evaluateDriverJobEligibility(
     const missingRpc = /driver_job_eligibility|Could not find the function|PGRST202/i.test(
       error.message || ""
     );
-    if (missingRpc && typeof client.from === "function") {
-      const { data: row } = await client
-        .from("driver_compliance_v3")
-        .select("can_receive_jobs")
-        .eq("driver_id", input.driverId)
-        .maybeSingle();
-      const ok = row?.can_receive_jobs === true;
-      return {
-        ok,
-        blocking: !ok,
-        driver_id: input.driverId,
-        vehicle_id: input.vehicleId ?? null,
-        leg_id: input.legId ?? null,
-        reasons: ok
-          ? []
-          : [
-              {
-                code: "ELIGIBILITY_UNAVAILABLE",
-                severity: "block",
-                message: "Driver cannot receive jobs.",
-              },
-            ],
-      };
+    if (missingRpc) {
+      return unifiedAdminDecision(input);
     }
     return {
       ok: false,
@@ -87,6 +70,74 @@ export async function evaluateDriverJobEligibility(
     };
   }
   return asEligibility(data);
+}
+
+async function liveProductionDecision(
+  client: QueryClient,
+  input: { driverId: string; vehicleId?: string | null; legId?: string | null }
+): Promise<DriverJobEligibility> {
+  if (!client.from) {
+    return {
+      ok: false,
+      blocking: true,
+      driver_id: input.driverId,
+      vehicle_id: input.vehicleId ?? null,
+      leg_id: input.legId ?? null,
+      reasons: [
+        {
+          code: "ELIGIBILITY_UNAVAILABLE",
+          severity: "block",
+          message: "Live job access could not be confirmed.",
+        },
+      ],
+    };
+  }
+  const { data, error } = await client
+    .from("driver_compliance_v3")
+    .select("can_receive_jobs")
+    .eq("driver_id", input.driverId)
+    .maybeSingle();
+  const ok = !error && data?.can_receive_jobs === true;
+  return {
+    ok,
+    blocking: !ok,
+    driver_id: input.driverId,
+    vehicle_id: input.vehicleId ?? null,
+    leg_id: input.legId ?? null,
+    reasons: ok
+      ? []
+      : [
+          {
+            code: "LIVE_JOB_ACCESS",
+            severity: "block",
+            message: "Live production jobs still follow the current access rule until enforcement is authorised.",
+          },
+        ],
+  };
+}
+
+async function unifiedAdminDecision(input: {
+  driverId: string;
+  vehicleId?: string | null;
+  legId?: string | null;
+}): Promise<DriverJobEligibility> {
+  const { loadDriverFleetStatus } = await import("@/lib/compliance/fleet-driver-status");
+  const status = await loadDriverFleetStatus(input.driverId);
+  const ok = status?.jobEligibility === "Ready";
+  return {
+    ok,
+    blocking: !ok,
+    driver_id: input.driverId,
+    vehicle_id: input.vehicleId ?? null,
+    leg_id: input.legId ?? null,
+    reasons: ok
+      ? []
+      : (status?.restrictionReasons || ["Driver cannot receive jobs."]).map((message) => ({
+          code: "UNIFIED_ELIGIBILITY",
+          severity: "block" as const,
+          message,
+        })),
+  };
 }
 
 export function firstBlockingReason(result: DriverJobEligibility): string {

@@ -1,20 +1,20 @@
 # 22 — Implementation tracking
 
-**Fază curentă:** 5 — Compliance & Activation, acceptată fără enforcement  
+**Fază curentă:** 6 — Unified Compliance, Job Eligibility & Automatic Dispatch, enforcement oprit până la aprobare  
 **Status Faza 1:** integrată în Admin  
 **Status Faza 2:** integrată în Admin  
 **Status Faza 3:** integrată în Admin  
 **Status Faza 3B:** integrată în Admin  
 **Status Faza 4:** acceptată și integrată în Admin  
 **Status Faza 5:** acceptată la 30/12/2026, fără enforcement  
-**Faza 6:** neîncepută  
+**Faza 6:** publicată în Admin pe `2026-12-30-v1.17`; enforcement în producție oprit  
 **Checkpoint Faza 1 Admin:** `06b471a`  
 **Checkpoint Faza 2 Admin:** `049fee9`  
 **Checkpoint Faza 3 Admin:** `81c305d`  
 **Checkpoint Faza 3B Admin:** `39533e7`  
 **Checkpoint Faze 1–4 Admin:** `6cbf19d`  
 **Checkpoint Faza 5 Admin:** `d47f51d`  
-**Versiune de lucru:** `2026-12-30-v1.16`  
+**Versiune de lucru:** `2026-12-30-v1.17`  
 **Diff Driver App Faza 1:** `24-phase-1-driver-app-diff.md`  
 **Producție:** VL NEW actualizată la 30/12/2026 pentru migrări, import OCR permis și coloane goale. VL-DEC-005 nu cere scriere nouă în DB: `required_documents` păstrează pozele ca opționale, iar Exterior Side nu există în inventarul live.  
 **Git:** dezvoltarea se face pe următorul branch versionat, niciodată direct pe `main`. `main` este rezervat integrării versiunilor validate pentru producție. Vezi `AGENTS.md` și `docs/git-workflow.md`.
@@ -36,7 +36,7 @@ VL-DEC-005, corecție finală 30/12/2026: exact cele patru fotografii originale 
 | 3 final acceptance | INTEGRATED | Fotografii obligatorii, standarde `2026-12-29.phase3.v2` |
 | 4 Driver Profile & Onboarding | ACCEPTED | Reconciliere 831, NINo canonic, Driver App local nepublicat |
 | 5 Compliance & Activation | ACCEPTED WITHOUT ENFORCEMENT | SSOT flotă, coadă admin, matrice auto-approval. Enforcement neactivat |
-| 6 Job Eligibility & Dispatch | NOT STARTED | Compatibilitatea 7 Series/i7 rămâne aici, plus coordonare Cristi pentru booking ids |
+| 6 Job Eligibility & Dispatch | ADMIN PUBLISHED WITHOUT ENFORCEMENT | Motor central în DB, Admin citește rezultatele. Enforcement, accept, oferte și dispatch live neschimbate |
 | 7 Expiry & Automation | NOT STARTED | |
 | 8 Verification & Reporting | NOT STARTED | |
 | 9 Existing Fleet Remediation | NOT STARTED | |
@@ -71,7 +71,8 @@ VL-DEC-005, corecție finală 30/12/2026: exact cele patru fotografii originale 
 - Faza 2 aplicată în producție la 30/12/2026: `supabase/migrations/20261228180000_document_field_resolver_v1.sql`
 - Rollback Faza 2: `supabase/migrations/rollback/20261228180000_document_field_resolver_v1_rollback.sql`
 - Aplicată în producție: **da**, pentru Faza 1 și Faza 2
-- `driver_job_eligibility` rămâne absent din producție. Enforcement-ul nu este activ.
+- Faza 6 aplicată aditiv în producție la 30/12/2026: `supabase/migrations/20261230120000_phase6_unified_eligibility_v1.sql`
+- `driver_job_eligibility` și `admin_fleet_eligibility_v1` există în VL NEW. Enforcement-ul nu este activ. Acceptarea, ofertele și dispatch-ul live rămân neschimbate.
 
 ## Faza 4 — note
 
@@ -102,4 +103,4 @@ VL-DEC-005, corecție finală 30/12/2026: exact cele patru fotografii originale 
 
 ## Producție
 
-Migrări Faza 1–4 aplicate. Reconcilierea documentelor 831 este scrisă în producție ca propuneri OCR și excepții. Confirmări 263 neschimbate. Faza 5 este calcul local/Admin, fără enforcement live. OCR nu se reia în această versiune.
+Migrări Faza 1–4 aplicate. Reconcilierea documentelor 831 este scrisă în producție ca propuneri OCR și excepții. Confirmări 263 neschimbate. Faza 6 este publicată în Admin și citește motorul central din producție. Enforcement-ul live rămâne oprit. OCR nu se reia în această versiune.

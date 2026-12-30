@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { ShadowExceptionReview } from "./ShadowExceptionReview";
 
@@ -67,6 +68,8 @@ const QUEUE_LABELS: Record<string, string> = {
 };
 
 export function ShadowExceptionWorkspace() {
+  const searchParams = useSearchParams();
+  const driverId = searchParams.get("driver");
   const [payload, setPayload] = useState<WorkspacePayload | null>(null);
   const [documentType, setDocumentType] = useState("");
   const [authority, setAuthority] = useState("");
@@ -105,10 +108,11 @@ export function ShadowExceptionWorkspace() {
     if (category) params.set("category", category);
     if (queue) params.set("queue", queue);
     if (correctionReason) params.set("correctionReason", correctionReason);
+    if (driverId) params.set("driver", driverId);
     params.set("page", String(page));
     params.set("pageSize", "25");
     return params.toString();
-  }, [documentType, authority, insurer, template, severity, reviewStatus, confirmation, category, queue, correctionReason, page]);
+  }, [documentType, authority, insurer, template, severity, reviewStatus, confirmation, category, queue, correctionReason, page, driverId]);
 
   async function reload() {
     const response = await fetch(`/api/admin/documents/exceptions?${query}`);

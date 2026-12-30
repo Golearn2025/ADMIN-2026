@@ -15,7 +15,7 @@ type PhotoRow = {
   mimeType: string | null;
 };
 
-export function PhotoApprovalQueue() {
+export function PhotoApprovalQueue({ driverId }: { driverId?: string | null }) {
   const [photos, setPhotos] = useState<PhotoRow[]>([]);
   const [index, setIndex] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -26,15 +26,17 @@ export function PhotoApprovalQueue() {
     const response = await fetch("/api/admin/documents/photos");
     if (!response.ok) throw new Error("Photo queue could not be loaded");
     const payload = await response.json();
-    setPhotos(payload.photos || []);
-    setIndex(0);
+    const rows = (payload.photos || []) as PhotoRow[];
+    setPhotos(rows);
+    const focused = driverId ? rows.findIndex((row) => row.driverId === driverId) : 0;
+    setIndex(focused >= 0 ? focused : 0);
   }
 
   useEffect(() => {
     void reload().catch((loadError: unknown) => {
       setError(loadError instanceof Error ? loadError.message : "Photo queue could not be loaded");
     });
-  }, []);
+  }, [driverId]);
 
   const current = photos[index] || null;
   const previewEntity: DocumentEntityType | null =

@@ -6,6 +6,8 @@ import { kickDocumentAutoReview } from "@/lib/document-intelligence/auto-review-
 import { kickDocumentPreviews } from "@/lib/document-intelligence/preview-ensure";
 import { validateUploadContent } from "@/lib/document-intelligence/upload-content-validation";
 import { shouldEnqueueOcrForUpload } from "@/lib/document-intelligence/ocr-upload-trigger";
+import { resetOcrExtractionForReplacement } from "@/lib/document-intelligence/reset-ocr-on-replace";
+import { invalidateFleetDriverStatusCache } from "@/lib/compliance/fleet-driver-status";
 import { createClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -176,8 +178,10 @@ export async function POST(
 
     kickDocumentPreviews(publicUrl, file.type || null);
     if (shouldEnqueueOcrForUpload({ fileUrl: publicUrl, documentType })) {
+      await resetOcrExtractionForReplacement(documentId);
       kickDocumentAutoReview();
     }
+    invalidateFleetDriverStatusCache();
     return NextResponse.json({ 
       success: true,
       fileUrl: publicUrl 

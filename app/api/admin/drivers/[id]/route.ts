@@ -1,4 +1,7 @@
 import { requireDriverDocumentScope } from "@/lib/auth/document-staff";
+import { loadDriverFleetStatus } from "@/lib/compliance/fleet-driver-status";
+import { buildEligibilityDisplay } from "@/lib/features/drivers/fleet-table";
+import type { Driver } from "@/lib/features/drivers/drivers.types";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
@@ -143,6 +146,23 @@ export async function GET(
 
     const earnings = await loadDriverEarnings(db, id);
     const completedJobs = jobsResult.error ? null : (jobsResult.data || []).length;
+    const fleet = await loadDriverFleetStatus(id);
+    const display = buildEligibilityDisplay({
+      ...(profileResult.data as Driver),
+      fleet_currently_compliant: fleet?.currentlyCompliant,
+      fleet_activation_ready: fleet?.activationReady,
+      fleet_identity_reviewed: fleet?.identityReviewed,
+      fleet_officially_verified: fleet?.officiallyVerified,
+      fleet_documents_approved: fleet?.documentsApproved,
+      fleet_next_action: fleet?.nextAction,
+      fleet_restriction_reasons: fleet?.restrictionReasons,
+      fleet_job_eligibility: fleet?.jobEligibility,
+      fleet_compliance_status: fleet?.complianceStatus,
+      fleet_account_status: fleet?.accountStatus,
+      fleet_assessment_accepted: fleet?.assessmentAccepted,
+      driver_authority: fleet?.driverAuthority,
+      vehicle_authority: fleet?.vehicleAuthority,
+    });
 
     console.log("✅ Driver loaded from V4 modular views");
     console.log("   vehicles:", vehiclesResult.data?.length || 0);
@@ -167,6 +187,20 @@ export async function GET(
       vehicles: vehiclesResult.data || [],
       driver_documents: driverDocsResult.data || [],
       vehicle_documents: vehicleDocsResult.data || [],
+      ...display,
+      fleet_currently_compliant: fleet?.currentlyCompliant,
+      fleet_activation_ready: fleet?.activationReady,
+      fleet_identity_reviewed: fleet?.identityReviewed,
+      fleet_officially_verified: fleet?.officiallyVerified,
+      fleet_documents_approved: fleet?.documentsApproved,
+      fleet_next_action: fleet?.nextAction,
+      fleet_restriction_reasons: fleet?.restrictionReasons,
+      fleet_job_eligibility: fleet?.jobEligibility,
+      fleet_compliance_status: fleet?.complianceStatus,
+      fleet_account_status: fleet?.accountStatus,
+      fleet_assessment_accepted: fleet?.assessmentAccepted,
+      driver_authority: fleet?.driverAuthority ?? null,
+      vehicle_authority: fleet?.vehicleAuthority ?? null,
     });
   } catch (error) {
     console.error("API error:", error);

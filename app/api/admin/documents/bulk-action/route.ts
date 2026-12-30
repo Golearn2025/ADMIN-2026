@@ -4,6 +4,7 @@ import {
   requireDocumentStaff,
   requireDocumentsInOrganization,
 } from "@/lib/auth/document-staff";
+import { invalidateFleetDriverStatusCache } from "@/lib/compliance/fleet-driver-status";
 
 export async function PATCH(request: NextRequest) {
   console.log("🚨 BULK ACTION API CALLED - START");
@@ -132,6 +133,7 @@ export async function PATCH(request: NextRequest) {
         );
       }
 
+      invalidateFleetDriverStatusCache();
       return NextResponse.json({
         success: true,
         message: `${successCount} document(s) approved`,
@@ -198,6 +200,7 @@ export async function PATCH(request: NextRequest) {
         );
       }
 
+      invalidateFleetDriverStatusCache();
       return NextResponse.json({
         success: true,
         message: `${successCount} document(s) rejected`,

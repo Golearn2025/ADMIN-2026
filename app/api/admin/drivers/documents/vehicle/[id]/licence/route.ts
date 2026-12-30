@@ -1,6 +1,7 @@
 import { requireDocumentAccess } from "@/lib/auth/document-staff";
 import { isStructuredDocumentType } from "@/lib/document-intelligence/field-catalog";
 import { applyAdminCorrection, lookupDocumentCorrectionTarget } from "@/lib/document-intelligence/service";
+import { invalidateFleetDriverStatusCache } from "@/lib/compliance/fleet-driver-status";
 import { createClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -82,6 +83,7 @@ export async function PATCH(
       );
     }
 
+    invalidateFleetDriverStatusCache();
     return NextResponse.json({ document });
   } catch (error) {
     console.error("API error:", error);

@@ -15,6 +15,7 @@ export async function GET(request: NextRequest) {
     confirmation: searchParams.get("confirmation") || undefined,
     category: searchParams.get("category") || undefined,
     queue: searchParams.get("queue") || undefined,
+    driverId: searchParams.get("driver") || searchParams.get("driverId") || undefined,
     page: Number(searchParams.get("page") || "1"),
     pageSize: Number(searchParams.get("pageSize") || "25"),
   });

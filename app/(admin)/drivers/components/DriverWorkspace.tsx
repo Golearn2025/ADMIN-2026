@@ -187,6 +187,9 @@ export function DriverWorkspace({
           vehicles={documentsSummary.vehicles}
           readyToReview={documentsSummary.readyToReview}
           readyToApprove={documentsSummary.readyToApprove}
+          jobEligibility={driver.fleet_job_eligibility}
+          currentlyCompliant={driver.fleet_currently_compliant}
+          complianceStatus={driver.fleet_compliance_status}
         />
       )}
 

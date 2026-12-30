@@ -179,11 +179,11 @@ export function DriverDetailsTab({ driver }: DriverDetailsTabProps) {
 
           <div>
             <dt className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
-              Can Receive Jobs
+              Job Eligibility
             </dt>
             <dd className="mt-1">
-              <Badge variant={driver.can_receive_jobs ? "success" : "destructive"}>
-                {driver.can_receive_jobs ? "Yes" : "No"}
+              <Badge variant={driver.fleet_job_eligibility === "Ready" ? "success" : "destructive"}>
+                {driver.fleet_job_eligibility || "Not Eligible"}
               </Badge>
             </dd>
           </div>

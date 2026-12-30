@@ -156,7 +156,7 @@ export function DriverDetailHeader({ driver, onRefresh }: DriverDetailHeaderProp
               variant="outline"
               className={`h-7 gap-1 whitespace-nowrap border px-2.5 text-xs ${workStatus.className}`}
             >
-              {driver.can_receive_jobs ? (
+              {driver.eligibility_label === "Ready" || driver.fleet_job_eligibility === "Ready" ? (
                 <CheckCircle className="h-3.5 w-3.5" />
               ) : (
                 <AlertTriangle className="h-3.5 w-3.5" />
