@@ -61,9 +61,9 @@ type WorkspacePayload = {
 
 const QUEUE_LABELS: Record<string, string> = {
   SYSTEM_ISSUE: "System Issues",
-  DRIVER_ACTION_REQUIRED: "Driver Action Required",
-  OFFICIAL_VERIFICATION_REQUIRED: "Official Verification Required",
-  ADMIN_REVIEW_REQUIRED: "Admin Review Required",
+  DRIVER_ACTION_REQUIRED: "Driver Action",
+  OFFICIAL_VERIFICATION_REQUIRED: "Official Verification",
+  ADMIN_REVIEW_REQUIRED: "Admin Review",
 };
 
 export function ShadowExceptionWorkspace() {
@@ -132,12 +132,12 @@ export function ShadowExceptionWorkspace() {
       <div className="rounded-lg border border-border bg-card p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-base font-semibold">Shadow exception review</h2>
+            <h2 className="text-base font-semibold">Document exception review</h2>
             <p className="text-sm font-medium text-amber-700">
-              Shadow mode only. These actions stay in the local audit and do not approve, reject or activate production documents.
+              These actions review OCR proposals in production. They do not approve, reject or activate documents by themselves.
             </p>
             <p className="text-sm text-muted-foreground">
-              Local OCR audit. Extraction is separate from operational compliance and official verification.
+              Extraction stays separate from operational compliance and official verification. Historical confirmations remain audit evidence, not ground truth.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -165,7 +165,7 @@ export function ShadowExceptionWorkspace() {
           />
         </div>
         <p className="mt-2 text-xs text-muted-foreground">
-          Processed {processed} of {inventory} shadow inventory rows
+          Processed {processed} of {inventory} exception documents
         </p>
         <p className="mt-1 text-xs text-muted-foreground">
           Unknown layouts: {feedback?.uniqueUnknownLayouts ?? payload?.unknownLayouts?.length ?? 0} unique groups from{" "}
@@ -286,7 +286,7 @@ export function ShadowExceptionWorkspace() {
         <FilterSelect label="Template" value={template} onChange={(value) => { setTemplate(value); setPage(1); }} options={payload?.filters.templates || []} />
         <FilterSelect label="Severity" value={severity} onChange={(value) => { setSeverity(value); setPage(1); }} options={["critical", "high", "medium", "low"]} />
         <FilterSelect label="Review status" value={reviewStatus} onChange={(value) => { setReviewStatus(value); setPage(1); }} options={["pending", "reviewed", "no_exception"]} />
-        <p className="self-center text-xs text-muted-foreground">Set Review status to reviewed to reopen a completed shadow decision.</p>
+        <p className="self-center text-xs text-muted-foreground">Set Review status to reviewed to reopen a completed decision.</p>
         <FilterSelect label="Confirmation" value={confirmation} onChange={(value) => { setConfirmation(value); setPage(1); }} options={["confirmed", "unconfirmed"]} />
         <FilterSelect label="Correction reason" value={correctionReason} onChange={(value) => { setCorrectionReason(value); setPage(1); }} options={payload?.filters.correctionReasons || []} />
       </div>

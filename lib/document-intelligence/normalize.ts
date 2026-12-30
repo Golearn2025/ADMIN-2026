@@ -14,6 +14,12 @@ const DATE_KEYS = new Set([
   "first_registration_date",
   "policy_start_date",
   "licence_start_date",
+  "evidence_date",
+  "document_date",
+  "valid_from",
+  "valid_to",
+  "start_date",
+  "end_date",
 ]);
 
 export function collapseText(value: string): string {

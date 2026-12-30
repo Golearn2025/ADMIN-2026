@@ -114,6 +114,13 @@ export type Driver = {
   documents_ocr_issue_count?: number;
   eligibility_label?: string;
   eligibility_reasons?: string[];
+  fleet_currently_compliant?: boolean;
+  fleet_activation_ready?: boolean;
+  fleet_identity_reviewed?: boolean;
+  fleet_officially_verified?: boolean;
+  fleet_documents_approved?: boolean;
+  fleet_next_action?: string;
+  fleet_restriction_reasons?: string[];
   completed_jobs?: number | null;
   last_online_at?: string | null;
   last_device_login_at?: string | null;

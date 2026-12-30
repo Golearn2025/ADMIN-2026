@@ -75,3 +75,55 @@ export async function recoverStaleOcrJobs(
   }
   return recovered;
 }
+
+/**
+ * Closes stale processing jobs. If OCR already exists, the job is completed
+ * without a rescan. Otherwise it is marked failed and left for a later retry.
+ */
+export async function closeStaleOcrJobsWithoutRescan(
+  supabase: {
+    from: (table: string) => any;
+  },
+  now = new Date()
+) {
+  if (productionOcrRecoveryBlocked()) {
+    throw new Error("Stale OCR recovery is blocked against production");
+  }
+  const staleBefore = new Date(now.getTime() - OCR_STALE_AFTER_MS).toISOString();
+  const { data, error } = await supabase
+    .from("document_ocr_jobs")
+    .select("id, document_id, attempt, updated_at, status")
+    .eq("status", "processing")
+    .lt("updated_at", staleBefore);
+  if (error) throw new Error(error.message);
+
+  const closed: Array<{ id: string; documentId: string; status: "completed" | "failed" }> = [];
+  for (const job of data || []) {
+    const { data: ocr, error: ocrError } = await supabase
+      .from("document_field_sets")
+      .select("id")
+      .eq("document_id", job.document_id)
+      .eq("layer", "ocr_extracted")
+      .maybeSingle();
+    if (ocrError) throw new Error(ocrError.message);
+    const hasOcr = Boolean(ocr?.id);
+    const { error: updateError } = await supabase
+      .from("document_ocr_jobs")
+      .update({
+        status: hasOcr ? "completed" : "failed",
+        error_message: hasOcr
+          ? "Closed stale duplicate processing job; OCR extraction already stored"
+          : "OCR job timed out while processing",
+        updated_at: now.toISOString(),
+      })
+      .eq("id", job.id)
+      .eq("status", "processing");
+    if (updateError) throw new Error(updateError.message);
+    closed.push({
+      id: job.id,
+      documentId: job.document_id,
+      status: hasOcr ? "completed" : "failed",
+    });
+  }
+  return closed;
+}

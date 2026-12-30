@@ -6,6 +6,7 @@ import {
 } from "./shadow/types";
 import { ADMIN_QUEUES, dataCheckStatus, primaryQueue, queuesForExceptions, type AdminQueue } from "./shadow/queues";
 import { CORRECTION_REASONS } from "./shadow/types";
+import { loadProductionExceptionDecisions, productionExceptionReviewStatus } from "./production-exception-review";
 
 export type ProductionExceptionFilters = {
   documentType?: string;
@@ -50,12 +51,14 @@ function isAdminQueue(value: string | undefined): value is AdminQueue {
   return Boolean(value && (ADMIN_QUEUES as readonly string[]).includes(value));
 }
 
-async function fetchAll(table: string, columns: string) {
+async function fetchAll(table: string, columns: string, filter?: { column: string; like: string }) {
   const supabase = createAdminClient();
   if (!supabase) throw new Error("Supabase is not configured");
   const rows: any[] = [];
   for (let from = 0; from < 40000; from += 1000) {
-    const { data, error } = await supabase.from(table).select(columns).range(from, from + 999);
+    let query = supabase.from(table).select(columns).range(from, from + 999);
+    if (filter) query = query.like(filter.column, filter.like);
+    const { data, error } = await query;
     if (error) throw new Error(error.message);
     rows.push(...(data || []));
     if (!data || data.length < 1000) break;
@@ -64,14 +67,23 @@ async function fetchAll(table: string, columns: string) {
 }
 
 async function loadUniverse() {
-  const [fieldSets, driverDocs, vehicleDocs] = await Promise.all([
+  const [fieldSets, driverDocs, vehicleDocs, reviewAudits] = await Promise.all([
     fetchAll(
       "document_field_sets",
       "driver_id, vehicle_id, document_id, document_type, layer, fields, extracted_at"
     ),
     fetchAll("driver_documents", "id, driver_id, document_type, status, file_url, mime_type"),
     fetchAll("vehicle_documents", "id, vehicle_id, document_type, status, file_url, mime_type"),
+    fetchAll("document_field_audit", "document_id, new_value, created_at", {
+      column: "new_value",
+      like: "exception_review:%",
+    }),
   ]);
+  const latestReview = new Map<string, string>();
+  for (const row of reviewAudits.sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)))) {
+    if (!row.document_id || !String(row.new_value || "").startsWith("exception_review:")) continue;
+    latestReview.set(String(row.document_id), String(row.new_value));
+  }
 
   const docs = new Map<string, any>();
   for (const row of driverDocs) docs.set(row.id, { ...row, entityType: "driver_document" });
@@ -107,7 +119,16 @@ async function loadUniverse() {
       extractionStatus,
       adminConfirmed: historical,
       confirmationStatus: historical ? "historical_admin_confirmed" : "unconfirmed",
-      reviewStatus: "pending",
+      reviewStatus: (() => {
+        const latest = latestReview.get(documentId);
+        if (!latest) return "pending";
+        try {
+          const payload = JSON.parse(latest.replace(/^exception_review:/, ""));
+          return payload.action === "undo_last" ? "pending" : "reviewed";
+        } catch {
+          return latest.includes("undo_last") ? "pending" : "reviewed";
+        }
+      })(),
       exceptions,
       exceptionCount: exceptions.length,
       fieldExceptionCount: exceptions.filter((item) => item.fieldKey).length,
@@ -185,8 +206,8 @@ export async function loadProductionExceptionWorkspace(filters: ProductionExcept
     source: "supabase",
     progress: {
       inventory: scoped.length,
-      processed: scoped.length,
-      remaining: 0,
+      processed: scoped.filter((row) => row.reviewStatus === "reviewed").length,
+      remaining: scoped.filter((row) => row.reviewStatus === "pending").length,
     },
     categories: categoryCounts,
     queues: ADMIN_QUEUES.map((queue) => ({ queue, ...queueStats[queue] })),
@@ -198,7 +219,7 @@ export async function loadProductionExceptionWorkspace(filters: ProductionExcept
       correctionReasons: [...CORRECTION_REASONS],
     },
     batches: [],
-    lastReviewedDocumentId: null,
+    lastReviewedDocumentId: scoped.find((row) => row.reviewStatus === "reviewed")?.documentId || null,
     recurringCorrections: [],
     unknownLayouts: [],
     documents: filtered.slice(start, start + pageSize).map((row) => ({
@@ -222,7 +243,7 @@ export async function loadProductionExceptionWorkspace(filters: ProductionExcept
         fieldKey: item.fieldKey,
       })),
     })),
-    nextExceptionId: next?.documentId || null,
+    nextExceptionId: filtered.find((row) => row.reviewStatus === "pending")?.documentId || next?.documentId || null,
     totalExceptionDocuments: filtered.length,
     page,
     pageSize,
@@ -240,15 +261,19 @@ export async function loadProductionExceptionDocument(documentId: string) {
   const all = await loadUniverse();
   const row = all.find((item) => item.documentId === documentId);
   if (!row) return null;
+  const supabase = createAdminClient();
+  const decisions = supabase ? await loadProductionExceptionDecisions(supabase, documentId) : [];
+  const reviewStatus = supabase ? await productionExceptionReviewStatus(supabase, documentId) : row.reviewStatus;
   return {
     ...row,
-    documentReviewStatus: row.reviewStatus,
+    reviewStatus,
+    documentReviewStatus: reviewStatus,
     externalVerificationStatus: row.officialVerificationPending ? "outstanding" : "not_required",
     operationalComplianceStatus: "unchanged",
     fieldDiffs: [],
     pages: [],
     pageCount: null,
-    decisions: [],
+    decisions,
   };
 }
 

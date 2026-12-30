@@ -38,9 +38,9 @@ const ACTIONS: Array<[ShadowReviewAction, string]> = [
   ["request_missing_page", "Request missing page"],
   ["request_supporting_document", "Request supporting document"],
   ["mark_official_verification", "Mark for official verification"],
-  ["rescan", "Record shadow rescan request"],
+  ["rescan", "Record rescan request"],
   ["save_and_next", "Save and next in this batch"],
-  ["undo_last", "Undo last shadow decision"],
+  ["undo_last", "Undo last decision"],
 ];
 
 export function ShadowExceptionReview({
@@ -139,9 +139,9 @@ export function ShadowExceptionReview({
       <div className="space-y-3">
         <div className="flex items-start justify-between gap-2">
           <div>
-            <h3 className="text-base font-semibold">Shadow review — local only</h3>
+            <h3 className="text-base font-semibold">Exception review</h3>
             <p className="text-xs text-muted-foreground">
-              This panel does not approve, reject or activate production documents. {detail.expectedDocumentType} ·{" "}
+              This panel records corrections and decisions. It does not approve, reject or activate documents. {detail.expectedDocumentType} ·{" "}
               {detail.template || "unknown template"} · Extraction {detail.extractionStatus} · Official verification{" "}
               {detail.externalVerificationStatus} · Operational compliance unchanged · Review {detail.documentReviewStatus}
             </p>
@@ -152,7 +152,7 @@ export function ShadowExceptionReview({
         </div>
         {detail.decisions?.length ? (
           <p className="text-xs text-muted-foreground">
-            Previous shadow decisions: {detail.decisions.length}. Reopen this document to correct an earlier review.
+            Previous decisions: {detail.decisions.length}. Reopen this document to correct an earlier review.
           </p>
         ) : null}
         <div className="space-y-2">

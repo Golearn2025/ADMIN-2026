@@ -9,6 +9,8 @@ import { documentTableColumns, type SharedDocumentRow } from "@/components/docum
 import { FleetDriverDossier } from "@/components/documents/FleetDriverDossier";
 import { UnifiedDocumentReview } from "@/components/document-review/UnifiedDocumentReview";
 import { ShadowExceptionWorkspace } from "@/components/documents/ShadowExceptionWorkspace";
+import { AdminWorkQueuesWorkspace } from "@/components/documents/AdminWorkQueuesWorkspace";
+import { PhotoApprovalQueue } from "@/components/documents/PhotoApprovalQueue";
 import type { DocumentComplianceRecord, DriverCompliancePayload } from "@/lib/document-intelligence/types";
 import {
   DOCUMENT_LABELS,
@@ -57,7 +59,7 @@ const FILTERS = [
 const STORAGE_KEY = "vl-documents-workspace";
 
 type StoredState = {
-  view: "driver" | "document" | "exceptions";
+  view: "driver" | "document" | "exceptions" | "queues" | "photos";
   filter: (typeof FILTERS)[number][0];
   search: string;
   page: number;
@@ -100,7 +102,7 @@ function readStored(): StoredState | null {
 export default function DocumentsWorkspace() {
   const searchParams = useSearchParams();
   const [hydrated, setHydrated] = useState(false);
-  const [view, setView] = useState<"driver" | "document" | "exceptions">("document");
+  const [view, setView] = useState<"driver" | "document" | "exceptions" | "queues" | "photos">("queues");
   const [filter, setFilter] = useState<(typeof FILTERS)[number][0]>(() =>
     filterFromParam(searchParams.get("filter"))
   );
@@ -127,7 +129,7 @@ export default function DocumentsWorkspace() {
   useEffect(() => {
     const stored = readStored();
     if (stored) {
-      setView(stored.view || "document");
+      setView(stored.view || "queues");
       setFilter(stored.filter || filterFromParam(searchParams.get("filter")));
       setSearch(stored.search || "");
       setPage(stored.page || 1);
@@ -315,9 +317,17 @@ export default function DocumentsWorkspace() {
         <Button type="button" variant={view === "exceptions" ? "default" : "outline"} onClick={() => { setView("exceptions"); setPage(1); }}>
           Exceptions
         </Button>
+        <Button type="button" variant={view === "queues" ? "default" : "outline"} onClick={() => { setView("queues"); setPage(1); }}>
+          Work queue
+        </Button>
+        <Button type="button" variant={view === "photos" ? "default" : "outline"} onClick={() => { setView("photos"); setPage(1); }}>
+          Photos
+        </Button>
       </div>
       {view === "exceptions" ? <ShadowExceptionWorkspace /> : null}
-      {view !== "exceptions" ? (
+      {view === "queues" ? <AdminWorkQueuesWorkspace /> : null}
+      {view === "photos" ? <PhotoApprovalQueue /> : null}
+      {view !== "exceptions" && view !== "queues" && view !== "photos" ? (
       <div className="flex flex-wrap gap-2">
         {FILTERS.map(([key, label]) => (
           <Button key={key} type="button" size="sm" variant={filter === key ? "default" : "outline"} onClick={() => { setFilter(key); setPage(1); }}>

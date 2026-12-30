@@ -1,18 +1,12 @@
 import { createAdminClient } from "@/lib/supabase/admin";
-import {
-  decideDocumentAutoReview,
-  isAutoReviewDocumentType,
-  type AutoReviewDecision,
-} from "./auto-review";
-import { bestRecordField } from "@/lib/compliance/mot-due";
-import {
-  getDriverCompliancePayload,
-  scanDocumentOcr,
-} from "./service";
+import { evaluateDocumentAutoApproval, hasOcrExtraction } from "./auto-approval-context";
+import { approveDocumentWithAudit } from "./approve-document";
+import { scanDocumentOcr } from "./service";
 import { kickDocumentPreviews } from "./preview-ensure";
-import type { DocumentEntityType, StructuredFields } from "./types";
+import type { DocumentEntityType } from "./types";
 import { isStructuredDocumentType } from "./field-catalog";
 import { shouldEnqueueOcrForUpload } from "./ocr-upload-trigger";
+import type { AutoApprovalLane } from "./auto-approval-matrix";
 
 type ReviewJob = {
   id: string;
@@ -28,16 +22,20 @@ type RunnerGlobal = typeof globalThis & {
   __vlDocumentAutoReview?: { running: boolean; timer: ReturnType<typeof setInterval> | null };
 };
 
+export type MatrixReviewDecision = {
+  action: "approve" | "manual" | "skip";
+  reason: string;
+  expiryDate: string | null;
+  lane: AutoApprovalLane | null;
+  officialVerificationOutstanding: boolean;
+};
+
 function runnerState() {
   const globalState = globalThis as RunnerGlobal;
   if (!globalState.__vlDocumentAutoReview) {
     globalState.__vlDocumentAutoReview = { running: false, timer: null };
   }
   return globalState.__vlDocumentAutoReview;
-}
-
-function extractedFields(record: { fields: Array<{ key: string; extracted: string | null }> }): StructuredFields {
-  return Object.fromEntries(record.fields.map((field) => [field.key, field.extracted]));
 }
 
 async function loadDocument(supabase: any, entityType: string, documentId: string) {
@@ -77,6 +75,41 @@ async function finishJob(
   if (error) throw new Error(error.message);
 }
 
+function jobStatusForLane(lane: AutoApprovalLane | null, approved: boolean): "approved" | "manual" | "skipped" {
+  if (approved) return "approved";
+  if (lane === "optional_or_ocr_limitation") return "skipped";
+  return "manual";
+}
+
+async function maybeScan(
+  supabase: any,
+  input: {
+    driverId: string;
+    actorId: string | null;
+    entityType: DocumentEntityType;
+    documentId: string;
+    documentType: string;
+    fileUrl: string | null;
+  }
+) {
+  if (
+    !shouldEnqueueOcrForUpload({
+      fileUrl: input.fileUrl,
+      documentType: input.documentType,
+    })
+  ) {
+    return;
+  }
+  if (await hasOcrExtraction(supabase, input.documentId)) return;
+  await scanDocumentOcr(supabase, {
+    driverId: input.driverId,
+    actorId: input.actorId,
+    entityType: input.entityType,
+    documentId: input.documentId,
+    documentType: input.documentType,
+  });
+}
+
 export async function reviewScannedDocument(
   supabase: any,
   input: {
@@ -86,89 +119,104 @@ export async function reviewScannedDocument(
     documentId: string;
     documentType: string;
   }
-): Promise<AutoReviewDecision> {
+): Promise<MatrixReviewDecision> {
   const document = await loadDocument(supabase, input.entityType, input.documentId);
   if (!document) {
-    return { action: "skip", reason: "Document not found.", expiryDate: null };
+    return {
+      action: "skip",
+      reason: "Document not found.",
+      expiryDate: null,
+      lane: null,
+      officialVerificationOutstanding: false,
+    };
   }
 
-  if (
-    shouldEnqueueOcrForUpload({
-      fileUrl: document.file_url,
-      documentType: input.documentType,
-    })
-  ) {
-    await scanDocumentOcr(supabase, {
-      driverId: input.driverId,
-      actorId: input.actorId,
+  await maybeScan(supabase, {
+    driverId: input.driverId,
+    actorId: input.actorId,
+    entityType: input.entityType,
+    documentId: input.documentId,
+    documentType: input.documentType,
+    fileUrl: document.file_url,
+  });
+
+  const evaluation = await evaluateDocumentAutoApproval(supabase, input);
+  if (!evaluation) {
+    return {
+      action: "manual",
+      reason: "The scanned document could not be loaded.",
+      expiryDate: null,
+      lane: null,
+      officialVerificationOutstanding: false,
+    };
+  }
+
+  const expiryDate = document.expiry_date;
+  if ((document.status || "").toLowerCase() !== "pending") {
+    return {
+      action: "skip",
+      reason: "The document is no longer pending.",
+      expiryDate,
+      lane: evaluation.lane,
+      officialVerificationOutstanding: evaluation.officialVerificationOutstanding,
+    };
+  }
+
+  if (evaluation.autoApprovable) {
+    const officialNote = evaluation.officialVerificationOutstanding
+      ? " Official DVLA verification remains outstanding."
+      : "";
+    const result = await approveDocumentWithAudit(supabase, {
       entityType: input.entityType,
       documentId: input.documentId,
-      documentType: input.documentType,
+      actorId: input.actorId,
+      reason: `Auto-approved: ${evaluation.reasons.join(" ")}${officialNote}`.trim(),
     });
+    if (result.approved || result.alreadyApproved) {
+      return {
+        action: "approve",
+        reason: `Auto-approved: ${evaluation.reasons.join(" ")}${officialNote}`.trim(),
+        expiryDate,
+        lane: evaluation.lane,
+        officialVerificationOutstanding: evaluation.officialVerificationOutstanding,
+      };
+    }
+    return {
+      action: "manual",
+      reason: result.skipReason || "Automatic approval could not be applied.",
+      expiryDate,
+      lane: evaluation.lane,
+      officialVerificationOutstanding: evaluation.officialVerificationOutstanding,
+    };
   }
 
-  if (!isAutoReviewDocumentType(input.documentType)) {
+  if (evaluation.lane === "optional_or_ocr_limitation") {
+    return {
+      action: "skip",
+      reason: evaluation.reasons[0] || "Optional document or OCR limitation. This is not treated as an invalid document.",
+      expiryDate,
+      lane: evaluation.lane,
+      officialVerificationOutstanding: evaluation.officialVerificationOutstanding,
+    };
+  }
+
+  if (!isStructuredDocumentType(input.documentType) && evaluation.lane === "admin_decision") {
     return {
       action: "skip",
       reason: "This document type stays on manual review.",
-      expiryDate: null,
+      expiryDate,
+      lane: evaluation.lane,
+      officialVerificationOutstanding: evaluation.officialVerificationOutstanding,
     };
   }
 
-  let payload = await getDriverCompliancePayload(supabase, input.driverId);
-  let record = payload.documents.find((item) => item.documentId === input.documentId);
-  if (!record) {
-    return { action: "manual", reason: "The scanned document could not be loaded.", expiryDate: null };
-  }
-
-  payload = await getDriverCompliancePayload(supabase, input.driverId);
-  record = payload.documents.find((item) => item.documentId === input.documentId);
-  if (!record) {
-    return { action: "manual", reason: "The scanned document could not be loaded.", expiryDate: null };
-  }
-
-  const vehicle = payload.documents.find(
-    (item) => item.documentType === "phv_licence" && item.vehicleId === record?.vehicleId
-  );
-  const pco = payload.documents.find((item) => item.documentType === "pco_licence");
-  const v5c = payload.documents.find(
-    (item) => item.documentType === "v5c_logbook" && item.vehicleId === record?.vehicleId
-  );
-  const vehiclesPlate =
-    record.fields.find((field) => field.key === "vehicle_registration")?.declared ||
-    vehicle?.fields.find((field) => field.key === "vehicle_registration")?.declared ||
-    null;
-
-  const { data: vehicleRow } = record.vehicleId
-    ? await supabase.from("vehicles").select("license_plate").eq("id", record.vehicleId).maybeSingle()
-    : { data: null };
-
-  const decision = decideDocumentAutoReview({
-    documentType: input.documentType,
-    status: document.status,
-    confidence: record.ocrConfidence,
-    extracted: extractedFields(record),
-    knownLicenceNumber:
-      record.fields.find((field) => field.key === "licence_number")?.confirmed ||
-      document.licence_number,
-    knownSurname: record.fields.find((field) => field.key === "surname")?.confirmed || null,
-    knownDateOfBirth: record.fields.find((field) => field.key === "date_of_birth")?.confirmed || null,
-    vehiclePlate: vehicleRow?.license_plate || vehiclesPlate,
-    classificationMismatch: record.classificationMismatch === true,
-    driverAuthority: bestRecordField(pco, "issuing_authority"),
-    vehicleAuthority: bestRecordField(vehicle, "issuing_authority"),
-    firstRegistrationDate: bestRecordField(v5c, "first_registration_date"),
-  });
-
-  if (decision.action === "approve") {
-    return {
-      action: "manual",
-      reason: "OCR remains a proposal. Automatic approval is disabled until an administrator verifies the fields.",
-      expiryDate: decision.expiryDate,
-    };
-  }
-
-  return decision;
+  return {
+    action: "manual",
+    reason: evaluation.reasons[0] || "Left for administrator review after the matrix checks.",
+    expiryDate,
+    lane: evaluation.lane,
+    officialVerificationOutstanding: evaluation.officialVerificationOutstanding,
+  };
 }
 
 async function claimNextJob(supabase: any): Promise<ReviewJob | null> {
@@ -231,55 +279,22 @@ export async function processDocumentAutoReviewQueue(limit = 1) {
 
       kickDocumentPreviews(document.file_url);
 
-      if (
-        shouldEnqueueOcrForUpload({
-          fileUrl: document.file_url,
-          documentType: job.document_type,
-        })
-      ) {
-        await scanDocumentOcr(supabase, {
-          driverId: job.driver_id,
-          actorId: null,
-          entityType: job.entity_type,
-          documentId: job.document_id,
-          documentType: job.document_type,
-        });
-      }
+      const decision = await reviewScannedDocument(supabase, {
+        driverId: job.driver_id,
+        actorId: null,
+        entityType: job.entity_type,
+        documentId: job.document_id,
+        documentType: job.document_type,
+      });
 
-      if (!isAutoReviewDocumentType(job.document_type)) {
-        await finishJob(
-          supabase,
-          job.id,
-          "skipped",
-          isStructuredDocumentType(job.document_type)
-            ? "OCR extraction completed; this document type stays on manual review."
-            : "This document type stays on manual review."
-        );
-        continue;
-      }
-
-      const latest = await loadDocument(supabase, job.entity_type, job.document_id);
-      const { data: jobRow } = await supabase
-        .from("document_auto_review_jobs")
-        .select("reason")
-        .eq("id", job.id)
-        .maybeSingle();
-      if (latest?.status === "approved") {
+      if (decision.action === "approve") {
         approved += 1;
-        await finishJob(
-          supabase,
-          job.id,
-          "approved",
-          jobRow?.reason || "Approved automatically after the document checks."
-        );
+        await finishJob(supabase, job.id, "approved", decision.reason);
+      } else if (decision.action === "skip") {
+        await finishJob(supabase, job.id, jobStatusForLane(decision.lane, false), decision.reason);
       } else {
         manual += 1;
-        await finishJob(
-          supabase,
-          job.id,
-          "manual",
-          jobRow?.reason || "Left for manual review after the automatic checks."
-        );
+        await finishJob(supabase, job.id, "manual", decision.reason);
       }
     } catch (error) {
       failed += 1;

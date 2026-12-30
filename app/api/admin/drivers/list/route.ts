@@ -22,6 +22,7 @@ import {
   type DriverListSort,
 } from "@/lib/features/drivers/list-query";
 import type { Driver } from "@/lib/features/drivers/drivers.types";
+import { loadFleetDriverStatuses } from "@/lib/compliance/fleet-driver-status";
 import { VEHICLE_CATEGORY_LABELS, VEHICLE_MODEL_LABELS } from "@/lib/vehicles/catalog";
 
 const PRIMARY_FILTERS = new Set(["all", "pending", "approved", "incomplete", "suspended", "inactive"]);
@@ -278,6 +279,9 @@ export async function GET(request: NextRequest) {
       ocrByDriver.set(row.driver_id, (ocrByDriver.get(row.driver_id) || 0) + 1);
     }
 
+    const fleetStatuses = await loadFleetDriverStatuses();
+    const fleetByDriver = new Map(fleetStatuses.map((row) => [row.driverId, row]));
+
     const enriched = drivers.map((driver) => {
       const extra = extraByDriver.get(driver.id);
       const driverVehicles = vehiclesByDriver.get(driver.id) || [];
@@ -333,7 +337,28 @@ export async function GET(request: NextRequest) {
         mot_certificate_expiry: mot?.certificateExpiry ?? null,
         ...summary,
       };
-      return { ...next, ...buildEligibilityDisplay(next) };
+      const fleet = fleetByDriver.get(driver.id);
+      const display = buildEligibilityDisplay({
+        ...next,
+        fleet_currently_compliant: fleet?.currentlyCompliant,
+        fleet_activation_ready: fleet?.activationReady,
+        fleet_identity_reviewed: fleet?.identityReviewed,
+        fleet_officially_verified: fleet?.officiallyVerified,
+        fleet_documents_approved: fleet?.documentsApproved,
+        fleet_next_action: fleet?.nextAction,
+        fleet_restriction_reasons: fleet?.restrictionReasons,
+      });
+      return {
+        ...next,
+        ...display,
+        fleet_currently_compliant: fleet?.currentlyCompliant,
+        fleet_activation_ready: fleet?.activationReady,
+        fleet_identity_reviewed: fleet?.identityReviewed,
+        fleet_officially_verified: fleet?.officiallyVerified,
+        fleet_documents_approved: fleet?.documentsApproved,
+        fleet_next_action: fleet?.nextAction,
+        fleet_restriction_reasons: fleet?.restrictionReasons,
+      };
     });
 
     const advancedNeeded =

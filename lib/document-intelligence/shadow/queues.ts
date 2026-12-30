@@ -7,6 +7,16 @@ export const ADMIN_QUEUES = [
   "ADMIN_REVIEW_REQUIRED",
 ] as const;
 
+export const PHASE5_WORK_QUEUES = [
+  "AUTO_APPROVED",
+  "ADMIN_REVIEW",
+  "DRIVER_ACTION",
+  "OFFICIAL_VERIFICATION",
+  "SYSTEM_ISSUES",
+  "PHOTO_APPROVAL",
+  "OPTIONAL_OR_OCR_LIMITATION",
+] as const;
+
 export type AdminQueue = (typeof ADMIN_QUEUES)[number];
 
 const CATEGORY_QUEUE: Record<ExceptionCategory, AdminQueue> = {

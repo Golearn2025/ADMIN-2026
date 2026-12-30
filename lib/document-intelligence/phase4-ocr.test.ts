@@ -65,10 +65,10 @@ test("phase 4 OCR recovery stays blocked on production hosts", () => {
   assert.equal(canRetryOcrJob(3), false);
 });
 
-test("upload OCR stays a proposal and does not auto-approve", () => {
+test("upload OCR stays a proposal until the matrix approves the document", () => {
   const service = readFileSync(new URL("./service.ts", import.meta.url), "utf8");
   const runner = readFileSync(new URL("./auto-review-runner.ts", import.meta.url), "utf8");
   assert.doesNotMatch(service, /applyExtractedFields\(/);
-  assert.match(runner, /Automatic approval is disabled/);
-  assert.doesNotMatch(runner, /Auto-approved:/);
+  assert.match(runner, /evaluateDocumentAutoApproval/);
+  assert.match(runner, /Auto-approved:/);
 });

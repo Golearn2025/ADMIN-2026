@@ -242,7 +242,13 @@ export function buildEligibilityDisplay(driver: Driver): {
   const account = getDriverAccountStatus(driver);
 
   if (driver.can_receive_jobs) {
-    return { eligibility_label: "Ready", eligibility_reasons: ["Existing platform eligibility allows jobs."] };
+    const reasons = ["Existing platform eligibility allows jobs."];
+    if (driver.fleet_currently_compliant === false) {
+      reasons.push("Phase 5 currently compliant is No. Live jobs remain available until enforcement is activated.");
+      for (const reason of driver.fleet_restriction_reasons || []) reasons.push(reason);
+    }
+    if (driver.fleet_next_action) reasons.push(`Next action: ${driver.fleet_next_action}`);
+    return { eligibility_label: "Ready", eligibility_reasons: reasons };
   }
   if (account === "pending") reasons.push("Driver approval pending.");
   if (account === "incomplete") reasons.push("Registration incomplete.");
@@ -261,6 +267,10 @@ export function buildEligibilityDisplay(driver: Driver): {
   if (driver.compliance_status === "no_vehicle" || driver.has_vehicle === false) {
     reasons.push("No associated vehicle.");
   }
+  if (driver.fleet_restriction_reasons?.length) {
+    for (const reason of driver.fleet_restriction_reasons) reasons.push(reason);
+  }
+  if (driver.fleet_next_action) reasons.push(`Next action: ${driver.fleet_next_action}`);
   if (reasons.length === 0) {
     reasons.push("Existing eligibility calculation does not allow jobs.");
   }

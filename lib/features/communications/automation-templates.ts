@@ -6,7 +6,7 @@
 
 import { formatUkDate } from "@/lib/utils/uk-date";
 
-export const DOC_EXPIRY_DAYS = [30, 15, 1] as const;
+export const DOC_EXPIRY_DAYS = [30, 15, 7, 1] as const;
 export const JOB_REMINDER_MINUTES = [180, 60] as const; // 3h + 1h
 
 /** Human labels for driver/vehicle document_type keys */
@@ -64,6 +64,12 @@ export const DOC_EXPIRY_TEMPLATES: DocExpiryMessageTemplate[] = [
     inbox_type: "document_required",
     title: "Document expires in 15 days",
     body: "Your {document_label} expires in 15 days ({expiry_date}). Renew it now in Documents to avoid losing job access.",
+  },
+  {
+    days_before: 7,
+    inbox_type: "document_required",
+    title: "Document expires in 7 days",
+    body: "Your {document_label} expires in 7 days ({expiry_date}). Renew it now in Documents. This reminder does not restrict jobs while the document is still valid.",
   },
   {
     days_before: 1,

@@ -20,6 +20,7 @@ import {
 } from "@/lib/features/drivers/compliance.utils";
 import { ComplianceDocumentList } from "../ComplianceDocumentList";
 import { DriverComplianceWorkspace } from "@/components/document-intelligence/DriverComplianceWorkspace";
+import { DriverFleetStatusPanel } from "@/components/drivers/DriverFleetStatusPanel";
 
 interface DriverComplianceTabProps {
   driver: Driver;
@@ -177,6 +178,7 @@ export function DriverComplianceTab({
   return (
     <div className="space-y-6">
       <DriverComplianceWorkspace driverId={driver.id} />
+      <DriverFleetStatusPanel driverId={driver.id} />
 
       <div className="grid gap-3 grid-cols-1 sm:grid-cols-3">
         <SummaryCard icon={Shield} title="Compliance status">
