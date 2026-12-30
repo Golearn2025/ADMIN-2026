@@ -4,6 +4,8 @@ import {
 } from "@/lib/auth/document-staff";
 import { kickDocumentAutoReview } from "@/lib/document-intelligence/auto-review-runner";
 import { kickDocumentPreviews } from "@/lib/document-intelligence/preview-ensure";
+import { validateUploadContent } from "@/lib/document-intelligence/upload-content-validation";
+import { shouldEnqueueOcrForUpload } from "@/lib/document-intelligence/ocr-upload-trigger";
 import { createClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -52,8 +54,15 @@ export async function POST(
       );
     }
 
-    if (file.size > 12 * 1024 * 1024) {
-      return NextResponse.json({ error: "Document file is too large" }, { status: 400 });
+    const validation = validateUploadContent({
+      fileName: file.name,
+      mimeType: file.type,
+      sizeBytes: file.size,
+      documentType,
+      heicConversionVerified: true,
+    });
+    if (!validation.ok) {
+      return NextResponse.json({ error: validation.errors[0] }, { status: 400 });
     }
 
     const access = await requireDocumentAccess(entityType, documentId);
@@ -166,7 +175,9 @@ export async function POST(
     }
 
     kickDocumentPreviews(publicUrl, file.type || null);
-    kickDocumentAutoReview();
+    if (shouldEnqueueOcrForUpload({ fileUrl: publicUrl, documentType })) {
+      kickDocumentAutoReview();
+    }
     return NextResponse.json({ 
       success: true,
       fileUrl: publicUrl 

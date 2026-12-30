@@ -9,6 +9,8 @@ import {
 } from "@/lib/auth/document-staff";
 import { kickDocumentAutoReview } from "@/lib/document-intelligence/auto-review-runner";
 import { kickDocumentPreviews } from "@/lib/document-intelligence/preview-ensure";
+import { validateUploadContent } from "@/lib/document-intelligence/upload-content-validation";
+import { shouldEnqueueOcrForUpload } from "@/lib/document-intelligence/ocr-upload-trigger";
 
 /**
  * Upload a new (or replace-by-type) driver/vehicle document from All Documents.
@@ -127,8 +129,15 @@ export async function POST(request: NextRequest) {
     const ext = file.name.split(".").pop() || "bin";
     const filePath = `${ownerId}/${documentType}/${Date.now()}.${ext}`;
 
-    if (file.size > 12 * 1024 * 1024) {
-      return NextResponse.json({ error: "Document file is too large" }, { status: 400 });
+    const validation = validateUploadContent({
+      fileName: file.name,
+      mimeType: file.type,
+      sizeBytes: file.size,
+      documentType,
+      heicConversionVerified: true,
+    });
+    if (!validation.ok) {
+      return NextResponse.json({ error: validation.errors[0] }, { status: 400 });
     }
 
     const { error: uploadError } = await admin.storage
@@ -177,7 +186,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: error.message }, { status: 500 });
       }
       kickDocumentPreviews(fileUrl, file.type || null);
-      kickDocumentAutoReview();
+      if (shouldEnqueueOcrForUpload({ fileUrl, documentType })) kickDocumentAutoReview();
       return NextResponse.json({ ok: true, id: existingId, replaced: true });
     }
 
@@ -214,7 +223,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: error.message }, { status: 500 });
       }
       kickDocumentPreviews(fileUrl, file.type || null);
-      kickDocumentAutoReview();
+      if (shouldEnqueueOcrForUpload({ fileUrl, documentType })) kickDocumentAutoReview();
       return NextResponse.json({ ok: true, id: existing.id, replaced: true });
     }
 
@@ -253,7 +262,7 @@ export async function POST(request: NextRequest) {
     }
 
     kickDocumentPreviews(fileUrl, file.type || null);
-    kickDocumentAutoReview();
+    if (shouldEnqueueOcrForUpload({ fileUrl, documentType })) kickDocumentAutoReview();
     return NextResponse.json({ ok: true, id: inserted.id, replaced: false });
   } catch (error) {
     console.error("[documents/upload]", error);
