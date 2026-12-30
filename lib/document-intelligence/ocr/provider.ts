@@ -1,4 +1,4 @@
-import { isOcrSupportedDocumentType } from "../field-catalog";
+import { isOcrRunnableDocumentType } from "../field-catalog";
 import { rapidOcrProvider } from "./rapidocr-provider";
 
 export type OcrInput = {
@@ -36,7 +36,7 @@ export interface OcrProvider {
 }
 
 export function assertOcrDocumentAllowed(documentType: string): void {
-  if (!isOcrSupportedDocumentType(documentType)) {
+  if (!isOcrRunnableDocumentType(documentType)) {
     throw new Error(`OCR is not allowed for document type ${documentType}`);
   }
 }
@@ -49,7 +49,7 @@ export function createOcrProvider(): OcrProvider {
 export const disabledOcrProvider: OcrProvider = {
   id: "disabled",
   supports(documentType: string) {
-    return isOcrSupportedDocumentType(documentType);
+    return isOcrRunnableDocumentType(documentType);
   },
   async recognize(input) {
     assertOcrDocumentAllowed(input.documentType);

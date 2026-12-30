@@ -1,0 +1,36 @@
+{
+  "generatedAt": "2026-12-30",
+  "host": "ruskhucrvjvuuzwlboqn.supabase.co",
+  "jobsIgnored": true,
+  "before": {
+    "drivers": 140,
+    "vehicles": 120,
+    "liveUndeletedVehicles": 114,
+    "documentFieldSets": 1829,
+    "declared": 806,
+    "ocrExtracted": 760,
+    "adminConfirmed": 263,
+    "officiallyVerified": 0,
+    "universe": 831,
+    "universeWithOcr": 760,
+    "universeWithoutOcr": 71
+  },
+  "after": {
+    "documentFieldSets": 2235,
+    "declared": 806,
+    "ocrExtracted": 1166,
+    "adminConfirmed": 263,
+    "officiallyVerified": 0,
+    "universe": 831,
+    "universeWithOcr": 831,
+    "universeWithoutOcr": 0,
+    "universeNonempty": 718,
+    "universeEmptyWithReason": 113,
+    "universeWithExceptions": 698,
+    "historicalConfirmationsIncluded": 263,
+    "identityAddressBankOcrRows": 335
+  },
+  "ocrFinalized": false,
+  "phase4Accepted": false,
+  "phase5Started": false
+}

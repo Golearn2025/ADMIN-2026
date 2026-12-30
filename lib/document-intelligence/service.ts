@@ -1,5 +1,5 @@
 import { documentTypeMismatch } from "./classify";
-import { confirmedContradiction, extractDocument } from "./extraction";
+import { extractDocument } from "./extraction";
 import { compatibilityProjection, mergeAdminCorrectionFields } from "./admin-correction";
 import { compareFieldLayers } from "./comparison";
 import { resolveOperationalFields } from "./field-resolver";
@@ -11,10 +11,12 @@ import {
   omitMotTestNumber,
 } from "./field-catalog";
 import { createOcrProvider } from "./ocr/provider";
+import { canRetryOcrJob, isStaleOcrJob, nextOcrAttempt } from "./ocr/ocr-job-recovery";
 import {
   getDriverOperatorRow,
   insertDvlaCheck,
   insertFieldAudit,
+  findLatestOcrJob,
   insertOcrJob,
   listDriverDocuments,
   listDvlaChecks,
@@ -47,7 +49,6 @@ import { withOcrTimeout } from "./ocr/ocr-job-recovery";
 import { withHeavyWorkSlot } from "./preview-queue";
 import {
   AUTHORITY_BUCKETS,
-  authorityMatchStatus,
   driverAuthorityBucket,
   formatAuthorityLabel,
   normalizeLicenceAuthority,
@@ -584,6 +585,7 @@ export async function getDriverCompliancePayload(
         number: fieldValue(pco, "licence_number"),
         authority: fieldValue(pco, "issuing_authority"),
         expiry: fieldValue(pco, "expiry_date"),
+        fullName: fieldValue(pco, "full_name"),
         forenames: fieldValue(pco, "forenames"),
         surname: fieldValue(pco, "surname"),
       },
@@ -1131,6 +1133,24 @@ export async function scanDocumentOcr(
   if (!document?.file_url) throw new Error("Document file is missing");
   const fileUrl = document.file_url;
 
+  const latestJob = await findLatestOcrJob(supabase, input.documentId);
+  if (latestJob?.status === "processing" && !isStaleOcrJob(latestJob.updated_at)) {
+    throw new Error("OCR is already processing this document");
+  }
+  if (latestJob && (latestJob.status === "failed" || latestJob.status === "processing") && !canRetryOcrJob(latestJob.attempt)) {
+    throw new Error("OCR retry limit reached for this document version");
+  }
+  if (latestJob?.status === "processing" && isStaleOcrJob(latestJob.updated_at)) {
+    await updateOcrJob(supabase, latestJob.id, {
+      status: "failed",
+      error_message: "OCR job timed out while processing",
+    });
+  }
+  const attempt =
+    latestJob && (latestJob.status === "failed" || latestJob.status === "processing")
+      ? nextOcrAttempt(latestJob.attempt)
+      : 1;
+
   const job = await insertOcrJob(supabase, {
     organization_id: driver.organization_id,
     driver_id: input.driverId,
@@ -1139,7 +1159,7 @@ export async function scanDocumentOcr(
     document_type: input.documentType,
     provider_id: createOcrProvider().id,
     status: "processing",
-    attempt: 1,
+    attempt,
     error_message: null,
   });
 
@@ -1176,6 +1196,22 @@ export async function scanDocumentOcr(
         provider_id: recognized.providerId,
       });
       const skipped = new Error(recognized.reason || "OCR skipped this document");
+      skipped.name = "OcrSkippedError";
+      throw skipped;
+    }
+
+    const latestDocument = await findDocumentForOcr(
+      supabase,
+      input.driverId,
+      input.entityType,
+      input.documentId
+    );
+    if (!latestDocument?.file_url || latestDocument.file_url !== fileUrl) {
+      await updateOcrJob(supabase, job.id, {
+        status: "skipped",
+        error_message: "Document file changed before OCR finished",
+      });
+      const skipped = new Error("Document file changed before OCR finished");
       skipped.name = "OcrSkippedError";
       throw skipped;
     }
@@ -1219,18 +1255,6 @@ export async function scanDocumentOcr(
       confirmed_by: null,
       confirmed_at: null,
     });
-
-    if (!classification.mismatch) {
-      await applyExtractedFields(supabase, {
-        driverId: input.driverId,
-        actorId: input.actorId,
-        entityType: input.entityType,
-        documentId: input.documentId,
-        documentType: input.documentType,
-        extracted,
-        confidence: recognized.confidence,
-      });
-    }
 
     await insertFieldAudit(supabase, [
       {
@@ -1288,78 +1312,6 @@ export async function scanDocumentOcr(
 }
 
 const AUTO_CONFIRM_CONFIDENCE = 0.98;
-
-function hasExtractedValue(fields: StructuredFields) {
-  return Object.entries(fields).some(
-    ([key, value]) => !key.startsWith("_") && Boolean(value)
-  );
-}
-
-function extractedConflictsDeclared(declared: StructuredFields, extracted: StructuredFields) {
-  return Object.entries(extracted).some(([key, value]) => {
-    if (key.startsWith("_") || !value) return false;
-    const current = declared[key];
-    if (!current) return false;
-    if (key === "issuing_authority") {
-      return authorityMatchStatus(current, value) === "mismatch";
-    }
-    return current.trim().toUpperCase() !== value.trim().toUpperCase();
-  });
-}
-
-async function applyExtractedFields(
-  supabase: any,
-  input: {
-    driverId: string;
-    actorId: string | null;
-    entityType: DocumentEntityType;
-    documentId: string;
-    documentType: string;
-    extracted: StructuredFields;
-    confidence: number | null;
-  }
-) {
-  if (!hasExtractedValue(input.extracted)) return;
-
-  const payload = await getDriverCompliancePayload(supabase, input.driverId);
-  const record = payload.documents.find((item) => item.documentId === input.documentId);
-  if (!record) return;
-
-  const declared = Object.fromEntries(
-    record.fields.map((field) => [field.key, field.declared])
-  ) as StructuredFields;
-  const filled = fillEmptyFields(declared, input.extracted);
-
-  if (filled.changed) {
-    await saveDeclaredFields(supabase, {
-      driverId: input.driverId,
-      actorId: input.actorId,
-      entityType: input.entityType,
-      documentId: input.documentId,
-      documentType: input.documentType,
-      fields: filled.fields,
-    });
-  }
-
-  const nextDeclared = filled.fields;
-  const confirmed = Object.fromEntries(
-    record.fields.map((field) => [field.key, field.confirmed])
-  ) as StructuredFields;
-  const canAutoConfirm =
-    (input.confidence ?? 0) >= AUTO_CONFIRM_CONFIDENCE &&
-    !extractedConflictsDeclared(nextDeclared, input.extracted) &&
-    !confirmedContradiction(confirmed, input.extracted);
-
-  if (canAutoConfirm) {
-    await confirmDeclaredFields(supabase, {
-      driverId: input.driverId,
-      actorId: input.actorId,
-      entityType: input.entityType,
-      documentId: input.documentId,
-      documentType: input.documentType,
-    });
-  }
-}
 
 export async function scanDriverDocumentsOcr(
   supabase: any,

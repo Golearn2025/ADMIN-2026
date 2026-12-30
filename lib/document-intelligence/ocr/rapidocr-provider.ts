@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { isOcrSupportedDocumentType } from "../field-catalog";
+import { isOcrRunnableDocumentType } from "../field-catalog";
 import { assertOcrDocumentAllowed, type OcrProvider, type OcrResult } from "./provider";
 import { prepareImageForOcr } from "./prepare-document";
 import {
@@ -139,6 +139,9 @@ const SHADOW_OCR_TYPES = new Set([
   "operator_licence",
   "electronic_counterpart",
   "hire_agreement",
+  "proof_of_identity",
+  "proof_of_address",
+  "bank_statement",
 ]);
 
 export async function recognizeShadowDocument(input: {
@@ -300,7 +303,7 @@ export const rapidOcrProvider: OcrProvider = {
   id: "rapidocr-ppocrv6",
   supports(documentType: string, mimeType: string) {
     return (
-      isOcrSupportedDocumentType(documentType) &&
+      isOcrRunnableDocumentType(documentType) &&
       (isImageMime(mimeType) || mimeType === "application/pdf")
     );
   },

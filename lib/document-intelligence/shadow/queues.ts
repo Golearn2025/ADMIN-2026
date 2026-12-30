@@ -61,7 +61,6 @@ export function dataCheckStatus(input: {
   if (input.exceptions.some((item) => item.category === "external_verification_required")) {
     return input.extractionStatus === "EXTRACTED" ? "OCR extracted · DVLA pending" : "Official verification";
   }
-  if (input.adminConfirmed) return "Confirmed";
   if (input.extractionStatus === "EXTRACTED") return "OCR extracted";
   return "Needs review";
 }

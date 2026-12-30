@@ -139,16 +139,17 @@ Migrarea este live. La 30/12/2026 intervalul acceptat este **2023–2026**. De l
 | 17 | Build-uri native | BLOCKED | iOS/Android neverificate |
 | 18 | Compatibilitate Driver App existent | DEFERRED | versiunile instalate neverificate pe device |
 | 19 | Reconciliere producție | PASS | recount înainte/după |
-| 20 | Import OCR | PASS parțial | 383 rânduri `ocr_extracted`; review/unsupported neimportate |
-| 21 | Recovery joburi blocate | NEEXECUTAT | 72 processing; backup joburi făcut; recovery nu era necesar pentru fill |
+| 20 | Import OCR | PASS reconciliere 831 | toate cele 831 au rezultat de producție în `ocr_extracted`; OCR nu este declarat finalizat |
+| 21 | Joburi OCR | IGNORATE | product owner: joburile au fost teste; nu sunt poartă de reconciliere |
 | 22 | Blockere release producție | PASS înregistrate | securitate amânată, nerezolvată |
 | 23 | Review pre-release Driver App | DEFERRED | inventar separat, neimplementat |
 
 ## Ce rămâne înainte de acceptarea Fazei 4
 
 - 120 `middle_name` încă goale; 33 șoferi fără rând extended; NINo 0 — trebuie colectat de la șofer, nu inventat.
-- Review 311 + unsupported 137 neimportate, intenționat.
-- 72 joburi OCR `processing` neatins.
+- Reconcilierea 831 este în `07-ocr-831-document-reconciliation.md`. Review uman al excepțiilor rămâne necesar.
+- Confirmările istorice 263 sunt păstrate, dar nu sunt ground truth.
+- Identity/address/bank au rânduri OCR țintite; identity rămâne slab extras.
 - HEIC nativ, build-uri iOS/Android, device fizic.
 - Ținta OCR 99% nesustinută.
 - Driver App încă poate avea URL de producție hardcodat în unele căi; deploy Admin/Driver App neexecutat.
@@ -157,4 +158,4 @@ Migrarea este live. La 30/12/2026 intervalul acceptat este **2023–2026**. De l
 
 ## Concluzie
 
-Faza 4 **nu** îndeplinește poarta de acceptanță. Producția a primit migrările cerute, importul OCR permis și completarea coloanelor goale. Confirmările admin sunt păstrate. Faza 5 nu a început. Nu s-a făcut push sau deploy.
+Faza 4 **nu** îndeplinește poarta de acceptanță. Producția a primit migrările cerute, reconcilierea OCR a celor 831 ca propuneri/excepții și completarea coloanelor goale. Confirmările istorice sunt păstrate și nu sunt tratate ca adevăr absolut. OCR nu este declarat finalizat. Faza 5 nu a început. Nu s-a făcut push sau deploy.

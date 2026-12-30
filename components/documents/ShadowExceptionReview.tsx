@@ -62,7 +62,7 @@ export function ShadowExceptionReview({
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    void fetch(`/api/admin/documents/shadow/${documentId}`)
+    void fetch(`/api/admin/documents/exceptions/${documentId}`)
       .then((response) => response.json())
       .then((payload: ShadowDetail) => {
         setDetail(payload);
@@ -90,7 +90,7 @@ export function ShadowExceptionReview({
     if (!detail) return;
     setBusy(true);
     try {
-      const response = await fetch("/api/admin/documents/shadow/review", {
+      const response = await fetch("/api/admin/documents/exceptions/review", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -112,7 +112,7 @@ export function ShadowExceptionReview({
         return;
       }
       if (action === "undo_last") {
-        const refreshed = await fetch(`/api/admin/documents/shadow/${detail.documentId}`).then((item) => item.json());
+        const refreshed = await fetch(`/api/admin/documents/exceptions/${detail.documentId}`).then((item) => item.json());
         setDetail(refreshed);
       }
     } finally {

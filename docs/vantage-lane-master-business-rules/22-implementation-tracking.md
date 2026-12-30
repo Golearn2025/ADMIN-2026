@@ -5,7 +5,7 @@
 **Status Faza 2:** LOCAL ACCEPTED, cu limitări; producția nu este finalizată  
 **Status Faza 3:** LOCAL COMPLETE, cu corecții finale de acceptanță; netrimisă în producție  
 **Status Faza 3B:** LOCAL COMPLETE; review vizual final în `phase-3-final-visual-review/`  
-**Status Faza 4:** IN PROGRESS; neacceptată. Raport: `docs/vantage-lane-phase-4/06-phase-4-final-acceptance-report.md`. Producția a primit migrările Faza 1–4 autorizate, import OCR `ocr_extracted` pentru safe/protected și completări de coloane goale. NINo rămâne 0. Faza 5 neîncepută  
+**Status Faza 4:** IN PROGRESS; neacceptată. Raport: `docs/vantage-lane-phase-4/06-phase-4-final-acceptance-report.md`. Reconciliere 831: `docs/vantage-lane-phase-4/07-ocr-831-document-reconciliation.md`. OCR nu este declarat finalizat. NINo rămâne 0. Faza 5 neîncepută  
 **Checkpoint Faza 1 Admin:** `06b471a`  
 **Checkpoint Faza 2 Admin:** `049fee9`  
 **Checkpoint Faza 3 Admin:** `81c305d`  
@@ -71,7 +71,8 @@ VL-DEC-001 … VL-DEC-020: **APPROVED** la 28/12/2026. Vezi `16-business-decisio
 
 - Matrice flotă sanitizată: `docs/vantage-lane-phase-4/fleet-coverage-matrix.json`
 - Dry-run import OCR: `docs/vantage-lane-phase-4/ocr-import-dry-run.json`
-- Import producție 30/12/2026: 274 safe + 109 protected_confirmation, doar stratul `ocr_extracted`. Review/unsupported neimportate. Rânduri OCR 664 → 760. Confirmări admin 263 păstrate.
+- Import producție 30/12/2026: 274 safe + 109 protected_confirmation, doar stratul `ocr_extracted`. Review/unsupported neimportate atunci. Rânduri OCR 664 → 760. Confirmări admin 263 păstrate.
+- Reconciliere 30/12/2026: toate cele 831 au rând `ocr_extracted` de producție, inclusiv cele 263 confirmate istoric. Confirmările istorice nu sunt ground truth. 71 rezultate care erau doar locale au fost salvate. Identity/address/bank au primit extracție țintită. Raport: `07-ocr-831-document-reconciliation.md`.
 - Raport implementare locală: `docs/vantage-lane-phase-4/05-phase-4-local-implementation.md`
 - Raport acceptanță: `docs/vantage-lane-phase-4/06-phase-4-final-acceptance-report.md`
 - Migrări Faza 4 aplicate în producție la 30/12/2026:
@@ -86,4 +87,4 @@ VL-DEC-001 … VL-DEC-020: **APPROVED** la 28/12/2026. Vezi `16-business-decisio
 
 ## Producție
 
-Migrări Faza 1–4 aplicate. Import OCR permis executat. Coloane goale completate unde maparea există. 72 joburi OCR `processing` neatinse. Niciun deploy, niciun push.
+Migrări Faza 1–4 aplicate. Reconcilierea documentelor 831 este scrisă în producție ca propuneri OCR și excepții. Confirmări 263 neschimbate. Joburile OCR au fost ignorate la cererea product owner. Niciun deploy, niciun push. OCR nu este declarat finalizat.

@@ -111,9 +111,9 @@ export function ShadowExceptionWorkspace() {
   }, [documentType, authority, insurer, template, severity, reviewStatus, confirmation, category, queue, correctionReason, page]);
 
   async function reload() {
-    const response = await fetch(`/api/admin/documents/shadow?${query}`);
+    const response = await fetch(`/api/admin/documents/exceptions?${query}`);
     setPayload(await response.json());
-    const feedbackResponse = await fetch("/api/admin/documents/shadow/feedback");
+    const feedbackResponse = await fetch("/api/admin/documents/exceptions/feedback");
     if (feedbackResponse.ok) setFeedback(await feedbackResponse.json());
   }
 

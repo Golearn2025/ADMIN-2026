@@ -30,3 +30,7 @@ Reclasificare live înainte de scriere: safe 274, protected_confirmation 109, re
 - Confirmări admin: 263, neschimbate
 - Official: 0, neschimbat
 - Cele 694 nu au fost importate ca bloc
+
+## Reconciliere ulterioară a celor 831, 30/12/2026
+
+Clasa `protected_confirmation` nu mai exclude documentele din reconciliere. Confirmările istorice rămân pentru audit, nu ca ground truth. Toate cele 831 au acum rând `ocr_extracted` de producție. Detalii: `07-ocr-831-document-reconciliation.md`. OCR nu este declarat finalizat.

@@ -152,6 +152,10 @@ export function isOcrSupportedDocumentType(documentType: string): boolean {
   return (OCR_SUPPORTED_DOCUMENT_TYPES as readonly string[]).includes(documentType);
 }
 
+export function isOcrRunnableDocumentType(documentType: string): boolean {
+  return isStructuredDocumentType(documentType);
+}
+
 export function emptyFieldsForType(documentType: string): Record<string, string | null> {
   const fields: Record<string, string | null> = {};
   for (const field of fieldsForDocumentType(documentType)) {

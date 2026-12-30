@@ -1,4 +1,4 @@
-import { isOcrSupportedDocumentType } from "../field-catalog";
+import { isOcrRunnableDocumentType } from "../field-catalog";
 import { assertOcrDocumentAllowed, type OcrProvider, type OcrResult } from "./provider";
 import { detectMimeType, extractPdfText, isImageMime, renderPdfPages } from "./read-document";
 import { ensureEnglishTessdata, getTessdataDir } from "./tessdata";
@@ -28,7 +28,7 @@ export const tesseractOcrProvider: OcrProvider = {
   id: "tesseract.js",
   supports(documentType: string, mimeType: string) {
     return (
-      isOcrSupportedDocumentType(documentType) &&
+      isOcrRunnableDocumentType(documentType) &&
       (isImageMime(mimeType) || mimeType === "application/pdf")
     );
   },
