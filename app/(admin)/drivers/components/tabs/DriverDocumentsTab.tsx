@@ -32,7 +32,7 @@ import {
 import { buildDriverReviewQueue, recordForDocument } from "@/lib/features/documents/review-queue";
 import {
   findDocumentForPhotoSlot,
-  unmatchedLegacyInteriorDocuments,
+  unmatchedOptionalVehiclePhotos,
 } from "@/lib/document-intelligence/photo-slots";
 
 function isVehiclePhotoDoc(doc: VehicleDocument): boolean {
@@ -247,7 +247,7 @@ export function DriverDocumentsTab({
         file_name: null,
       };
     });
-    return [...slots, ...unmatchedLegacyInteriorDocuments(existing, used)];
+    return [...slots, ...unmatchedOptionalVehiclePhotos(existing, used)];
   }, [selectedVehicleDocs, selectedVehicleId]);
 
   const selectedVehicle = sortedVehicles.find(

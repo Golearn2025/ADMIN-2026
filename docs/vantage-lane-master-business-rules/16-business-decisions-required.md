@@ -66,16 +66,21 @@ Nu se extrag și nu se stochează tranzacții, solduri sau alte informații banc
 
 ### VL-DEC-005 — Vehicle Photographs
 **APPROVED**
+**Corecție finală:** 30/12/2026. Această formulare înlocuiește orice instrucțiune anterioară privind Exterior Side.
 
-Cele patru fotografii ale vehiculului sunt obligatorii:
-- Front
-- Rear
-- Side
-- Interior
+Cele patru fotografii originale ale vehiculului sunt obligatorii:
+- Exterior Front Photo
+- Exterior Rear Photo
+- Interior Front Photo
+- Interior Rear Photo
+
+Exterior Side Photo nu este necesară.
 
 Toate cele patru trebuie aprobate înainte de prima activare a vehiculului.
 
-Fotografiile au un indicator de aprobare separat.
+Fotografiile au un indicator de aprobare separat. Contorul fotografiilor vehiculului este 4/4. Fotografia de profil rămâne obligatorie separat.
+
+Fotografiile și aprobările existente se păstrează. Șoferii care au deja cele patru fotografii originale nu primesc solicitări pentru fotografii suplimentare.
 
 Nu se includ în contorul legal/documentar de compliance.
 

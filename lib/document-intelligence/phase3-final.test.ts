@@ -32,8 +32,8 @@ import type { Driver, DriverDocument, VehicleDocument } from "@/lib/features/dri
 const VEHICLE_PHOTOS = [
   "vehicle_photo_exterior_front",
   "vehicle_photo_exterior_rear",
-  "vehicle_photo_exterior_side",
-  "vehicle_photo_interior",
+  "vehicle_photo_interior_front",
+  "vehicle_photo_interior_rear",
 ] as const;
 
 test("standards version reflects final Phase 3 photograph and list-status corrections", () => {
@@ -195,8 +195,8 @@ test("fleet driver list does not classify missing vehicle photographs as optiona
   assert.deepEqual(summary.documents_missing_labels, [
     "Exterior Front",
     "Exterior Rear",
-    "Exterior Side",
-    "Interior",
+    "Interior Front",
+    "Interior Rear",
   ]);
 });
 

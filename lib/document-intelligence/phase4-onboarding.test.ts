@@ -19,27 +19,29 @@ import {
 import { REQUIRED_VEHICLE_PHOTO_TYPES } from "@/lib/features/drivers/compliance.utils";
 import { isRequiredPhotographType } from "./document-standards";
 
-test("Phase 4 Admin photograph slots are Front Rear Side Interior", () => {
+test("VL-DEC-005 Admin photograph slots are Front Rear Interior Front Interior Rear", () => {
   assert.deepEqual([...REQUIRED_VEHICLE_PHOTO_TYPES], [
     "vehicle_photo_exterior_front",
     "vehicle_photo_exterior_rear",
-    "vehicle_photo_exterior_side",
-    "vehicle_photo_interior",
+    "vehicle_photo_interior_front",
+    "vehicle_photo_interior_rear",
   ]);
-  assert.equal(isRequiredPhotographType("vehicle_photo_exterior_side"), true);
-  assert.equal(isRequiredPhotographType("vehicle_photo_interior"), true);
-  assert.equal(isRequiredPhotographType("vehicle_photo_interior_front"), false);
+  assert.equal(isRequiredPhotographType("vehicle_photo_exterior_side"), false);
+  assert.equal(isRequiredPhotographType("vehicle_photo_interior"), false);
+  assert.equal(isRequiredPhotographType("vehicle_photo_interior_front"), true);
+  assert.equal(isRequiredPhotographType("vehicle_photo_interior_rear"), true);
 });
 
-test("legacy interior photographs satisfy Interior and never Side", () => {
-  assert.equal(photoSlotForDocumentType("vehicle_photo_interior_front"), "vehicle_photo_interior");
-  assert.equal(photoSlotForDocumentType("vehicle_photo_interior_rear"), "vehicle_photo_interior");
-  assert.equal(photoSlotSatisfiedByTypes(["vehicle_photo_interior_front"], "vehicle_photo_interior"), true);
-  assert.equal(photoSlotSatisfiedByTypes(["vehicle_photo_interior_front"], "vehicle_photo_exterior_side"), false);
-  assert.deepEqual(aliasesForPhotoSlot("vehicle_photo_exterior_side"), ["vehicle_photo_exterior_side"]);
+test("original interior photographs stay independent slots and Side is not required", () => {
+  assert.equal(photoSlotForDocumentType("vehicle_photo_interior_front"), "vehicle_photo_interior_front");
+  assert.equal(photoSlotForDocumentType("vehicle_photo_interior_rear"), "vehicle_photo_interior_rear");
+  assert.equal(photoSlotForDocumentType("vehicle_photo_exterior_side"), null);
+  assert.equal(photoSlotSatisfiedByTypes(["vehicle_photo_interior_front"], "vehicle_photo_interior_front"), true);
+  assert.equal(photoSlotSatisfiedByTypes(["vehicle_photo_interior_front"], "vehicle_photo_interior_rear"), false);
+  assert.deepEqual(aliasesForPhotoSlot("vehicle_photo_interior_rear"), ["vehicle_photo_interior_rear"]);
   const match = findDocumentForPhotoSlot(
     [{ document_type: "vehicle_photo_interior_rear" }],
-    "vehicle_photo_interior"
+    "vehicle_photo_interior_rear"
   );
   assert.equal(match?.document_type, "vehicle_photo_interior_rear");
 });

@@ -77,7 +77,7 @@ export function isOptionalDocument(type: string) {
 }
 
 export function isRequiredPhotograph(type: string) {
-  return isRequiredPhotographType(type) || isPhotographStandardType(type);
+  return isRequiredPhotographType(type);
 }
 
 export function fieldText(

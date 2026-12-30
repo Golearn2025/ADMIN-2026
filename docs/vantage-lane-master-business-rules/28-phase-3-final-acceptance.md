@@ -1,14 +1,14 @@
 # 28 — Faza 3 finală: corecții de acceptanță
 
 **Status:** corecții locale de acceptanță. Producția nu a fost modificată.  
-**Faza 4:** neîncepută.  
-**Faza 5:** enforcement-ul centralizat de activare nu a fost implementat.  
+**Faza 4:** acceptată ulterior.  
+**Faza 5:** acceptată la 30/12/2026, fără enforcement. Enforcement-ul centralizat de activare nu este activ.  
 **Checkpoint-uri păstrate:** `39533e7`, `81c305d`, `049fee9`, `06b471a`.  
 **OCR / import / migrare / deploy / push:** nu s-au rulat.
 
 ## 1. Fotografii obligatorii
 
-VL-DEC-005 cere cele patru fotografii de vehicul: Front, Rear, Side, Interior. Sloturile Admin rămân Interior Front / Interior Rear până la o schimbare de schemă.
+VL-DEC-005, corectat la 30/12/2026, cere cele patru fotografii originale: Exterior Front, Exterior Rear, Interior Front, Interior Rear. Exterior Side nu este necesară.
 
 VL-DEC-006 cere fotografia de profil aprobată înainte de activarea șoferului.
 

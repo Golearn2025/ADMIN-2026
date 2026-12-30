@@ -13,7 +13,7 @@ Acest raport acoperă cerințele rămase de Driver App / Admin onboarding care s
 1. Profil onboarding: legal first name, middle names unde există, surname, DOB, email, telefon, adresă, postcod, fotografie. Licensing din DL/PCO. Review arată assessment / submission / review status.
 2. OCR prefill + confirmare șofer. Confirmarea este declared evidence. Valorile admin-confirmed și officially verified rămân protejate.
 3. Upload UX: cameră, galerie, fișier, preview, progress, retry, erori, înlocuire, PDF multi-pagină, validare conținut, orientare, quality. HEIC/HEIF pe Driver App rămâne respins; conversia Admin OCR este verificată separat.
-4. Admin photograph slots: Front / Rear / Side / Interior. Aliasurile `interior_front` / `interior_rear` satisfac Interior și nu sunt redenumite Side.
+4. Admin photograph slots, după corecția VL-DEC-005 din 30/12/2026: Exterior Front / Exterior Rear / Interior Front / Interior Rear. Exterior Side nu este necesară. Fotografiile existente se păstrează.
 5. OCR automat pe căile existente: trigger `file_url` + kick Admin. Cont gol sau fotografie nu pornesc OCR. Nu există al doilea pipeline.
 6. Teste locale pentru profil, sloturi, confirmare, validare upload și trigger OCR.
 

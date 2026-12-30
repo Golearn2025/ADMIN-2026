@@ -533,7 +533,6 @@ test("WhatsApp notify message lists a missing V5C keeper page", () => {
       { vehicle_id: "veh-1", document_type: "v5c_logbook", file_url: "file", status: "approved" },
       { vehicle_id: "veh-1", document_type: "vehicle_photo_exterior_front", file_url: "file", status: "approved" },
       { vehicle_id: "veh-1", document_type: "vehicle_photo_exterior_rear", file_url: "file", status: "approved" },
-      { vehicle_id: "veh-1", document_type: "vehicle_photo_exterior_side", file_url: "file", status: "approved" },
       { vehicle_id: "veh-1", document_type: "vehicle_photo_interior_front", file_url: "file", status: "approved" },
       { vehicle_id: "veh-1", document_type: "vehicle_photo_interior_rear", file_url: "file", status: "approved" },
     ],

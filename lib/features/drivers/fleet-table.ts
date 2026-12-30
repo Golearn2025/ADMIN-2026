@@ -18,8 +18,8 @@ export const FLEET_DOCUMENT_POSITIONS = [
   "v5c_logbook",
   "vehicle_photo_exterior_front",
   "vehicle_photo_exterior_rear",
-  "vehicle_photo_exterior_side",
-  "vehicle_photo_interior",
+  "vehicle_photo_interior_front",
+  "vehicle_photo_interior_rear",
 ] as const;
 
 const DRIVER_POSITIONS = FLEET_DOCUMENT_POSITIONS.slice(0, 6);
@@ -39,8 +39,8 @@ const DOCUMENT_LABELS: Record<string, string> = {
   v5c_logbook: "V5C Logbook",
   vehicle_photo_exterior_front: "Exterior Front",
   vehicle_photo_exterior_rear: "Exterior Rear",
-  vehicle_photo_exterior_side: "Exterior Side",
-  vehicle_photo_interior: "Interior",
+  vehicle_photo_interior_front: "Interior Front",
+  vehicle_photo_interior_rear: "Interior Rear",
 };
 
 export type DriverLevel = "STANDARD" | "PREFERRED" | "VIP" | "ELITE";

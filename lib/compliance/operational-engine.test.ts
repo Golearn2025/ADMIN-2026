@@ -36,8 +36,8 @@ function base() {
           { documentType: "v5c_logbook", status: "approved", expiryDate: null, fileUrl: "x", firstRegistrationDate: "2024-01-10" },
           { documentType: "vehicle_photo_exterior_front", status: "approved", expiryDate: null, fileUrl: "x" },
           { documentType: "vehicle_photo_exterior_rear", status: "approved", expiryDate: null, fileUrl: "x" },
-          { documentType: "vehicle_photo_exterior_side", status: "approved", expiryDate: null, fileUrl: "x" },
           { documentType: "vehicle_photo_interior_front", status: "approved", expiryDate: null, fileUrl: "x" },
+          { documentType: "vehicle_photo_interior_rear", status: "approved", expiryDate: null, fileUrl: "x" },
         ],
       },
     ],
@@ -57,12 +57,15 @@ test("OCR incompleteness is not used as a compliance failure", () => {
   assert.equal(result.currentlyCompliant, true);
 });
 
-test("legacy interior photos satisfy Interior and never Side", () => {
+test("Exterior Side is not required and original Interior Front and Rear remain required", () => {
   const input = base();
-  input.vehicles[0].documents = input.vehicles[0].documents.filter((doc) => doc.documentType !== "vehicle_photo_exterior_side");
+  input.vehicles[0].documents = input.vehicles[0].documents.filter(
+    (doc) => doc.documentType !== "vehicle_photo_interior_rear"
+  );
   const result = evaluateOperationalCompliance(input);
   assert.equal(result.eligibleForActivation, false);
-  assert.equal(result.reasons.some((reason) => reason.code === "vehicle_photo_exterior_side_missing"), true);
+  assert.equal(result.reasons.some((reason) => reason.code === "vehicle_photo_interior_rear_missing"), true);
+  assert.equal(result.reasons.some((reason) => reason.code === "vehicle_photo_exterior_side_missing"), false);
 });
 
 test("bank statement does not block operational job compliance", () => {
@@ -103,7 +106,7 @@ test("30-day grace applies only to internal requirements, not expired legal docu
   const internal = base();
   internal.profilePhotoApproved = false;
   internal.vehicles[0].documents = internal.vehicles[0].documents.filter(
-    (doc) => doc.documentType !== "vehicle_photo_exterior_side"
+    (doc) => doc.documentType !== "vehicle_photo_interior_rear"
   );
   const internalResult = evaluateOperationalCompliance(internal);
   assert.equal(internalResult.currentlyCompliant, true);

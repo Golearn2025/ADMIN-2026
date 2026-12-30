@@ -31,7 +31,7 @@ Colectare o singură dată. OCR doar pentru precompletare. Șoferul confirmă. I
 1. Profile — doar poză (`ProfileOnboardingScreen.tsx`).
 2. Driver Docs — permis, counterpart, PCO, bank, identity, address.
 3. Vehicle — catalog, culoare, an, număr.
-4. Car Docs — 4 acte + 4 poze; hire opțional.
+4. Car Docs — 4 acte + 4 poze originale (Exterior Front, Exterior Rear, Interior Front, Interior Rear); Exterior Side nu este necesară; hire opțional.
 5. Review — submit `pending_approval`.
 
 Signup colectează nume, email, telefon prin `create_driver_onboarding(p_first_name, p_last_name, p_phone)`.

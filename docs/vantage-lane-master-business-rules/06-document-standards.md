@@ -81,7 +81,7 @@ Separă: test date, certificate expiry, PHV grant date, operator MOT deadline, e
 
 ## Poze auto
 
-App onboarding le cere. DB optional. Activare și `driver_compliance_v3` nu le cer. 52/100 fără poză aprobată. Review manual. OCR nu se presupune că identifică modelul sau starea. VL-DEC-005.
+VL-DEC-005, corectat la 30/12/2026, cere cele patru fotografii originale: Exterior Front, Exterior Rear, Interior Front, Interior Rear. Exterior Side nu este necesară. Contorul este 4/4. Fotografia de profil rămâne separată. App onboarding le cere. DB le marchează opționale. Review manual. OCR nu se presupune că identifică modelul sau starea.
 
 ## Formate
 

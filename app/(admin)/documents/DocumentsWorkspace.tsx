@@ -76,8 +76,8 @@ function resolveDocumentEntityType(row: DocumentRow): "driver_document" | "vehic
   if ((VEHICLE_DOCUMENT_ORDER as readonly string[]).includes(row.document_type)) return "vehicle_document";
   if (
     (VEHICLE_PHOTO_ORDER as readonly string[]).includes(row.document_type) ||
-    row.document_type === "vehicle_photo_interior_front" ||
-    row.document_type === "vehicle_photo_interior_rear"
+    row.document_type === "vehicle_photo_exterior_side" ||
+    row.document_type === "vehicle_photo_interior"
   ) {
     return "vehicle_document";
   }

@@ -1,0 +1,25 @@
+---
+description: Development happens on the next versioned branch; main is reserved for validated production versions
+alwaysApply: true
+---
+
+# Git: branch versionat, niciodată dezvoltare pe main
+
+Dezvoltarea se face pe următorul branch versionat. Nu se dezvoltă niciodată direct pe `main`.
+
+`main` este rezervat integrării versiunilor validate pentru producție.
+
+## Pași
+
+1. Actualizează `origin/main`.
+2. Creează următorul branch `YYYY-MM-DD-vX.Y` de la acel `main`.
+3. Păstrează modificările locale pe branch-ul nou.
+4. Validează, apoi commit și push pe branch-ul versionat.
+5. Integrează în `main` numai după validare, păstrând modificările noi ale altor colaboratori.
+6. Păstrează branch-ul versionat pe GitHub pentru istoric.
+
+## Interzis
+
+- Commit sau dezvoltare directă pe `main`.
+- Ștergerea branch-ului versionat după integrare.
+- Deploy, enforcement, Faza 6, publicare Driver App, Website sau Customer App fără autorizare.

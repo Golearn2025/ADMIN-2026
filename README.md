@@ -270,10 +270,11 @@ docs: Update README with setup instructions
 ```
 
 ### Branch Strategy
-- `main` - Production-ready code
-- `develop` - Development branch
-- `feature/*` - Feature branches
-- `fix/*` - Bug fix branches
+- Dezvoltarea se face pe următorul branch versionat (`YYYY-MM-DD-vX.Y`), niciodată direct pe `main`.
+- `main` este rezervat integrării versiunilor validate pentru producție.
+- După validare, branch-ul versionat se integrează în `main` și rămâne pe GitHub pentru istoric.
+- Detalii: `AGENTS.md` și `docs/git-workflow.md`.
+- Ultima versiune identificată înainte de regula actuală: `2026-12-28-v1.15`.
 
 ## 🤝 Contributing
 

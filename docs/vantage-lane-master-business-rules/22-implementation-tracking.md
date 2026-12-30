@@ -1,33 +1,41 @@
 # 22 — Implementation tracking
 
-**Fază curentă:** 4 — Driver Profile & Onboarding, în curs  
-**Status Faza 1:** LOCAL ACCEPTED, cu limitări; producția nu este finalizată  
-**Status Faza 2:** LOCAL ACCEPTED, cu limitări; producția nu este finalizată  
-**Status Faza 3:** LOCAL COMPLETE, cu corecții finale de acceptanță; netrimisă în producție  
-**Status Faza 3B:** LOCAL COMPLETE; review vizual final în `phase-3-final-visual-review/`  
-**Status Faza 4:** IN PROGRESS; neacceptată. Raport: `docs/vantage-lane-phase-4/06-phase-4-final-acceptance-report.md`. Reconciliere 831: `docs/vantage-lane-phase-4/07-ocr-831-document-reconciliation.md`. OCR nu este declarat finalizat. NINo rămâne 0. Faza 5 neîncepută  
+**Fază curentă:** 5 — Compliance & Activation, acceptată fără enforcement  
+**Status Faza 1:** integrată în Admin  
+**Status Faza 2:** integrată în Admin  
+**Status Faza 3:** integrată în Admin  
+**Status Faza 3B:** integrată în Admin  
+**Status Faza 4:** acceptată și integrată în Admin  
+**Status Faza 5:** acceptată la 30/12/2026, fără enforcement  
+**Faza 6:** neîncepută  
 **Checkpoint Faza 1 Admin:** `06b471a`  
 **Checkpoint Faza 2 Admin:** `049fee9`  
 **Checkpoint Faza 3 Admin:** `81c305d`  
 **Checkpoint Faza 3B Admin:** `39533e7`  
+**Checkpoint Faze 1–4 Admin:** `6cbf19d`  
+**Checkpoint Faza 5 Admin:** `d47f51d`  
+**Versiune de lucru:** `2026-12-30-v1.16`  
 **Diff Driver App Faza 1:** `24-phase-1-driver-app-diff.md`  
-**Producție:** VL NEW actualizată la 30/12/2026 pentru migrări, import OCR permis și coloane goale; fără push/deploy
+**Producție:** VL NEW actualizată la 30/12/2026 pentru migrări, import OCR permis și coloane goale. VL-DEC-005 nu cere scriere nouă în DB: `required_documents` păstrează pozele ca opționale, iar Exterior Side nu există în inventarul live.  
+**Git:** dezvoltarea se face pe următorul branch versionat, niciodată direct pe `main`. `main` este rezervat integrării versiunilor validate pentru producție. Vezi `AGENTS.md` și `docs/git-workflow.md`.
 
 ## Decizii
 
 VL-DEC-001 … VL-DEC-020: **APPROVED** la 28/12/2026. Vezi `16-business-decisions-required.md`.
 
+VL-DEC-005, corecție finală 30/12/2026: exact cele patru fotografii originale — Exterior Front, Exterior Rear, Interior Front, Interior Rear. Exterior Side nu este necesară. Contorul este 4/4. Fotografia de profil rămâne obligatorie separat.
+
 ## Faze
 
 | Fază | Status | Note |
 |---|---|---|
-| 1 Vehicle Age & Catalogue | LOCAL ACCEPTED | Limitări și dependențe deschise mai jos |
-| 2 Single Source of Truth & OCR | LOCAL ACCEPTED | Resolver unic, citiri/scrieri unificate, dry-run import |
-| 3 Document Standards & Admin | LOCAL COMPLETE | 12 scheme, review unificat, fotografii obligatorii separate de 5+4 |
-| 3B Admin usability & status | LOCAL COMPLETE | Dimensiuni de status, identity/address/optional evidence, V5C comparison |
-| 3 final acceptance | LOCAL COMPLETE | Fotografii obligatorii, By Document status, standarde `2026-12-29.phase3.v2` |
-| 4 Driver Profile & Onboarding | IN PROGRESS | Neacceptată. Raport final de lucru în `docs/vantage-lane-phase-4/06-phase-4-final-acceptance-report.md` |
-| 5 Compliance & Activation | NOT STARTED | |
+| 1 Vehicle Age & Catalogue | INTEGRATED | Până la 31/12/2026 intervalul este 2023–2026; din 01/01/2027 devine 2023–2027 |
+| 2 Single Source of Truth & OCR | INTEGRATED | Resolver unic, straturi declared / ocr_extracted / admin_confirmed / officially_verified |
+| 3 Document Standards & Admin | INTEGRATED | Scheme, review unificat, fotografii obligatorii separate de 5+4 |
+| 3B Admin usability & status | INTEGRATED | Dimensiuni de status, identity/address/optional evidence |
+| 3 final acceptance | INTEGRATED | Fotografii obligatorii, standarde `2026-12-29.phase3.v2` |
+| 4 Driver Profile & Onboarding | ACCEPTED | Reconciliere 831, NINo canonic, Driver App local nepublicat |
+| 5 Compliance & Activation | ACCEPTED WITHOUT ENFORCEMENT | SSOT flotă, coadă admin, matrice auto-approval. Enforcement neactivat |
 | 6 Job Eligibility & Dispatch | NOT STARTED | Compatibilitatea 7 Series/i7 rămâne aici, plus coordonare Cristi pentru booking ids |
 | 7 Expiry & Automation | NOT STARTED | |
 | 8 Verification & Reporting | NOT STARTED | |
@@ -37,28 +45,25 @@ VL-DEC-001 … VL-DEC-020: **APPROVED** la 28/12/2026. Vezi `16-business-decisio
 ## Dependențe deschise din Faza 1
 
 - Migrarea de vechime a vehiculelor este aplicată în producție la 30/12/2026. Până la 31/12/2026 intervalul live este 2023–2026; din 01/01/2027 devine 2023–2027.
-- Deploy Admin în producție.
-- Verificarea build-urilor native Driver App iOS/Android.
-- Enforcement centralizat de eligibilitate în Faza 6.
-- Verificarea anului și culorii V5C: review local în Faza 3; `first_registration_date` se populează doar din dovada documentului.
-- `vehicles.first_registration_date` există în producție; 42 vehicule au fost completate din V5C unde coloana era goală.
+- Deploy Admin în producție, manual din Render, după confirmarea că `main` conține versiunea validată.
+- Verificarea build-urilor native Driver App iOS/Android, separat de Admin.
+- Enforcement centralizat de eligibilitate rămâne neactivat.
 - Compatibilitatea BMW 7 Series / i7 în Faza 6.
-- Statistici EV de compliance și eligibilitate în Fazele 5–6.
-- Statisticile EV provizorii nu sunt compliance operațional verificat.
-- Producția încă folosește regula veche `year - 3`.
+- Statisticile EV de compliance și eligibilitate în Fazele 5–6, fără enforcement.
+- Producția încă folosește regula veche `year - 3` în unele căi live.
 
 ## Faza 2 — reguli
 
-| ID | Regulă | Status implementare locală |
+| ID | Regulă | Status implementare |
 |---|---|---|
-| SSOT | Un resolver de câmp la nivel de field | Implementat local |
+| SSOT | Un resolver de câmp la nivel de field | Implementat |
 | Straturi | declared / ocr_extracted / admin_confirmed / officially_verified | Păstrate |
-| OCR | Propunere neconfirmată | Nu mai este valoare operațională |
+| OCR | Propunere neconfirmată | Nu este valoare operațională |
 | Confirmări | OCR nu suprascrie confirmarea sau verificarea oficială | Resolver + import |
-| Oficial stale | Verificarea de pe o versiune anterioară nu câștigă | Resolver + SQL pregătit |
+| Oficial stale | Verificarea de pe o versiune anterioară nu câștigă | Resolver + SQL |
 | Citiri | Profile, Documents Centre, Dossier, OCR Review, compliance, TfL | Același payload operațional |
 | Scrieri | Corecțiile admin trec printr-un singur write path | `applyAdminCorrection` |
-| Import | 831 shadow, fără rescan | Dry-run local; producția neatinsă |
+| Import | 831 documente, fără rescan | Reconciliere de producție înregistrată |
 
 ## Migrări
 
@@ -66,6 +71,7 @@ VL-DEC-001 … VL-DEC-020: **APPROVED** la 28/12/2026. Vezi `16-business-decisio
 - Faza 2 aplicată în producție la 30/12/2026: `supabase/migrations/20261228180000_document_field_resolver_v1.sql`
 - Rollback Faza 2: `supabase/migrations/rollback/20261228180000_document_field_resolver_v1_rollback.sql`
 - Aplicată în producție: **da**, pentru Faza 1 și Faza 2
+- `driver_job_eligibility` rămâne absent din producție. Enforcement-ul nu este activ.
 
 ## Faza 4 — note
 
@@ -79,12 +85,21 @@ VL-DEC-001 … VL-DEC-020: **APPROVED** la 28/12/2026. Vezi `16-business-decisio
   - `supabase/migrations/20261229120000_phase4_photo_slots_and_profile_v1.sql`
   - `supabase/migrations/20261229133000_phase4_driver_declared_and_ocr_rls_v1.sql`
   - `supabase/migrations/20261229150000_phase4_national_insurance_v1.sql`
-- `drivers.middle_name` există în producție; 20 completate, 120 încă goale
-- Registru compliance: 106 rânduri create pentru adresă/DOB/postcod goale; NINo rămâne 0, neinventat
+- `drivers.middle_name` există în producție
+- Registru compliance: NINo canonic `compliance_driver_register.national_insurance_number`; valorile lipsă nu se inventează
 - Confirmarea șoferului este declared evidence; `admin_confirmed` și `officially_verified` rămân protejate
-- Stack local / Docker oprite la 30/12/2026; nu mai sunt folosite pentru această continuare
-- Faza 5 nu a început
+- Stack local / Docker oprite; nu se repornesc pentru această versiune
+- Driver App rămâne local, nepublicat
+
+## Faza 5 — note
+
+- Acceptată la 30/12/2026 fără enforcement.
+- Sursa unică de status flotă: `loadFleetDriverStatuses()`.
+- Coadă unică de lucru administrator, fără activare automată de enforcement.
+- `driver_accept_job` live nu verifică compliance Phase 5.
+- Discrepanța live 100 / 89 / 80 rămâne pentru că view-urile de producție nu folosesc încă SSOT-ul Phase 5.
+- VL-DEC-005: Exterior Side nu blochează; fotografiile și aprobările existente se păstrează.
 
 ## Producție
 
-Migrări Faza 1–4 aplicate. Reconcilierea documentelor 831 este scrisă în producție ca propuneri OCR și excepții. Confirmări 263 neschimbate. Joburile OCR au fost ignorate la cererea product owner. Niciun deploy, niciun push. OCR nu este declarat finalizat.
+Migrări Faza 1–4 aplicate. Reconcilierea documentelor 831 este scrisă în producție ca propuneri OCR și excepții. Confirmări 263 neschimbate. Faza 5 este calcul local/Admin, fără enforcement live. OCR nu se reia în această versiune.

@@ -26,7 +26,7 @@ Limite observate în audit: onboarding 12MB; guidelines Documents menționează 
 - Fără ghid vizual. VL-BR-011.
 - PCO descris ca operator licence; fără specimen licență. VL-BR-012.
 - V5C un fișier. VL-BR-009, VL-BR-010.
-- Counterpart și 4 poze obligatorii în App, opționale în DB. VL-BR-C01.
+- Counterpart opțional. Cele 4 poze originale (Front, Rear, Interior Front, Interior Rear) sunt obligatorii în App și opționale în DB. Exterior Side nu este necesară. VL-BR-C01, VL-DEC-005.
 - Permisul acoperă identity în App. VL-BR-072.
 - Fără preview document, fără quality gate.
 - HEIC redenumit. VL-BR-083.

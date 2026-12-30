@@ -313,7 +313,7 @@ function listDataCheck(input: StatusDimensionInput, dimensions: Omit<DocumentSta
 export function resolveDocumentStatusDimensions(input: StatusDimensionInput): DocumentStatusDimensions {
   const hasFile = Boolean(input.fileUrl);
   const optional = standardForDocumentType(input.documentType)?.requirement === "optional";
-  const requiredPhotograph = isRequiredPhotographType(input.documentType) || PHOTO_TYPES.has(input.documentType);
+  const requiredPhotograph = isRequiredPhotographType(input.documentType);
   const approval = approvalState(input);
   const expired = isExpired(input.expiryDate) || (input.status || "").toLowerCase() === "expired";
   const extraction = extractionStatus(input, hasFile);

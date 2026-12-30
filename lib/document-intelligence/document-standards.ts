@@ -8,18 +8,18 @@ export const REQUIRED_PHOTOGRAPH_TYPES = [
   "profile_photo",
   "vehicle_photo_exterior_front",
   "vehicle_photo_exterior_rear",
-  "vehicle_photo_exterior_side",
-  "vehicle_photo_interior",
-] as const;
-
-export const LEGACY_INTERIOR_PHOTOGRAPH_TYPES = [
   "vehicle_photo_interior_front",
   "vehicle_photo_interior_rear",
 ] as const;
 
+export const OPTIONAL_PHOTOGRAPH_TYPES = [
+  "vehicle_photo_exterior_side",
+  "vehicle_photo_interior",
+] as const;
+
 export type RequiredPhotographType = (typeof REQUIRED_PHOTOGRAPH_TYPES)[number];
-export type LegacyInteriorPhotographType = (typeof LEGACY_INTERIOR_PHOTOGRAPH_TYPES)[number];
-export type PhotographStandardType = RequiredPhotographType | LegacyInteriorPhotographType;
+export type OptionalPhotographType = (typeof OPTIONAL_PHOTOGRAPH_TYPES)[number];
+export type PhotographStandardType = RequiredPhotographType | OptionalPhotographType;
 
 export type DocumentStandardType = StructuredDocumentType | PhotographStandardType;
 
@@ -392,7 +392,10 @@ function photographStandard(input: {
     ocrTemplate: "not-applicable",
     frontendDisplay: {
       title: input.title,
-      subtitle: "Required photograph, separate from the 5+4 document counters",
+      subtitle:
+        (input.requirement ?? "mandatory") === "mandatory"
+          ? "Required photograph, separate from the 5+4 document counters"
+          : "Optional photograph kept as existing evidence",
       showAllFields: true,
       progressiveEvidence: true,
     },
@@ -429,35 +432,35 @@ export const PHOTOGRAPH_STANDARDS: Record<PhotographStandardType, DocumentStanda
     angle: "rear",
     activationRule: "VL-DEC-005: all four vehicle photographs are required, including Rear.",
   }),
-  vehicle_photo_exterior_side: photographStandard({
-    documentType: "vehicle_photo_exterior_side",
-    entity: "vehicle",
-    title: "Exterior Side Photo",
-    angle: "side",
-    activationRule: "VL-DEC-005: all four vehicle photographs are required, including Side. Interior photographs are not a side view.",
-  }),
-  vehicle_photo_interior: photographStandard({
-    documentType: "vehicle_photo_interior",
-    entity: "vehicle",
-    title: "Interior Photo",
-    angle: "interior",
-    activationRule: "VL-DEC-005: all four vehicle photographs are required, including Interior. Existing interior_front / interior_rear uploads remain interior evidence.",
-  }),
   vehicle_photo_interior_front: photographStandard({
     documentType: "vehicle_photo_interior_front",
     entity: "vehicle",
     title: "Interior Front Photo",
     angle: "interior front",
-    activationRule: "Legacy interior evidence. Satisfies the Interior slot and is never relabelled as Side.",
-    requirement: "supporting",
+    activationRule: "VL-DEC-005: all four original vehicle photographs are required, including Interior Front.",
   }),
   vehicle_photo_interior_rear: photographStandard({
     documentType: "vehicle_photo_interior_rear",
     entity: "vehicle",
     title: "Interior Rear Photo",
     angle: "interior rear",
-    activationRule: "Legacy interior evidence. Satisfies the Interior slot and is never relabelled as Side.",
-    requirement: "supporting",
+    activationRule: "VL-DEC-005: all four original vehicle photographs are required, including Interior Rear.",
+  }),
+  vehicle_photo_exterior_side: photographStandard({
+    documentType: "vehicle_photo_exterior_side",
+    entity: "vehicle",
+    title: "Exterior Side Photo",
+    angle: "side",
+    activationRule: "VL-DEC-005 correction: Exterior Side is not required. Existing Side uploads are kept and are not requested.",
+    requirement: "optional",
+  }),
+  vehicle_photo_interior: photographStandard({
+    documentType: "vehicle_photo_interior",
+    entity: "vehicle",
+    title: "Interior Photo",
+    angle: "interior",
+    activationRule: "Generic interior uploads are kept as optional evidence. Required slots remain Interior Front and Interior Rear.",
+    requirement: "optional",
   }),
 };
 
@@ -468,7 +471,7 @@ export function isRequiredPhotographType(documentType: string): documentType is 
 export function isPhotographStandardType(documentType: string): documentType is PhotographStandardType {
   return (
     isRequiredPhotographType(documentType) ||
-    (LEGACY_INTERIOR_PHOTOGRAPH_TYPES as readonly string[]).includes(documentType)
+    (OPTIONAL_PHOTOGRAPH_TYPES as readonly string[]).includes(documentType)
   );
 }
 
