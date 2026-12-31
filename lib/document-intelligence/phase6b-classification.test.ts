@@ -30,3 +30,25 @@ test("a genuine bank statement remains compatible with the bank statement slot",
   assert.equal(classifyDocumentText(text).documentType, "bank_statement");
   assert.equal(documentTypeMismatch("bank_statement", text).mismatch, false);
 });
+
+test("a UK driving licence can satisfy the proof of identity slot", () => {
+  const text = "DRIVING LICENCE DVLA 4a. 01.01.2020 4b. 01.01.2030";
+  assert.equal(documentTypeMismatch("proof_of_identity", text).mismatch, false);
+});
+
+test("a social media screenshot is not classified as a V5C", () => {
+  const text = "facebook Sponsored · Mercedes-Benz Romania STUDIO BUCHAREST";
+  assert.equal(classifyDocumentText(text).documentType, "unknown");
+  assert.equal(documentTypeMismatch("v5c_logbook", text).mismatch, true);
+});
+
+test("empty OCR text is unknown and is not classified as a driving licence", () => {
+  assert.equal(classifyDocumentText("").documentType, "unknown");
+  assert.equal(classifyDocumentText("   ").documentType, "unknown");
+});
+
+test("a bank statement slot containing a driving licence remains a wrong document", () => {
+  const text = "DRIVING LICENCE DVLA 4a. 01.01.2020 4b. 01.01.2030";
+  assert.equal(classifyDocumentText(text).documentType, "driving_licence");
+  assert.equal(documentTypeMismatch("bank_statement", text).mismatch, true);
+});

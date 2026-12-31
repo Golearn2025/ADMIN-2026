@@ -2,6 +2,9 @@ import { driverAuthorityBucket, type AuthorityBucket } from "@/lib/document-inte
 
 export type MotRule =
   | "tfl_6_months"
+  | "tfl_grant_6_months"
+  | "tfl_second_mot_complete"
+  | "tfl_first_mot_after_exemption"
   | "tfl_new_exempt"
   | "hertsmere_annual"
   | "hertsmere_6_months"
@@ -9,7 +12,8 @@ export type MotRule =
   | "castle_point_6_months"
   | "castle_point_4_months"
   | "certificate_annual"
-  | "needs_date_check";
+  | "needs_date_check"
+  | "needs_rule_review";
 
 export type MotDueInput = {
   driverAuthority?: string | null;
@@ -27,10 +31,17 @@ export type MotDueResult = {
   testDate: string | null;
   certificateExpiry: string | null;
   firstRegistrationDate: string | null;
+  licenceGrantDate: string | null;
   operatorDue: string | null;
   complianceDue: string | null;
+  exemptionUntil: string | null;
+  exemptionReason: string | null;
+  evidenceSource: string | null;
+  secondMotDue: string | null;
+  secondMotCompleted: boolean;
   exempt: boolean;
   needsDateCheck: boolean;
+  needsRuleReview: boolean;
 };
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -72,6 +83,26 @@ function intervalDue(testDate: string | null, months: number): string | null {
   return testDate ? addMonthsIso(testDate, months) : null;
 }
 
+function emptyResult(partial: Partial<MotDueResult> & Pick<MotDueResult, "authority" | "rule">): MotDueResult {
+  return {
+    testDate: null,
+    certificateExpiry: null,
+    firstRegistrationDate: null,
+    licenceGrantDate: null,
+    operatorDue: null,
+    complianceDue: null,
+    exemptionUntil: null,
+    exemptionReason: null,
+    evidenceSource: null,
+    secondMotDue: null,
+    secondMotCompleted: false,
+    exempt: false,
+    needsDateCheck: false,
+    needsRuleReview: false,
+    ...partial,
+  };
+}
+
 export function resolveMotOperatorDue(input: MotDueInput): MotDueResult {
   const today = asIsoDate(input.today) || londonToday();
   const testDate = asIsoDate(input.testDate);
@@ -84,22 +115,63 @@ export function resolveMotOperatorDue(input: MotDueInput): MotDueResult {
   let operatorDue: string | null = certificateExpiry;
   let exempt = false;
   let needsDateCheck = false;
+  let needsRuleReview = false;
+  let exemptionUntil: string | null = null;
+  let exemptionReason: string | null = null;
+  let evidenceSource: string | null = null;
+  let secondMotDue: string | null = null;
+  let secondMotCompleted = false;
 
   if (authority === "TfL") {
-    const exemptionEnds = firstRegistrationDate ? addMonthsIso(firstRegistrationDate, 12) : null;
-    if (exemptionEnds && today < exemptionEnds) {
-      rule = "tfl_new_exempt";
-      operatorDue = exemptionEnds;
-      exempt = true;
-    } else if (testDate) {
-      rule = "tfl_6_months";
-      operatorDue = addMonthsIso(testDate, 6);
-    } else {
+    exemptionUntil = firstRegistrationDate ? addMonthsIso(firstRegistrationDate, 12) : null;
+    evidenceSource = "Private Hire Vehicles (London PHV Licences) Regulations 2004, Schedule 1 paragraph 2; TfL inspection manual V20 March 2026";
+    if (!firstRegistrationDate) {
       rule = "needs_date_check";
       operatorDue = null;
       needsDateCheck = true;
+      exemptionReason = "First registration date is missing. Manufacture year is not used as first registration.";
+    } else if (exemptionUntil && today < exemptionUntil) {
+      rule = "tfl_new_exempt";
+      operatorDue = exemptionUntil;
+      exempt = true;
+      exemptionReason =
+        "London PHV: first MOT is not required while the vehicle was first registered within the 12 months ending with the evaluation date. Official sources also mention manufacture; first registration is the PHV regulatory date.";
+    } else if (!licenceGrantDate) {
+      rule = "needs_rule_review";
+      operatorDue = null;
+      needsDateCheck = true;
+      needsRuleReview = true;
+      exemptionReason =
+        "MOT is required, but the current PHV grant date is missing. Issue date and start date are not treated as grant date.";
+    } else {
+      const motRequiredAtGrant = licenceGrantDate >= exemptionUntil!;
+      if (motRequiredAtGrant) {
+        secondMotDue = addMonthsIso(licenceGrantDate, 6);
+        rule = "tfl_grant_6_months";
+        if (testDate && testDate >= secondMotDue) {
+          secondMotCompleted = true;
+          rule = "tfl_second_mot_complete";
+          operatorDue = certificateExpiry;
+        } else {
+          operatorDue = secondMotDue;
+          needsDateCheck = !testDate;
+        }
+      } else {
+        rule = "tfl_first_mot_after_exemption";
+        exemptionReason =
+          "The current licence was granted while MOT was not required. PHV licence condition 8(2) does not impose the rolling six-month MOT condition for that licence. The TfL inspection manual still requires MOT once the vehicle is more than 12 months old. Official inspection evidence or a current MOT is required before treating the vehicle as exempt or overdue.";
+        if (testDate && exemptionUntil && testDate >= exemptionUntil && certificateExpiry && today <= certificateExpiry) {
+          operatorDue = certificateExpiry;
+        } else {
+          rule = "needs_rule_review";
+          operatorDue = null;
+          needsDateCheck = true;
+          needsRuleReview = true;
+        }
+      }
     }
   } else if (authority === "Hertsmere") {
+    evidenceSource = "Hertsmere Hackney Carriage and Private Hire Licensing Policy 2025-2030, section 5.5";
     if (!firstRegistrationDate) {
       rule = "needs_date_check";
       operatorDue = null;
@@ -108,12 +180,24 @@ export function resolveMotOperatorDue(input: MotDueInput): MotDueResult {
       rule = "hertsmere_annual";
       operatorDue = intervalDue(testDate, 12) || certificateExpiry;
       needsDateCheck = !operatorDue;
+    } else if (!licenceGrantDate) {
+      rule = "needs_rule_review";
+      operatorDue = null;
+      needsDateCheck = true;
+      needsRuleReview = true;
     } else {
       rule = "hertsmere_6_months";
-      operatorDue = intervalDue(testDate, 6);
-      needsDateCheck = !operatorDue;
+      secondMotDue = addMonthsIso(licenceGrantDate, 6);
+      if (testDate && testDate >= secondMotDue) {
+        secondMotCompleted = true;
+        operatorDue = certificateExpiry;
+      } else {
+        operatorDue = secondMotDue;
+        needsDateCheck = !testDate;
+      }
     }
   } else if (authority === "Castle Point") {
+    evidenceSource = "Castle Point Hackney Carriage and Private Hire Licensing Policy 2022-2027, conditions 8.10-8.12";
     if (!firstRegistrationDate) {
       rule = "needs_date_check";
       operatorDue = null;
@@ -137,21 +221,26 @@ export function resolveMotOperatorDue(input: MotDueInput): MotDueResult {
     needsDateCheck = true;
   }
 
-  const complianceDue = exempt
-    ? operatorDue
-    : earlierIsoDate(certificateExpiry, operatorDue);
+  const complianceDue = exempt ? operatorDue : earlierIsoDate(certificateExpiry, operatorDue);
 
-  return {
+  return emptyResult({
     authority,
     rule,
     testDate,
     certificateExpiry,
     firstRegistrationDate,
+    licenceGrantDate,
     operatorDue,
     complianceDue,
+    exemptionUntil,
+    exemptionReason,
+    evidenceSource,
+    secondMotDue,
+    secondMotCompleted,
     exempt,
     needsDateCheck,
-  };
+    needsRuleReview,
+  });
 }
 
 export function bestRecordField(
@@ -162,19 +251,25 @@ export function bestRecordField(
   if (!field) return null;
   if (field.operational) return field.operational;
   const official = field.staleOfficial ? null : field.official;
-  return official || field.confirmed || field.declared || null;
+  return official || field.confirmed || field.declared || field.extracted || null;
 }
 
 export function formatMotRule(rule: MotRule | string | null | undefined): string {
   switch (rule) {
     case "tfl_6_months":
       return "TfL 6 months";
+    case "tfl_grant_6_months":
+      return "TfL second MOT 6 months from grant";
+    case "tfl_second_mot_complete":
+      return "TfL second MOT completed for this licence cycle";
+    case "tfl_first_mot_after_exemption":
+      return "TfL first MOT required after the 12-month exemption";
     case "tfl_new_exempt":
       return "TfL new vehicle exempt";
     case "hertsmere_annual":
       return "Hertsmere 12 months";
     case "hertsmere_6_months":
-      return "Hertsmere 6 months";
+      return "Hertsmere second MOT 6 months from grant";
     case "castle_point_annual":
       return "Castle Point 12 months";
     case "castle_point_6_months":
@@ -185,6 +280,8 @@ export function formatMotRule(rule: MotRule | string | null | undefined): string
       return "Certificate expiry";
     case "needs_date_check":
       return "Needs date check";
+    case "needs_rule_review":
+      return "Needs rule review";
     default:
       return "—";
   }

@@ -256,9 +256,11 @@ function supportingFromText(text: string, primary: ClassifiedDocumentType): stri
 export function classifyDocumentText(text: string): DocumentClassification {
   const source = String(text || "");
   if (
-    /vantage lane/i.test(source) &&
-    /confirm ride|select car|book a ride|premium chauffeur/i.test(source) &&
-    !/private hire|driving licence|mot test|v5c|certificate of motor insurance/i.test(source)
+    (/vantage lane/i.test(source) &&
+      /confirm ride|select car|book a ride|premium chauffeur|airport transfer|book by hour/i.test(source) &&
+      !/private hire|driving licence|mot test|v5c|certificate of motor insurance/i.test(source)) ||
+    (/airport transfer/i.test(source) && /book now|book by hour|bespoke/i.test(source) && !/v5c|registration certificate/i.test(source)) ||
+    (/facebook|sponsored ·|instagram/i.test(source) && !/v5c|registration certificate|driving licence/i.test(source))
   ) {
     return {
       likelyType: null,
@@ -414,7 +416,8 @@ export function documentTypeMismatch(
   const compatible =
     classified.documentType === expected ||
     (slotType === "pco_licence" && classified.documentType === "driver_badge") ||
-    (slotType === "insurance_certificate" && classified.documentType === "insurance_schedule");
+    (slotType === "insurance_certificate" && classified.documentType === "insurance_schedule") ||
+    (slotType === "proof_of_identity" && classified.documentType === "driving_licence");
   const slotEvidence = slotEvidencePresent(slotType, text);
 
   if ((compatible && !grantOnly && !hmrcAsBank) || (slotEvidence && !grantOnly && !badgeForVehicle && !dealerAsMot && !hmrcAsBank)) {

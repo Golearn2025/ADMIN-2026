@@ -75,7 +75,13 @@ export function parseDocumentText(
     setIfPresent(fields, "vehicle_model", fields.vehicle_model || capture(source, /model[:\s]+([A-Za-z0-9 -]+)/i));
     setIfPresent(fields, "vehicle_colour", fields.vehicle_colour || capture(source, /colou?r[:\s]+([A-Za-z]+)/i));
     setIfPresent(fields, "year_of_manufacture", capture(source, /(?:year of manufacture)[:\s]+(\d{4})/i));
-    setIfPresent(fields, "fuel_type", sanitizeFuelType(capture(source, /fuel(?: type)?[:\s]+([A-Za-z]+)/i)));
+    setIfPresent(
+      fields,
+      "fuel_type",
+      sanitizeFuelType(
+        capture(source, /(?:type of fuel|fuel(?: type)?|P\.3[:\s]+(?:type of fuel)?)\s*[:.]?\s*([A-Za-z\/ ]{3,24})/i)
+      )
+    );
     setIfPresent(
       fields,
       "vin",
@@ -128,6 +134,9 @@ function sanitizeFuelType(value: string | null) {
   if (!value) return null;
   const normalized = value.trim().toUpperCase();
   if (KNOWN_FUELS.has(normalized)) return normalized === "ELECTRIC" ? "ELECTRICITY" : normalized;
+  if (/^(?:ELEC(?:TRICITY)?|PETROL|DIESEL)(?:\s*\/\s*(?:ELEC(?:TRICITY)?|PETROL|DIESEL))+$/.test(normalized)) {
+    return normalized.replace(/\s+/g, "");
+  }
   return null;
 }
 
@@ -284,7 +293,7 @@ function applyPrivateHireDriverFields(source: string, fields: StructuredFields) 
   }
 
   setIfPresent(fields, "address", sanitizeLicenceAddress(capture(source, /(?:current address of licensee|address)[:\s]+(.+)/i)));
-  setIfPresent(fields, "issue_date", dateAfter(source, /(?:issue(?:d)?\s*date|date of issue|date of grant|commences|effect from)/i));
+  setIfPresent(fields, "issue_date", dateAfter(source, /(?:issue(?:d)?\s*date|date of issue)/i));
   setIfPresent(
     fields,
     "expiry_date",
@@ -345,9 +354,13 @@ function applyPrivateHireVehicleFields(source: string, fields: StructuredFields)
     "passenger_capacity",
     capture(source, /(?:licensed to carry|maximum permitted number of passengers(?: is)?|passenger(?:s)?|seating)\s*(?:capacity|seats?)?[:\s]+(\d+)/i)
   );
-  setIfPresent(fields, "issue_date", dateAfter(source, /(?:issue(?:d)?\s*date|date of issue|date of grant|commences|effect from)/i));
-  setIfPresent(fields, "licence_start_date", dateAfter(source, /(?:licence\s*)?start date|commences|effect from/i));
-  setIfPresent(fields, "grant_date", dateAfter(source, /(?:date of grant|granted on|grant date)/i));
+  setIfPresent(fields, "issue_date", dateAfter(source, /(?:issue(?:d)?\s*date|date of issue|licence issued)/i));
+  setIfPresent(fields, "licence_start_date", dateAfter(source, /(?:licence\s*)?start date|commences|effect from|valid from/i));
+  setIfPresent(
+    fields,
+    "grant_date",
+    dateAfter(source, /(?:date of grant|granted on|grant date|this licence is granted(?: on)?|licence granted(?: on)?)/i)
+  );
   setIfPresent(fields, "restrictions", capture(source, /(?:restrictions?|conditions?)[:\s]+(.+)/i));
   setIfPresent(
     fields,

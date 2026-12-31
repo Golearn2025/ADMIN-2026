@@ -287,6 +287,32 @@ test("V5C parser reads vehicle details and registered keeper as two separate par
   assert.equal(vehiclePage.first_registration_date, "2026-04-30");
   assert.equal(vehiclePage.vehicle_make, "BMW");
 
+  const splitUkFirstRegistration = parseDocumentText(
+    "v5c_logbook",
+    [
+      "Vehicle details",
+      "registration in the UK",
+      "[B.1]: Date of frst 05 03 2025",
+      "D.1: Make BMW",
+    ].join("\n")
+  );
+  assert.equal(splitUkFirstRegistration.first_registration_uk_date, "2025-03-05");
+  assert.equal(splitUkFirstRegistration.first_registration_date, "2025-03-05");
+
+  const garbledFirstRegistration = parseDocumentText(
+    "v5c_logbook",
+    [
+      "Vehicle details",
+      "B: Date of ret mglttion 31 05 2024",
+      "registration in the UK",
+      "(B.1]: Dte f fet 31 05 2024",
+      "D.1: Make BMW",
+      "P.3: Type of fuel ELEC/DIESEL",
+    ].join("\n")
+  );
+  assert.equal(garbledFirstRegistration.first_registration_date, "2024-05-31");
+  assert.equal(garbledFirstRegistration.fuel_type, "ELEC/DIESEL");
+
   const vehiclePageOnly = parseDocumentText(
     "v5c_logbook",
     ["D.1: Make BMW", "D.3: Model 750E", "R:", "BLACK"].join("\n")
@@ -311,7 +337,9 @@ test("licence parsers read month-name expiry dates from TfL and council certific
     "HERTSMERE\nPrivate Hire Vehicle Licence - 6404\nEXPIRY DATE: 4 January 2027\nReg: VL22 TST\nMake: Mercedes\nModel: V300\nDate of grant: 5 January 2026"
   );
   assert.equal(phv.expiry_date, "2027-01-04");
-  assert.equal(phv.issue_date, "2026-01-05");
+  assert.equal(phv.grant_date, "2026-01-05");
+  assert.equal(phv.issue_date, null);
+  assert.equal(phv.licence_start_date, null);
   assert.equal(phv.vehicle_make, "Mercedes");
 });
 

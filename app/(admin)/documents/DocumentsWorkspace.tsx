@@ -10,6 +10,7 @@ import { FleetDriverDossier } from "@/components/documents/FleetDriverDossier";
 import { UnifiedDocumentReview } from "@/components/document-review/UnifiedDocumentReview";
 import { ShadowExceptionWorkspace } from "@/components/documents/ShadowExceptionWorkspace";
 import { AdminWorkQueuesWorkspace } from "@/components/documents/AdminWorkQueuesWorkspace";
+import { FleetSsotCounters } from "@/components/compliance/FleetSsotCounters";
 import { PhotoApprovalQueue } from "@/components/documents/PhotoApprovalQueue";
 import { DriverFleetStatusPanel } from "@/components/drivers/DriverFleetStatusPanel";
 import type { DocumentComplianceRecord, DriverCompliancePayload } from "@/lib/document-intelligence/types";
@@ -324,6 +325,7 @@ export default function DocumentsWorkspace() {
   return (
     <div className="min-w-0 max-w-full space-y-4 p-4 md:p-6">
       <PageHeader title="Documents" subtitle="Driver and vehicle document review" />
+      <FleetSsotCounters />
       <div className="flex flex-wrap gap-2">
         <Button type="button" variant={view === "driver" ? "default" : "outline"} onClick={() => { setView("driver"); setPage(1); }}>
           By Driver

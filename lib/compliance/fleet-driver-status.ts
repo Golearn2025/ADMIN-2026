@@ -91,6 +91,9 @@ export type DriverFleetStatus = {
   pendingReview: boolean;
   primaryProblemDocumentId: string | null;
   primaryProblemDocumentType: string | null;
+  historicalApprovalConflict: boolean;
+  vehicleColour: string | null;
+  vehicleCategory: string | null;
   accountStatus: AccountStatusLabel;
   complianceStatus: ComplianceStatusLabel;
   jobEligibility: JobEligibilityLabel;
@@ -141,6 +144,7 @@ export type FleetStatusSummary = {
   remainingDriverItems: number;
   remainingPhotoItems: number;
   remainingOfficialItems: number;
+  systemIssues: number;
 };
 
 function text(value: unknown) {
@@ -235,10 +239,10 @@ function asDoc(row: Json, layers: Map<string, Record<string, Json>>): Operationa
       ocr: ocr.first_registration_date,
     }),
     licenceGrantDate: resolveOperationalDate({
-      official: official.grant_date || official.licence_start_date,
-      confirmed: confirmed.grant_date || confirmed.licence_start_date,
-      declared: declared.grant_date || declared.licence_start_date,
-      ocr: ocr.grant_date || ocr.licence_start_date,
+      official: official.grant_date,
+      confirmed: confirmed.grant_date,
+      declared: declared.grant_date,
+      ocr: ocr.grant_date,
     }),
     classifiedAs: ocr._classified_as || null,
     classificationMismatch: String(ocr._classification_mismatch || "") === "true",
@@ -392,6 +396,8 @@ export async function loadFleetDriverStatuses(): Promise<DriverFleetStatus[]> {
     register,
     extended,
     vehicles,
+    vehicleColors,
+    vehicleCategories,
     compliance,
     profiles,
     appVehicles,
@@ -405,7 +411,9 @@ export async function loadFleetDriverStatuses(): Promise<DriverFleetStatus[]> {
     fetchAll("document_field_sets", "document_id, driver_id, vehicle_id, document_type, layer, fields"),
     fetchAll("compliance_driver_register", "driver_id, date_of_birth, address, postcode"),
     fetchAll("driver_profile_extended", "driver_id, date_of_birth, home_address, deleted_at"),
-    fetchAll("vehicles", "id, driver_id, license_plate, make, model, year, status, deleted_at, updated_at, first_registration_date"),
+    fetchAll("vehicles", "id, driver_id, license_plate, make, model, year, status, deleted_at, updated_at, first_registration_date, color_id, category_id, allowed_categories"),
+    fetchAll("vehicle_colors", "id, name"),
+    fetchAll("vehicle_categories", "id, name"),
     fetchAll("driver_compliance_v3", "driver_id, can_receive_jobs, compliance_status"),
     fetchAll("chauffeur_profiles", "driver_id, current_status"),
     fetchAll("driver_app_vehicle", "driver_id, can_receive_jobs"),
@@ -441,6 +449,8 @@ export async function loadFleetDriverStatuses(): Promise<DriverFleetStatus[]> {
   const registerByDriver = new Map(register.map((row) => [String(row.driver_id), row]));
   const extendedByDriver = new Map(extended.filter((row) => !row.deleted_at).map((row) => [String(row.driver_id), row]));
   const complianceByDriver = new Map(compliance.map((row) => [String(row.driver_id), row]));
+  const colourById = new Map(vehicleColors.map((row) => [String(row.id), text(row.name)]));
+  const categoryById = new Map(vehicleCategories.map((row) => [String(row.id), text(row.name)]));
   const submitted = new Set(
     profiles
       .filter((row) => ["REVIEWED", "ACCEPTED"].includes(String(row.current_status || "").toUpperCase()))
@@ -580,6 +590,27 @@ export async function loadFleetDriverStatuses(): Promise<DriverFleetStatus[]> {
     let needsDriverUpload = legalUploadReasons.length > 0;
     const missingPhotoSlots = REQUIRED_VEHICLE_PHOTO_SLOTS.filter((slot) => !photoSlotSatisfiedByTypes(photoTypes, slot));
     let historical = false;
+    const reviewedMandatory = [
+      ...docsForDriver.filter(
+        (doc) =>
+          doc.file_url &&
+          (String(doc.status) === "pending" || String(doc.status) === "approved") &&
+          ([...LEGAL_DRIVER_DOCS, "proof_of_identity", "proof_of_address", "bank_statement"] as string[]).includes(String(doc.document_type))
+      ),
+      ...vdocs.filter(
+        (doc) =>
+          doc.file_url &&
+          (String(doc.status) === "pending" || String(doc.status) === "approved") &&
+          (LEGAL_VEHICLE_DOCS as readonly string[]).includes(String(doc.document_type))
+      ),
+    ];
+    for (const doc of reviewedMandatory) {
+      const documentId = String(doc.id);
+      const ocr = fieldsOf(layers.get(documentId)?.ocr_extracted);
+      const confirmed = fieldsOf(layers.get(documentId)?.admin_confirmed);
+      if (contradictions(confirmed, ocr)) historical = true;
+      if (String(ocr._classification_mismatch || "") === "true") historical = true;
+    }
     for (const doc of pendingMandatory) {
       const documentId = String(doc.id);
       const ocr = fieldsOf(layers.get(documentId)?.ocr_extracted);
@@ -808,6 +839,13 @@ export async function loadFleetDriverStatuses(): Promise<DriverFleetStatus[]> {
       vehicleYear: vehicle?.year == null ? null : Number(vehicle.year),
       vehicleMakeModel,
       vehicleRegistration: text(vehicle?.license_plate),
+      vehicleColour: vehicle
+        ? colourById.get(String(vehicle.color_id || "")) || text(ocrByVehicleType.get(`${vehicle.id}:v5c_logbook`)?.vehicle_colour) || null
+        : null,
+      vehicleCategory:
+        (vehicle && Array.isArray(vehicle.allowed_categories) ? vehicle.allowed_categories.map(String).filter(Boolean).join(", ") : null) ||
+        (vehicle ? categoryById.get(String(vehicle.category_id || "")) || null : null),
+      historicalApprovalConflict: historical,
       remainingActions,
       documentsMandatoryValid: documentSummary.documents_mandatory_valid,
       documentsMandatoryApplicable: documentSummary.documents_mandatory_applicable,
@@ -985,6 +1023,7 @@ export function summarizeFleet(statuses: DriverFleetStatus[]): FleetStatusSummar
     remainingDriverItems: statuses.reduce((sum, row) => sum + row.remainingDriverItems, 0),
     remainingPhotoItems: statuses.reduce((sum, row) => sum + row.remainingPhotoItems, 0),
     remainingOfficialItems: statuses.reduce((sum, row) => sum + row.remainingOfficialItems, 0),
+    systemIssues: count((row) => row.workQueueBucket === "System Issues"),
   };
 }
 

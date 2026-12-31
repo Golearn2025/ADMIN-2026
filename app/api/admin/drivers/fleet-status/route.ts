@@ -11,6 +11,14 @@ export async function GET(request: NextRequest) {
   if (!staff.ok) return staff.response;
   const drivers = await loadFleetDriverStatuses();
   const source = drivers[0]?.eligibilitySource || "fleet-driver-status";
+  if (request.nextUrl.searchParams.get("summary") === "1") {
+    return NextResponse.json({
+      source,
+      enforcementEnabled: false,
+      liveEligibilityUsesLegacyRules: true,
+      summary: summarizeFleet(drivers),
+    });
+  }
   const driverId = request.nextUrl.searchParams.get("driver");
   if (driverId) {
     const driver = drivers.find((row) => row.driverId === driverId) || null;

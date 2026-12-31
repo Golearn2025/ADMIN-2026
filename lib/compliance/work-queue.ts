@@ -95,6 +95,16 @@ function withDocumentQuery(path: string, row: WorkQueueHrefRow): string {
   if (row.primaryProblemDocumentId) params.set("document", row.primaryProblemDocumentId);
   if (row.primaryReasonCode) params.set("reason", row.primaryReasonCode);
   else if (row.restrictionReasons?.[0]) params.set("reason", row.restrictionReasons[0]);
+  const reason = String(row.primaryReasonCode || row.restrictionReasons?.[0] || "").toLowerCase();
+  if (reason.includes("first registration") || reason.includes("cannot be calculated")) {
+    params.set("field", "first_registration_date");
+  } else if (reason.includes("grant")) {
+    params.set("field", "grant_date");
+  } else if (reason.includes("expir")) {
+    params.set("field", "expiry_date");
+  } else if (reason.includes("hire and reward") || reason.includes("hire & reward")) {
+    params.set("field", "hire_and_reward");
+  }
   return `${base}?${params.toString()}`;
 }
 
@@ -170,6 +180,7 @@ export function compareWorkQueueRows(
     remainingOfficialItems?: number;
     activationDistance?: number;
     driverCode?: string | null;
+    workQueueBucket?: string;
   },
   right: {
     accountStatus?: string;
@@ -181,16 +192,25 @@ export function compareWorkQueueRows(
     remainingOfficialItems?: number;
     activationDistance?: number;
     driverCode?: string | null;
+    workQueueBucket?: string;
   }
 ): number {
   const liveRisk = (row: { liveCanReceiveJobs?: boolean; jobEligibility?: string }) =>
     row.liveCanReceiveJobs === true && row.jobEligibility !== "Ready" ? 0 : 1;
   const approved = (status?: string) => (status === "Approved / Active" ? 0 : 1);
-  const jobRank = (label?: string) => (label === "Ready" ? 0 : label === "Restricted" ? 1 : 2);
+  const correctionRank = (row: { remainingAdminItems?: number; remainingDriverItems?: number; workQueueBucket?: string }) => {
+    const admin = row.remainingAdminItems || 0;
+    if (admin === 1 && (row.remainingDriverItems || 0) === 0) return 1;
+    if (admin === 2 || admin === 3) return 2;
+    if (row.workQueueBucket === "Driver Action Required") return 3;
+    if (row.workQueueBucket === "Official Verification Required") return 4;
+    if (row.workQueueBucket === "System Issues") return 5;
+    return 6;
+  };
   return (
     liveRisk(left) - liveRisk(right) ||
     approved(left.accountStatus) - approved(right.accountStatus) ||
-    jobRank(left.jobEligibility) - jobRank(right.jobEligibility) ||
+    correctionRank(left) - correctionRank(right) ||
     blockingActionCount(left) - blockingActionCount(right) ||
     (left.remainingOfficialItems || 0) - (right.remainingOfficialItems || 0) ||
     (left.activationDistance || 0) - (right.activationDistance || 0) ||

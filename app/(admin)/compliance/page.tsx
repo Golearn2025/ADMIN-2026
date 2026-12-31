@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/common";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { QuickActions } from "@/components/compliance/quick-actions";
 import { EnforcementOffBanner } from "@/components/compliance/EnforcementOffBanner";
+import { FleetSsotCounters } from "@/components/compliance/FleetSsotCounters";
 import { COMPANY_LEGAL_NAME, LICENSED_VEHICLE_CAPACITY, TFL_OPERATOR_LICENCE } from "@/lib/compliance/company";
 import { formatUkDateTime } from "@/lib/utils/uk-date";
 
@@ -137,6 +138,7 @@ export default function ComplianceOverviewPage() {
           <div className="rounded-lg border border-destructive bg-destructive/10 p-4 text-sm text-destructive">{error}</div>
         )}
         <EnforcementOffBanner />
+        <FleetSsotCounters />
         <QuickActions />
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {cards.map((card) => (

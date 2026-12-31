@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { DriverOpsIdentity } from "@/components/documents/DriverOpsIdentity";
 import { UnifiedDocumentReview } from "@/components/document-review/UnifiedDocumentReview";
 import { documentLabel } from "@/lib/features/documents/document-display";
+import { documentPreviewHref } from "@/lib/document-intelligence/preview-url";
 import { DRIVER_DOCUMENT_ORDER, VEHICLE_DOCUMENT_ORDER, VEHICLE_PHOTO_ORDER } from "@/lib/features/documents/document-display";
 import type { DocumentComplianceRecord, DriverCompliancePayload } from "@/lib/document-intelligence/types";
 import type { DriverFleetStatus } from "@/lib/compliance/fleet-driver-status";
@@ -37,6 +38,31 @@ function statusLabel(record: DocumentComplianceRecord, fleet: DriverFleetStatus 
   return record.status || "Needs Review";
 }
 
+function previewFor(documents: DocumentComplianceRecord[], documentType: string) {
+  const record = documents.find((item) => item.documentType === documentType && item.documentId);
+  if (!record?.documentId) return null;
+  return documentPreviewHref({
+    entityType: record.entityType,
+    documentId: record.documentId,
+    fileUrl: record.fileUrl,
+    size: "thumb",
+  });
+}
+
+function PhotoThumb({ label, src }: { label: string; src: string | null }) {
+  return (
+    <div>
+      <p className="mb-1 text-muted-foreground">{label}</p>
+      {src ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={src} alt="" loading="lazy" className="h-20 w-full rounded object-cover" />
+      ) : (
+        <p className="text-muted-foreground">Not available</p>
+      )}
+    </div>
+  );
+}
+
 function documentGroup(documentType: string): "mandatory" | "photos" | "optional" {
   if (documentType.includes("photo")) return "photos";
   if (
@@ -61,6 +87,7 @@ export function DriverReviewWorkspace() {
   const driverId = searchParams.get("driver") || "";
   const documentId = searchParams.get("document");
   const reason = searchParams.get("reason");
+  const field = searchParams.get("field");
   const [fleet, setFleet] = useState<DriverFleetStatus | null>(null);
   const [payload, setPayload] = useState<DriverCompliancePayload | null>(null);
   const [selected, setSelected] = useState<DocumentComplianceRecord | null>(null);
@@ -223,6 +250,11 @@ export function DriverReviewWorkspace() {
           </div>
           <p className="mt-2 text-sm">Blocking reasons: {fleet.restrictionReasons.join(" · ") || "None"}</p>
           <p className="text-sm text-muted-foreground">Remaining actions: {fleet.remainingActions}</p>
+          <p className="text-sm">
+            {fleet.jobEligibility === "Ready"
+              ? "This driver is Job Ready."
+              : `Still needed for Job Ready: ${fleet.restrictionReasons.join(" · ") || "administrator review"}`}
+          </p>
           {reason ? <p className="mt-1 text-sm">Opened problem: {reason}</p> : null}
         </div>
       ) : null}
@@ -250,18 +282,35 @@ export function DriverReviewWorkspace() {
               </div>
             </div>
           ))}
-          {selected && (selected.documentType === "driving_licence" || selected.documentType === "pco_licence") ? (
-            <div className="rounded border border-border p-2 text-xs">
-              <p className="font-medium">Visual photo check</p>
-              <p className="text-muted-foreground">Compare the profile photo with the licence photograph. No automatic biometric matching is used.</p>
-              {fleet?.profilePhotoUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={fleet.profilePhotoUrl} alt="" loading="lazy" className="mt-2 h-20 w-20 rounded object-cover" />
-              ) : (
-                <p className="mt-2 text-muted-foreground">Profile photo is not available.</p>
-              )}
+          <div className="rounded border border-border p-2 text-xs">
+            <p className="font-medium">Visual identity check</p>
+            <p className="text-muted-foreground">
+              Compare the profile photograph with the driving licence, PCO and proof of identity photographs. No automatic biometric matching is used.
+            </p>
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              <PhotoThumb label="Profile" src={fleet?.profilePhotoUrl || null} />
+              <PhotoThumb
+                label="Driving licence"
+                src={previewFor(grouped, "driving_licence")}
+              />
+              <PhotoThumb label="PCO" src={previewFor(grouped, "pco_licence")} />
+              <PhotoThumb label="Proof of identity" src={previewFor(grouped, "proof_of_identity")} />
             </div>
-          ) : null}
+          </div>
+          <div className="rounded border border-border p-2 text-xs">
+            <p className="font-medium">Vehicle photographs</p>
+            <p className="text-muted-foreground">
+              {[fleet?.vehicleMakeModel, fleet?.vehicleColour, fleet?.vehicleRegistration, fleet?.vehicleYear, fleet?.vehicleCategory]
+                .filter(Boolean)
+                .join(" · ") || "Vehicle details unavailable"}
+            </p>
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              <PhotoThumb label="Exterior front" src={previewFor(grouped, "vehicle_photo_exterior_front")} />
+              <PhotoThumb label="Exterior rear" src={previewFor(grouped, "vehicle_photo_exterior_rear")} />
+              <PhotoThumb label="Interior front" src={previewFor(grouped, "vehicle_photo_interior_front")} />
+              <PhotoThumb label="Interior rear" src={previewFor(grouped, "vehicle_photo_interior_rear")} />
+            </div>
+          </div>
         </div>
         <div className="min-w-0">
           {selected && payload ? (
@@ -272,6 +321,7 @@ export function DriverReviewWorkspace() {
               vehicleRegistration={fleet?.vehicleRegistration}
               phone={fleet?.phone}
               record={selected}
+              highlightedField={field}
               queue={grouped}
               onClose={() => router.push("/documents?filter=queues")}
               onNavigate={(next) => openDocument(next)}

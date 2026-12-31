@@ -50,10 +50,15 @@ export function evaluateHireAndReward(text: string): {
     return { value: null, permittedUse: null, status: "NEEDS_REVIEW" };
   }
 
-  const excluded =
-    /does not cover[\s\S]{0,240}hire (?:and|or) reward/i.test(text) &&
-    !/hire and reward/i.test(clause);
-  if (excluded) {
+  const denied =
+    /(?:does not cover|does not include|excluding|not cover(?:ed)?|not for)[\s\S]{0,120}hire (?:and|or) reward/i.test(
+      `${clause} ${text}`
+    ) || /use for social,? domestic and pleasure purposes only/i.test(clause);
+  const allowedDespiteDenial =
+    /carriage of passengers for hire and reward/i.test(clause) ||
+    /private hire or public hire as permitted/i.test(clause) ||
+    /hire and reward by prior appointment only/i.test(clause);
+  if (denied && !allowedDespiteDenial) {
     return { value: "no", permittedUse: clause.slice(0, 280), status: "EXTRACTED" };
   }
 

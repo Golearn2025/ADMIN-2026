@@ -288,6 +288,14 @@ export function evaluateOperationalCompliance(input: OperationalDriverInput): Op
             legal: true,
             remediableInternal: false,
           });
+        } else if (mot.needsRuleReview) {
+          push(vehicleReasons, {
+            code: "mot_needs_rule_review",
+            scope: "vehicle",
+            message: mot.exemptionReason || "The MOT rule cannot be applied until the missing grant or registration evidence is confirmed.",
+            legal: true,
+            remediableInternal: false,
+          });
         } else if (mot.needsDateCheck) {
           push(vehicleReasons, {
             code: "mot_needs_date_check",

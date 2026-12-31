@@ -344,6 +344,7 @@ function attachMotOperatorDue(documents: DocumentComplianceRecord[]) {
       testDate: bestRecordField(mot, "test_date"),
       certificateExpiry: mot.declaredExpiry || bestRecordField(mot, "expiry_date"),
       firstRegistrationDate: bestRecordField(v5c, "first_registration_date"),
+      licenceGrantDate: bestRecordField(phv, "grant_date"),
     });
   }
 }

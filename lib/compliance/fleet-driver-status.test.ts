@@ -60,6 +60,9 @@ function row(overrides: Partial<DriverFleetStatus> = {}): DriverFleetStatus {
     pendingReview: false,
     primaryProblemDocumentId: "dl-1",
     primaryProblemDocumentType: "driving_licence",
+    historicalApprovalConflict: false,
+    vehicleColour: "Black",
+    vehicleCategory: "Business",
     accountStatus: "Approved / Active",
     complianceStatus: "Compliant",
     jobEligibility: "Ready",
@@ -106,7 +109,7 @@ test("work queue opens the manual legal problem before photographs", () => {
       needsPhotoUpload: true,
       restrictionReasons: ["The MOT operator due date cannot be calculated.", "Missing photographs: vehicle_photo_exterior_front."],
     }),
-    "/documents/review?driver=driver-vl-00014&reason=The+MOT+operator+due+date+cannot+be+calculated."
+    "/documents/review?driver=driver-vl-00014&reason=The+MOT+operator+due+date+cannot+be+calculated.&field=first_registration_date"
   );
   assert.equal(
     workQueueHref({
@@ -117,7 +120,7 @@ test("work queue opens the manual legal problem before photographs", () => {
       restrictionReasons: ["The MOT operator due date cannot be calculated."],
       primaryProblemDocumentId: "mot-doc-14",
     }),
-    "/documents/review?driver=driver-vl-00014&vehicle=vehicle-14&document=mot-doc-14&reason=The+MOT+operator+due+date+cannot+be+calculated."
+    "/documents/review?driver=driver-vl-00014&vehicle=vehicle-14&document=mot-doc-14&reason=The+MOT+operator+due+date+cannot+be+calculated.&field=first_registration_date"
   );
   assert.equal(
     workQueueHref({
@@ -234,7 +237,7 @@ test("Ready drivers whose only outstanding item is official verification stay ou
   );
 });
 
-test("work queue prefers Approved / Active drivers closest to Ready", () => {
+test("work queue prefers live-risk drivers, then a single administrator correction", () => {
   const ready = row({
     driverCode: "VL-00025",
     jobEligibility: "Ready",
@@ -253,7 +256,7 @@ test("work queue prefers Approved / Active drivers closest to Ready", () => {
     remainingOfficialItems: 0,
     activationDistance: 40,
   });
-  assert.ok(compareWorkQueueRows(ready, restricted) < 0);
+  assert.ok(compareWorkQueueRows(restricted, ready) < 0);
   const liveRisk = row({
     driverId: "d3",
     driverCode: "VL-00014",
@@ -274,7 +277,7 @@ test("MOT exemption opens the MOT slot even when the reason mentions first regis
       ],
       primaryProblemDocumentId: "mot-doc-04",
     }),
-    "/documents/review?driver=driver-vl-00004&vehicle=vehicle-04&document=mot-doc-04&reason=MOT+currently+not+required.+Exemption+is+confirmed+from+the+applicable+authority+rule+and+first+registration+date."
+    "/documents/review?driver=driver-vl-00004&vehicle=vehicle-04&document=mot-doc-04&reason=MOT+currently+not+required.+Exemption+is+confirmed+from+the+applicable+authority+rule+and+first+registration+date.&field=first_registration_date"
   );
 });
 

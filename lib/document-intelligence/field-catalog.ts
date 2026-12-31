@@ -67,6 +67,7 @@ export const FIELD_CATALOG: Record<StructuredDocumentType, FieldDefinition[]> = 
   v5c_logbook: [
     { key: "vehicle_registration", label: "Vehicle registration mark", kind: "text", section: "vehicle" },
     { key: "first_registration_date", label: "Date of first registration", kind: "date", section: "vehicle" },
+    { key: "first_registration_uk_date", label: "Date of first registration in the UK", kind: "date", section: "vehicle" },
     { key: "vehicle_make", label: "Make", kind: "text", section: "vehicle" },
     { key: "vehicle_model", label: "Model", kind: "text", section: "vehicle" },
     { key: "vehicle_variant", label: "Variant", kind: "text", section: "vehicle" },

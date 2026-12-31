@@ -99,17 +99,41 @@ export function applyV5cFields(source: string, fields: StructuredFields) {
       setIfPresent(fields, "vehicle_registration", plateFrom(next));
     }
 
-    if (!fields.first_registration_date) {
-      const sameLine = /(?:\[?B(?:\.1)?\]?:?\s*)?Date of f\w*\s*registration(?:\s+in the UK)?[:\s]+(.+)$/i.exec(line);
-      const fromSameLine = parseUkDate(sameLine?.[1] ?? null) || findDates(sameLine?.[1] || "")[0] || null;
-      if (fromSameLine) setIfPresent(fields, "first_registration_date", fromSameLine);
-      else if (/date of f\w*\s*registration/i.test(line) || /\[B\.1\]:\s*Date of first/i.test(line)) {
-        setIfPresent(
-          fields,
-          "first_registration_date",
-          parseUkDate(next) || findDates(`${line} ${next}`)[0] || firstDateAfter(`${line}\n${next}`, /date of first/i)
-        );
-      }
+    const previous = lines[index - 1] || "";
+    const nearby = `${previous} ${line} ${next} ${lines[index + 2] || ""}`;
+    const firstDateLabel =
+      /(?:\[?B(?:\.1)?\]?:?\s*)?(?:date|dete|deate) of f\w*/i.test(line) ||
+      /\[B\.1\]/i.test(line) ||
+      /(?:^|[\s\[\(])B(?:\.1)?[:.\s\]\}]/i.test(line) ||
+      /\[8\.1\}/i.test(line) ||
+      /date of .*(?:regist|megist|mglt|eton)/i.test(line) ||
+      /dte f|ot t|ist megiat|ret mglttion|o of frt|finst|frst/i.test(line);
+    const ukContext =
+      /\[B\.1\]/i.test(line) ||
+      /\[8\.1\}/i.test(line) ||
+      /(?:^|[\s\[\(])B\.1/i.test(line) ||
+      /in the uk/i.test(previous) ||
+      /in the uk/i.test(line) ||
+      /(?:megietration|reglitration|registration) in the uk/i.test(`${previous} ${line}`);
+    if (firstDateLabel && ukContext && !fields.first_registration_uk_date) {
+      setIfPresent(
+        fields,
+        "first_registration_uk_date",
+        parseUkDate(line.replace(/^.*?date of f\w*/i, "")) ||
+          findDates(nearby)[0] ||
+          parseUkDate(next) ||
+          null
+      );
+    }
+    if (firstDateLabel && !ukContext && !fields.first_registration_date) {
+      setIfPresent(
+        fields,
+        "first_registration_date",
+        parseUkDate(line.replace(/^.*?date of f\w*(?:\s*registration)?/i, "")) ||
+          findDates(`${line} ${next}`)[0] ||
+          parseUkDate(next) ||
+          firstDateAfter(`${line}\n${next}`, /date of f\w*/i)
+      );
     }
 
     const make =
@@ -160,6 +184,29 @@ export function applyV5cFields(source: string, fields: StructuredFields) {
   if (!fields.vehicle_registration) {
     const withoutReference = source.replace(/document reference number[\s\S]{0,40}/gi, " ");
     setIfPresent(fields, "vehicle_registration", plateFrom(withoutReference.toUpperCase()));
+  }
+
+  if (!fields.first_registration_date && fields.first_registration_uk_date) {
+    setIfPresent(fields, "first_registration_date", fields.first_registration_uk_date);
+  }
+
+  if (!fields.first_registration_date) {
+    const detailsIndex = lines.findIndex((line) => /vehicle details/i.test(line));
+    const window = detailsIndex >= 0 ? lines.slice(detailsIndex, detailsIndex + 24) : lines.slice(0, 24);
+    for (const line of window) {
+      if (!/(?:^|[\s\[\(])B(?:\.1)?|date of|dte f|frt |finst|megiat|mglt|\[8\.1/i.test(line)) continue;
+      const recovered = findDates(line)[0] || null;
+      if (!recovered) continue;
+      if (/\[B\.1\]|\[8\.1|B\.1|in the uk/i.test(line) && !fields.first_registration_uk_date) {
+        setIfPresent(fields, "first_registration_uk_date", recovered);
+      }
+      if (!fields.first_registration_date) setIfPresent(fields, "first_registration_date", recovered);
+    }
+  }
+
+  if (!fields.fuel_type) {
+    const fuel = source.match(/(?:type of fuel|fuel type|P\.3[:\s]+(?:type of fuel)?)\s*[:.]?\s*([A-Z][A-Z\/ ]{2,20})/i);
+    if (fuel?.[1]) setIfPresent(fields, "fuel_type", clean(fuel[1])?.toUpperCase() ?? null);
   }
 
   applyKeeperFromRegisteredSection(lines, fields);

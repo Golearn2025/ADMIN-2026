@@ -275,14 +275,19 @@ test("independent driver and vehicle licence templates extract labelled fields",
   assert.equal(phv.licence_number, "500869");
   assert.equal(phv.vehicle_registration?.replace(/\s+/g, ""), "VL22TST");
   assert.equal(phv.expiry_date, "2027-10-06");
+  assert.equal(phv.issue_date, "2026-10-07");
+  assert.equal(phv.grant_date, null);
 
   const hertsmerePhv = parseDocumentText("phv_licence", CALIBRATION.hertsmerePhv);
   assert.equal(hertsmerePhv.licence_number, "6509");
-  assert.equal(hertsmerePhv.issue_date, "2026-01-05");
+  assert.equal(hertsmerePhv.grant_date, "2026-01-05");
+  assert.equal(hertsmerePhv.issue_date, null);
 
   const castlePhv = parseDocumentText("phv_licence", CALIBRATION.castlePointPhv);
   assert.equal(castlePhv.licence_number, "RPH112");
   assert.equal(castlePhv.vehicle_registration, "VL22TST");
+  assert.equal(castlePhv.licence_start_date, "2026-12-19");
+  assert.equal(castlePhv.grant_date, null);
 
   const reigate = parseDocumentText("phv_licence", CALIBRATION.reigatePhv);
   assert.equal(reigate.vehicle_registration, "VL22TST");
@@ -351,6 +356,10 @@ test("MOT and insurance templates keep critical identifiers and permitted use", 
   assert.equal(nelsonHeadingMissing.hire_and_reward, "yes");
   const nelsonNo = evaluateHireAndReward(CALIBRATION.nelsonDenied);
   assert.equal(nelsonNo.value, "no");
+  const negatedHire = evaluateHireAndReward(
+    "CERTIFICATE OF MOTOR INSURANCE\nLimitations as to Use\nThis policy does not cover use for hire or reward. Hire and reward is excluded."
+  );
+  assert.equal(negatedHire.value, "no");
   const inshur = parseDocumentText("insurance_certificate", CALIBRATION.inshur);
   assert.equal(inshur.insurance_provider, "INSHUR");
   assert.equal(inshur.hire_and_reward, "yes");

@@ -108,6 +108,7 @@ export function UnifiedDocumentReview({
   vehicleRegistration,
   phone,
   record,
+  highlightedField,
   queue,
   onClose,
   onApprovedNext,
@@ -123,6 +124,7 @@ export function UnifiedDocumentReview({
   vehicleRegistration?: string | null;
   phone?: string | null;
   record: DocumentComplianceRecord;
+  highlightedField?: string | null;
   queue: DocumentComplianceRecord[];
   onClose: () => void;
   onApprovedNext?: (next: DocumentComplianceRecord | null) => void;
@@ -191,7 +193,7 @@ export function UnifiedDocumentReview({
     }
     setValues(next);
     setConfirmKeys(nextConfirm);
-    setExpanded({});
+    setExpanded(highlightedField ? { [highlightedField]: true } : {});
     setDirty(false);
     setError(null);
     setLocalNote(null);
@@ -199,7 +201,7 @@ export function UnifiedDocumentReview({
     setRejectReason("");
     setIssuesOnly(false);
     setMenuOpen(false);
-  }, [record]);
+  }, [record, highlightedField]);
 
   const visibleFields = useMemo(() => {
     const reviewFields = reviewVisibleFields(record.fields);
@@ -625,7 +627,7 @@ export function UnifiedDocumentReview({
                         const requirement = fieldRequirement(record.documentType, field.key);
                         return (
                           <Fragment key={field.key}>
-                            <tr className={`border-b border-border/60 align-top ${state === "MISMATCH" || field.conflict ? "bg-destructive/5" : ""}`}>
+                            <tr className={`border-b border-border/60 align-top ${highlightedField === field.key ? "bg-muted" : ""} ${state === "MISMATCH" || field.conflict ? "bg-destructive/5" : ""}`}>
                               <td className="py-2 pr-3 font-medium">
                                 {fieldLabel(record.documentType, field)}
                                 <div className="text-[11px] font-normal uppercase tracking-wide text-muted-foreground">

@@ -50,6 +50,9 @@ type FleetRow = {
   remainingPhotoItems?: number;
   remainingOfficialItems?: number;
   remainingActions?: number;
+  autoApprovableEligibleDocs?: boolean;
+  historicalApprovalConflict?: boolean;
+  primaryReasonCode?: string | null;
 };
 
 type Summary = {
@@ -70,6 +73,10 @@ type Summary = {
   remainingDriverItems?: number;
   remainingPhotoItems?: number;
   remainingOfficialItems?: number;
+  accountApproved?: number;
+  jobNotEligible?: number;
+  autoApprovableEligibleDocs?: number;
+  systemIssues?: number;
 };
 
 type Payload = {
@@ -93,6 +100,13 @@ export function AdminWorkQueuesWorkspace() {
   const [error, setError] = useState<string | null>(null);
   const [bucket, setBucket] = useState<WorkQueueBucket>("Admin Review Required");
   const [search, setSearch] = useState("");
+  const [authority, setAuthority] = useState("");
+  const [documentType, setDocumentType] = useState("");
+  const [jobEligibility, setJobEligibility] = useState("");
+  const [blockerCount, setBlockerCount] = useState("");
+  const [problemType, setProblemType] = useState("");
+  const [actionOwner, setActionOwner] = useState("");
+  const [historicalConflict, setHistoricalConflict] = useState("");
   const [page, setPage] = useState(1);
   const pageSize = 25;
 
@@ -140,10 +154,27 @@ export function AdminWorkQueuesWorkspace() {
   const queue = useMemo(
     () =>
       allRows.filter((row) => {
-        if (search.trim()) return fleetIdentityMatchesSearch(row, search);
-        return (row.workQueueBucket || "Admin Review Required") === bucket;
+        if (search.trim() && !fleetIdentityMatchesSearch(row, search)) return false;
+        if (!search.trim() && (row.workQueueBucket || "Admin Review Required") !== bucket) return false;
+        if (authority && ![row.driverAuthority, row.vehicleAuthority].some((value) => String(value || "").toLowerCase().includes(authority.toLowerCase()))) {
+          return false;
+        }
+        if (documentType && row.primaryProblemDocumentType !== documentType) return false;
+        if (jobEligibility && row.jobEligibility !== jobEligibility) return false;
+        if (blockerCount === "1" && (row.remainingAdminItems || 0) !== 1) return false;
+        if (blockerCount === "2-3" && !([2, 3].includes(row.remainingAdminItems || 0))) return false;
+        if (blockerCount === "4+" && (row.remainingAdminItems || 0) < 4) return false;
+        if (problemType && !(row.restrictionReasons || []).some((reason) => reason.toLowerCase().includes(problemType.toLowerCase()))) {
+          return false;
+        }
+        if (actionOwner === "admin" && row.workQueueBucket !== "Admin Review Required") return false;
+        if (actionOwner === "driver" && row.workQueueBucket !== "Driver Action Required") return false;
+        if (actionOwner === "official" && row.workQueueBucket !== "Official Verification Required") return false;
+        if (actionOwner === "system" && row.workQueueBucket !== "System Issues") return false;
+        if (historicalConflict === "yes" && row.historicalApprovalConflict !== true) return false;
+        return true;
       }),
-    [allRows, bucket, search]
+    [allRows, bucket, search, authority, documentType, jobEligibility, blockerCount, problemType, actionOwner, historicalConflict]
   );
   const pageCount = Math.max(1, Math.ceil(queue.length / pageSize));
   const rows = useMemo(() => queue.slice((page - 1) * pageSize, page * pageSize), [queue, page]);
@@ -160,20 +191,23 @@ export function AdminWorkQueuesWorkspace() {
       </div>
       <EnforcementOffBanner />
       <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-        <Stat label="Currently compliant" value={payload?.summary.currentlyCompliant} />
-        <Stat label="Job Ready" value={payload?.summary.jobReady} />
-        <Stat label="Job Restricted" value={payload?.summary.jobRestricted} />
-        <Stat label="Activation ready" value={payload?.summary.activationReady} />
-        <Stat label="Live jobs (legacy)" value={payload?.summary.liveCanReceiveJobs} />
-        <Stat label="Official verification · unique drivers" value={payload?.summary.needsOfficialVerification} />
-        <Stat label="Administrator review · unique drivers" value={payload?.summary.needsAdminIntervention} />
-        <Stat label="Driver upload · unique drivers" value={payload?.summary.needsDriverUpload} />
-        <Stat label="Official verification · remaining actions" value={payload?.summary.remainingOfficialItems} />
-        <Stat label="Administrator review · remaining actions" value={payload?.summary.remainingAdminItems} />
-        <Stat label="Driver upload · remaining actions" value={payload?.summary.remainingDriverItems} />
-        <Stat label="Photographs · remaining actions" value={payload?.summary.remainingPhotoItems} />
-        <Stat label="Photos only" value={payload?.summary.photosOnly} />
-        <Stat label="Fleet" value={payload?.summary.drivers} />
+        <Stat label="Total drivers" value={payload?.summary.drivers} unit="unique drivers" />
+        <Stat label="Approved / Active" value={payload?.summary.accountApproved} unit="unique drivers" />
+        <Stat label="Currently compliant" value={payload?.summary.currentlyCompliant} unit="unique drivers" />
+        <Stat label="Job Ready" value={payload?.summary.jobReady} unit="unique drivers" />
+        <Stat label="Job Restricted" value={payload?.summary.jobRestricted} unit="unique drivers" />
+        <Stat label="Not Eligible" value={payload?.summary.jobNotEligible} unit="unique drivers" />
+        <Stat label="Activation ready" value={payload?.summary.activationReady} unit="unique drivers" />
+        <Stat label="Live can receive jobs" value={payload?.summary.liveCanReceiveJobs} unit="unique drivers" />
+        <Stat label="Administrator review" value={payload?.summary.needsAdminIntervention} unit="unique drivers" />
+        <Stat label="Driver action required" value={payload?.summary.needsDriverUpload} unit="unique drivers" />
+        <Stat label="Official verification" value={payload?.summary.needsOfficialVerification} unit="unique drivers" />
+        <Stat label="Auto-revalidation candidates" value={payload?.summary.autoApprovableEligibleDocs} unit="unique drivers" />
+        <Stat label="System issues" value={payload?.summary.systemIssues} unit="unique drivers" />
+        <Stat label="Official verification · remaining checks" value={payload?.summary.remainingOfficialItems} unit="document checks" />
+        <Stat label="Administrator review · remaining actions" value={payload?.summary.remainingAdminItems} unit="actions" />
+        <Stat label="Driver upload · remaining actions" value={payload?.summary.remainingDriverItems} unit="actions" />
+        <Stat label="Photographs · remaining actions" value={payload?.summary.remainingPhotoItems} unit="actions" />
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {BUCKETS.map((item) => (
@@ -187,7 +221,7 @@ export function AdminWorkQueuesWorkspace() {
               setPage(1);
             }}
           >
-            {item} · exclusive drivers ({allRows.filter((row) => (row.workQueueBucket || "Admin Review Required") === item).length || (payload ? 0 : "—")})
+            {item} · exclusive drivers ({payload ? allRows.filter((row) => (row.workQueueBucket || "Admin Review Required") === item).length : "—"})
           </Button>
         ))}
         <Input
@@ -200,6 +234,13 @@ export function AdminWorkQueuesWorkspace() {
           placeholder="Search name, VL code, phone, email, registration"
           aria-label="Search work queue"
         />
+        <Input className="h-9 max-w-[10rem]" value={authority} onChange={(event) => { setAuthority(event.target.value); setPage(1); }} placeholder="Authority" aria-label="Filter by authority" />
+        <Input className="h-9 max-w-[12rem]" value={documentType} onChange={(event) => { setDocumentType(event.target.value); setPage(1); }} placeholder="Document type" aria-label="Filter by document type" />
+        <Input className="h-9 max-w-[10rem]" value={jobEligibility} onChange={(event) => { setJobEligibility(event.target.value); setPage(1); }} placeholder="Job eligibility" aria-label="Filter by job eligibility" />
+        <Input className="h-9 max-w-[8rem]" value={blockerCount} onChange={(event) => { setBlockerCount(event.target.value); setPage(1); }} placeholder="Blockers 1 / 2-3 / 4+" aria-label="Filter by blocker count" />
+        <Input className="h-9 max-w-[12rem]" value={problemType} onChange={(event) => { setProblemType(event.target.value); setPage(1); }} placeholder="Problem type" aria-label="Filter by problem type" />
+        <Input className="h-9 max-w-[10rem]" value={actionOwner} onChange={(event) => { setActionOwner(event.target.value); setPage(1); }} placeholder="Owner admin/driver/official/system" aria-label="Filter by action owner" />
+        <Input className="h-9 max-w-[12rem]" value={historicalConflict} onChange={(event) => { setHistoricalConflict(event.target.value); setPage(1); }} placeholder="Historical conflict yes" aria-label="Filter by historical approval conflict" />
       </div>
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
       {loading ? <p className="text-sm text-muted-foreground">Loading work queue…</p> : null}
@@ -274,11 +315,12 @@ export function AdminWorkQueuesWorkspace() {
   );
 }
 
-function Stat({ label, value }: { label: string; value?: number }) {
+function Stat({ label, value, unit }: { label: string; value?: number; unit?: string }) {
   return (
     <div className="rounded-lg border border-border p-3">
       <div className="text-xs uppercase tracking-wide text-muted-foreground">{label}</div>
       <div className="text-lg font-semibold">{value ?? "—"}</div>
+      {unit ? <div className="text-xs text-muted-foreground">{unit}</div> : null}
     </div>
   );
 }

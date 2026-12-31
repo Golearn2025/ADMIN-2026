@@ -11,6 +11,7 @@ import { DriverActionDialog } from "./components/DriverActionDialog";
 import { DriverLevelDialog } from "./components/DriverLevelDialog";
 import { getDriverColumns } from "./drivers.columns";
 import { EnforcementOffBanner } from "@/components/compliance/EnforcementOffBanner";
+import { FleetSsotCounters } from "@/components/compliance/FleetSsotCounters";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -345,6 +346,7 @@ export default function DriversPage() {
           <div className="px-4 pb-3 md:px-6">
             <EnforcementOffBanner />
           </div>
+          <FleetSsotCounters />
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
             <DataTableShell
               columns={columns}

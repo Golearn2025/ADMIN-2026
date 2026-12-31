@@ -30,7 +30,7 @@ function base(): OperationalDriverInput {
         year: 2024,
         plate: "AB12CDE",
         documents: [
-          { documentType: "phv_licence", status: "approved", expiryDate: "2027-01-01", fileUrl: "x", issuingAuthority: "Transport for London" },
+          { documentType: "phv_licence", status: "approved", expiryDate: "2027-01-01", fileUrl: "x", issuingAuthority: "Transport for London", licenceGrantDate: "2026-10-01" },
           { documentType: "insurance_certificate", status: "approved", expiryDate: "2027-01-01", fileUrl: "x" },
           { documentType: "mot_certificate", status: "approved", expiryDate: "2027-06-01", fileUrl: "x", testDate: "2026-10-01" },
           { documentType: "v5c_logbook", status: "approved", expiryDate: null, fileUrl: "x", firstRegistrationDate: "2024-01-10" },

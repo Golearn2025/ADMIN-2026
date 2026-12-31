@@ -95,6 +95,13 @@ export type MotOperatorDue = {
   complianceDue: string | null;
   exempt: boolean;
   needsDateCheck: boolean;
+  needsRuleReview?: boolean;
+  licenceGrantDate?: string | null;
+  exemptionUntil?: string | null;
+  exemptionReason?: string | null;
+  evidenceSource?: string | null;
+  secondMotDue?: string | null;
+  secondMotCompleted?: boolean;
 };
 
 export type DocumentComplianceRecord = {
