@@ -221,7 +221,12 @@ export function resolveMotOperatorDue(input: MotDueInput): MotDueResult {
     needsDateCheck = true;
   }
 
-  const complianceDue = exempt ? operatorDue : earlierIsoDate(certificateExpiry, operatorDue);
+  const complianceDue =
+    needsRuleReview || needsDateCheck
+      ? null
+      : exempt
+        ? operatorDue
+        : earlierIsoDate(certificateExpiry, operatorDue);
 
   return emptyResult({
     authority,

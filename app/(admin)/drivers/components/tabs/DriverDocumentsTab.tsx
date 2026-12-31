@@ -737,7 +737,7 @@ export function DriverDocumentsTab({
       identityFields: record?.fields,
       motTestDate: record?.motDue?.testDate,
       motCertificateExpiry: record?.motDue?.certificateExpiry,
-      motOperatorDue: record?.motDue?.complianceDue || record?.motDue?.operatorDue,
+      motOperatorDue: record?.motDue?.operatorDue ?? null,
       extractedAt: record?.extractedAt,
       classificationMismatch: record?.classificationMismatch,
       classifiedAs: record?.classifiedAs,

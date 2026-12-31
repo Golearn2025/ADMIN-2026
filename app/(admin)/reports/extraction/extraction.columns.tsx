@@ -81,7 +81,7 @@ function primaryNumber(row: ExtractionRow) {
 
 function primaryExpiry(row: ExtractionRow) {
   if (row.documentType === "mot_certificate") {
-    return formatUkDate(row.motComplianceDue || row.motOperatorDue || row.declared.expiry_date || row.declaredExpiry);
+    return row.motOperatorDue ? formatUkDate(row.motOperatorDue) : "Pending verification";
   }
   const value = row.declared.expiry_date || row.declaredExpiry || row.extracted.expiry_date;
   return formatUkDate(value);
@@ -195,7 +195,7 @@ export function getExtractionColumns(
       header: "MOT dates",
       cell: (row) =>
         row.documentType === "mot_certificate"
-          ? `Test ${formatUkDate(row.motTestDate)} · Cert ${formatUkDate(row.motCertificateExpiry)} · Op ${formatUkDate(row.motOperatorDue)}`
+          ? `Test ${formatUkDate(row.motTestDate)} · Cert ${formatUkDate(row.motCertificateExpiry)} · Op ${row.motOperatorDue ? formatUkDate(row.motOperatorDue) : "Pending verification"}`
           : "—",
     },
     {

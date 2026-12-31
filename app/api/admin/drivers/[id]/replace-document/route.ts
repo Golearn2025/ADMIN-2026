@@ -2,7 +2,7 @@ import {
   requireDocumentAccess,
   requireDriverDocumentScope,
 } from "@/lib/auth/document-staff";
-import { kickDocumentAutoReview } from "@/lib/document-intelligence/auto-review-runner";
+import { kickDocumentOcrWorker } from "@/lib/document-intelligence/ocr-worker";
 import { kickDocumentPreviews } from "@/lib/document-intelligence/preview-ensure";
 import { validateUploadContent } from "@/lib/document-intelligence/upload-content-validation";
 import { shouldEnqueueOcrForUpload } from "@/lib/document-intelligence/ocr-upload-trigger";
@@ -179,7 +179,7 @@ export async function POST(
     kickDocumentPreviews(publicUrl, file.type || null);
     if (shouldEnqueueOcrForUpload({ fileUrl: publicUrl, documentType })) {
       await resetOcrExtractionForReplacement(documentId);
-      kickDocumentAutoReview();
+      kickDocumentOcrWorker();
     }
     invalidateFleetDriverStatusCache();
     return NextResponse.json({ 

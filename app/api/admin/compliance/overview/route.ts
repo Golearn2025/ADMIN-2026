@@ -20,7 +20,7 @@ export async function GET() {
       .select("*")
       .eq("organization_id", staff.organizationId)
       .maybeSingle(),
-    loadFleetDriverStatuses(),
+    loadFleetDriverStatuses({ allowStale: true }),
   ]);
 
   if (overview.error) {

@@ -1,5 +1,6 @@
 import { requireDocumentStaff } from "@/lib/auth/document-staff";
 import { kickDocumentAutoReview } from "@/lib/document-intelligence/auto-review-runner";
+import { kickDocumentOcrWorker } from "@/lib/document-intelligence/ocr-worker";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { NextResponse } from "next/server";
 
@@ -29,6 +30,7 @@ export async function GET() {
 export async function POST() {
   const staff = await requireDocumentStaff();
   if (!staff.ok) return staff.response;
+  kickDocumentOcrWorker();
   kickDocumentAutoReview();
   return NextResponse.json({ queued: true });
 }

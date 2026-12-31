@@ -7,7 +7,7 @@ import {
   requireDriverDocumentScope,
   requireVehicleDocumentScope,
 } from "@/lib/auth/document-staff";
-import { kickDocumentAutoReview } from "@/lib/document-intelligence/auto-review-runner";
+import { kickDocumentOcrWorker } from "@/lib/document-intelligence/ocr-worker";
 import { kickDocumentPreviews } from "@/lib/document-intelligence/preview-ensure";
 import { validateUploadContent } from "@/lib/document-intelligence/upload-content-validation";
 import { shouldEnqueueOcrForUpload } from "@/lib/document-intelligence/ocr-upload-trigger";
@@ -190,7 +190,7 @@ export async function POST(request: NextRequest) {
       kickDocumentPreviews(fileUrl, file.type || null);
       if (shouldEnqueueOcrForUpload({ fileUrl, documentType })) {
         await resetOcrExtractionForReplacement(existingId);
-        kickDocumentAutoReview();
+        kickDocumentOcrWorker();
       }
       invalidateFleetDriverStatusCache();
       return NextResponse.json({ ok: true, id: existingId, replaced: true });
@@ -231,7 +231,7 @@ export async function POST(request: NextRequest) {
       kickDocumentPreviews(fileUrl, file.type || null);
       if (shouldEnqueueOcrForUpload({ fileUrl, documentType })) {
         await resetOcrExtractionForReplacement(existing.id);
-        kickDocumentAutoReview();
+        kickDocumentOcrWorker();
       }
       invalidateFleetDriverStatusCache();
       return NextResponse.json({ ok: true, id: existing.id, replaced: true });
@@ -272,7 +272,7 @@ export async function POST(request: NextRequest) {
     }
 
     kickDocumentPreviews(fileUrl, file.type || null);
-    if (shouldEnqueueOcrForUpload({ fileUrl, documentType })) kickDocumentAutoReview();
+    if (shouldEnqueueOcrForUpload({ fileUrl, documentType })) kickDocumentOcrWorker();
     invalidateFleetDriverStatusCache();
     return NextResponse.json({ ok: true, id: inserted.id, replaced: false });
   } catch (error) {

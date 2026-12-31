@@ -43,8 +43,8 @@ export default function VehicleRegisterPage() {
           { key: "insurance_expiry", header: "Insurance expiry", cell: (row) => formatUkDate(row.insurance_expiry as string) },
           { key: "mot_test_date", header: "MOT test", cell: (row) => formatUkDate(row.mot_test_date as string) },
           { key: "mot_certificate_expiry", header: "MOT certificate", cell: (row) => formatUkDate(row.mot_certificate_expiry as string) },
-          { key: "mot_operator_due", header: "MOT operator due", cell: (row) => formatUkDate(row.mot_operator_due as string) },
-          { key: "mot_expiry", header: "MOT compliance due", cell: (row) => formatUkDate(row.mot_expiry as string) },
+          { key: "mot_operator_due", header: "MOT operator due", cell: (row) => row.mot_operator_due ? formatUkDate(row.mot_operator_due as string) : "Pending verification" },
+          { key: "mot_expiry", header: "MOT compliance due", cell: (row) => row.mot_operator_due ? formatUkDate((row.mot_expiry as string) || (row.mot_operator_due as string)) : "Pending verification" },
           { key: "mot_rule", header: "MOT rule", cell: (row) => formatMotRule(String(row.mot_rule || "")) },
         ]}
       />

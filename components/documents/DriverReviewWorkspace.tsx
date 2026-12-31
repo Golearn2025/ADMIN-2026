@@ -181,6 +181,19 @@ export function DriverReviewWorkspace() {
     const params = new URLSearchParams(searchParams.toString());
     if (record.documentId) params.set("document", record.documentId);
     router.replace(`/documents/review?${params.toString()}`);
+    const next = grouped.find((item) => item.documentId && item.documentId !== record.documentId && item.fileUrl);
+    const href = next
+      ? documentPreviewHref({
+          entityType: next.entityType,
+          documentId: next.documentId,
+          fileUrl: next.fileUrl,
+          size: "preview",
+        })
+      : null;
+    if (href) {
+      const image = new Image();
+      image.src = href;
+    }
   }
 
   function saveAndNextProblem() {
@@ -240,14 +253,25 @@ export function DriverReviewWorkspace() {
             <p>Compliance status: {fleet.complianceStatus}</p>
             <p>Job eligibility: {fleet.jobEligibility}</p>
           </div>
-          <p className="mt-2 text-sm">Blocking reasons: {fleet.restrictionReasons.join(" · ") || "None"}</p>
-          <p className="text-sm text-muted-foreground">Remaining actions: {fleet.remainingActions}</p>
-          <p className="text-sm">
+          <div className="mt-3 rounded-md border border-border p-3 text-sm">
+            <p className="font-medium">Problem summary</p>
+            <p>Problem: {reason || fleet.restrictionReasons[0] || fleet.nextAction}</p>
+            <p>Affected document: {documentTypeParam ? documentLabel(documentTypeParam) : fleet.primaryProblemDocumentType ? documentLabel(fleet.primaryProblemDocumentType) : "Review the driver file"}</p>
+            <p>Recommended action: {fleet.nextAction}</p>
+            <p>Blocks jobs: {fleet.jobEligibility === "Ready" ? "No" : fleet.jobEligibility === "Restricted" || fleet.jobEligibility === "Not Eligible" ? "Yes" : "Needs Review"}</p>
+            <p>Action owner: {fleet.actionCategory || "Administrator decision required"}</p>
+            <p className="text-muted-foreground">Remaining actions: {fleet.remainingActions}</p>
+          </div>
+          {fleet.driverAuthority && fleet.vehicleAuthority && fleet.driverAuthority !== fleet.vehicleAuthority ? (
+            <p className="mt-2 text-sm">
+              Authority conflict: PCO {fleet.driverAuthority} · PHV {fleet.vehicleAuthority}. Compare both originals before confirming.
+            </p>
+          ) : null}
+          <p className="mt-2 text-sm" title={fleet.restrictionReasons.join(" · ")}>
             {fleet.jobEligibility === "Ready"
               ? "This driver is Job Ready."
-              : `Still needed for Job Ready: ${fleet.restrictionReasons.join(" · ") || "administrator review"}`}
+              : `Still needed for Job Ready: ${fleet.restrictionReasons[0] || "administrator review"}${fleet.restrictionReasons.length > 1 ? ` · +${fleet.restrictionReasons.length - 1} more` : ""}`}
           </p>
-          {reason ? <p className="mt-1 text-sm">Opened problem: {reason}</p> : null}
           {compare ? <p className="text-sm text-muted-foreground">Compare documents: {compare.replace(/_/g, " ")}</p> : null}
           {unmapped ? (
             <p className="mt-1 text-sm text-destructive">
@@ -297,17 +321,25 @@ export function DriverReviewWorkspace() {
           </div>
           <div className="rounded border border-border p-2 text-xs">
             <p className="font-medium">Vehicle photographs</p>
-            <p className="text-muted-foreground">
-              {[fleet?.vehicleMakeModel, fleet?.vehicleColour, fleet?.vehicleRegistration, fleet?.vehicleYear, fleet?.vehicleCategory]
-                .filter(Boolean)
-                .join(" · ") || "Vehicle details unavailable"}
-            </p>
-            <div className="mt-2 grid grid-cols-2 gap-2">
-              <PhotoThumb label="Exterior front" src={previewFor(grouped, "vehicle_photo_exterior_front")} />
-              <PhotoThumb label="Exterior rear" src={previewFor(grouped, "vehicle_photo_exterior_rear")} />
-              <PhotoThumb label="Interior front" src={previewFor(grouped, "vehicle_photo_interior_front")} />
-              <PhotoThumb label="Interior rear" src={previewFor(grouped, "vehicle_photo_interior_rear")} />
-            </div>
+            {!fleet ? (
+              <p className="text-muted-foreground">Loading vehicle photographs…</p>
+            ) : fleet.vehicleId ? (
+              <>
+                <p className="text-muted-foreground">
+                  {[fleet?.vehicleMakeModel, fleet?.vehicleColour, fleet?.vehicleRegistration, fleet?.vehicleYear, fleet?.vehicleCategory]
+                    .filter(Boolean)
+                    .join(" · ") || "Vehicle details unavailable"}
+                </p>
+                <div className="mt-2 grid grid-cols-2 gap-2">
+                  <PhotoThumb label="Exterior front" src={previewFor(grouped, "vehicle_photo_exterior_front")} />
+                  <PhotoThumb label="Exterior rear" src={previewFor(grouped, "vehicle_photo_exterior_rear")} />
+                  <PhotoThumb label="Interior front" src={previewFor(grouped, "vehicle_photo_interior_front")} />
+                  <PhotoThumb label="Interior rear" src={previewFor(grouped, "vehicle_photo_interior_rear")} />
+                </div>
+              </>
+            ) : (
+              <p className="text-muted-foreground">No vehicle is assigned. Four vehicle photographs are not required until a vehicle exists.</p>
+            )}
           </div>
         </div>
         <div className="min-w-0">
@@ -337,11 +369,13 @@ export function DriverReviewWorkspace() {
           ) : (
             !loading && <p className="text-sm text-muted-foreground">Select a document to review.</p>
           )}
-          <div className="mt-3">
-            <Button type="button" variant="outline" onClick={saveAndNextProblem}>
-              Save and next problem
-            </Button>
-          </div>
+          {!selected ? (
+            <div className="mt-3">
+              <Button type="button" variant="outline" onClick={saveAndNextProblem}>
+                Next problem
+              </Button>
+            </div>
+          ) : null}
         </div>
       </div>
     </div>

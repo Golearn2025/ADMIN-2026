@@ -46,6 +46,7 @@ export function DocumentPreview({
   const sessionKey = previewSessionKey(documentId, previewUrl);
 
   useEffect(() => {
+    const controller = new AbortController();
     setFailed(false);
     setZoom(1);
     setRotation(0);
@@ -53,6 +54,9 @@ export function DocumentPreview({
     setFullscreen(false);
     setLoadedKey(null);
     setShowOriginal(false);
+    return () => {
+      controller.abort();
+    };
   }, [sessionKey]);
 
   if (!fileUrl || !previewUrl) {

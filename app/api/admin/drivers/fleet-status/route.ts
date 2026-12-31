@@ -13,12 +13,13 @@ export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
   const driverId = params.get("driver");
   if (params.get("summary") === "1") {
-    const drivers = await loadFleetDriverStatuses();
+    const drivers = await loadFleetDriverStatuses({ allowStale: true });
     return NextResponse.json({
       source: drivers[0]?.eligibilitySource || "fleet-driver-status",
       enforcementEnabled: false,
       liveEligibilityUsesLegacyRules: true,
       summary: summarizeFleet(drivers),
+      cached: true,
     });
   }
   if (driverId) {
@@ -30,7 +31,8 @@ export async function GET(request: NextRequest) {
       driver: driver ? toIndividualDriverStatus(driver) : null,
     });
   }
-  const drivers = await loadFleetDriverStatuses();
+  const drivers = await loadFleetDriverStatuses({ allowStale: true });
+  const compactAll = params.get("all") === "1";
   return NextResponse.json(
     compactFleetApiPayload({
       source: drivers[0]?.eligibilitySource || "fleet-driver-status",
@@ -38,6 +40,7 @@ export async function GET(request: NextRequest) {
       drivers,
       page: Number(params.get("page") || "1"),
       pageSize: Number(params.get("pageSize") || "25"),
+      unpaged: compactAll,
       filters: {
         bucket: params.get("bucket") || undefined,
         search: params.get("search") || undefined,

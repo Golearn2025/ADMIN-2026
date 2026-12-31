@@ -255,15 +255,18 @@ function operationalCompliance(input: StatusDimensionInput, approval: DocumentAp
     };
   }
   if (input.documentType === "mot_certificate" && input.motDue) {
-    const due = input.motDue.complianceDue || input.motDue.operatorDue;
+    const due = input.motDue.operatorDue;
     const exempt = input.motDue.exempt ? "Exempt under current authority rule" : "Not exempt";
+    const pending = !due && (input.motDue.needsRuleReview || input.motDue.needsDateCheck);
     return {
       source: "existing_document_assessment",
       infersFromOcrCompleteness: false,
       infersFromAdministratorApproval: false,
       label: due
         ? `Existing MOT assessment · operator deadline ${due.split("-").reverse().join("/")} · ${exempt}`
-        : `Existing MOT assessment · ${exempt}`,
+        : pending
+          ? `Existing MOT assessment · operator deadline pending verification · ${exempt}`
+          : `Existing MOT assessment · ${exempt}`,
     };
   }
   if (approval === "rejected" || approval === "replacement_requested") {

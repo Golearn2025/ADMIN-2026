@@ -46,6 +46,8 @@ describe("MOT operator due dates", () => {
     assert.equal(result.rule, "needs_rule_review");
     assert.equal(result.needsRuleReview, true);
     assert.equal(result.operatorDue, null);
+    assert.equal(result.complianceDue, null);
+    assert.equal(result.certificateExpiry, "2027-07-31");
   });
 
   it("exempts a new TfL PHV until 12 months from first registration", () => {

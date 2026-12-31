@@ -11,7 +11,8 @@ test("phase 5 runner uses the matrix and can auto-approve with audit", () => {
   assert.match(runner, /evaluateDocumentAutoApproval/);
   assert.match(runner, /approveDocumentWithAudit/);
   assert.match(runner, /Auto-approved:/);
-  assert.doesNotMatch(runner, /Automatic approval is disabled/);
+  assert.match(runner, /Automatic approval is disabled/);
+  assert.match(runner, /documentAutoApprovalEnabled/);
   assert.match(approve, /document_status_logs/);
   assert.match(approve, /official_verification_unchanged/);
 });

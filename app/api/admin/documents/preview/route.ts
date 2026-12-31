@@ -1,7 +1,6 @@
 import { requireDocumentAccess } from "@/lib/auth/document-staff";
 import { createSignedDocumentUrl } from "@/lib/document-intelligence/ocr/download-document";
 import { parsePreviewSize } from "@/lib/document-intelligence/preview";
-import { ensureStoredPreviews } from "@/lib/document-intelligence/preview-ensure";
 import { getCachedSignedStoredPreviewUrl } from "@/lib/document-intelligence/preview-store";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { NextRequest, NextResponse } from "next/server";
@@ -65,11 +64,7 @@ export async function GET(request: NextRequest) {
       return redirectToSignedUrl(signedUrl);
     }
 
-    let signedPreview = await getCachedSignedStoredPreviewUrl(data.file_url, size);
-    if (!signedPreview) {
-      await ensureStoredPreviews(data.file_url, data.mime_type);
-      signedPreview = await getCachedSignedStoredPreviewUrl(data.file_url, size);
-    }
+    const signedPreview = await getCachedSignedStoredPreviewUrl(data.file_url, size);
     if (!signedPreview) {
       const signedOriginal = await createSignedDocumentUrl(data.file_url, 60);
       if (signedOriginal) return redirectToSignedUrl(signedOriginal);

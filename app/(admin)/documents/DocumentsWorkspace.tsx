@@ -323,8 +323,14 @@ export default function DocumentsWorkspace() {
   }
 
   return (
-    <div className="min-w-0 max-w-full space-y-4 p-4 md:p-6">
-      <PageHeader title="Documents" subtitle="Driver and vehicle document review" />
+    <div className="min-w-0 max-w-full space-y-2 p-3 md:p-4">
+      {view === "queues" ? (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h1 className="text-lg font-semibold">Documents / Work Queue</h1>
+        </div>
+      ) : (
+        <PageHeader title="Documents" subtitle="Work Queue and document review" />
+      )}
       {view !== "queues" ? <FleetSsotCounters /> : null}
       <div className="flex flex-wrap gap-2">
         <Button type="button" variant={view === "driver" ? "default" : "outline"} onClick={() => { setView("driver"); setPage(1); }}>

@@ -39,6 +39,7 @@ export type WorkQueueListRow = Pick<
   | "remainingActions"
   | "autoApprovableEligibleDocs"
   | "historicalApprovalConflict"
+  | "actionCategory"
 > & {
   primaryReasonCode?: string | null;
   blockingReasonCount?: number;
@@ -97,6 +98,7 @@ export function toWorkQueueListRow(row: DriverFleetStatus): WorkQueueListRow {
     remainingActions: row.remainingActions,
     autoApprovableEligibleDocs: row.autoApprovableEligibleDocs,
     historicalApprovalConflict: row.historicalApprovalConflict,
+    actionCategory: row.actionCategory,
     blockingReasonCount: row.restrictionReasons.length,
   };
 }
@@ -154,6 +156,10 @@ function matchesQuick(row: DriverFleetStatus, quick: string) {
   if (quick === "historical") return row.historicalApprovalConflict;
   if (quick === "photos") return row.needsPhotoUpload || (row.remainingPhotoItems || 0) > 0;
   if (quick === "official") return row.needsOfficialVerification;
+  if (quick === "first_registration") {
+    return reasons.includes("first registration") || reasons.includes("cannot be calculated") || reasons.includes("grant or registration");
+  }
+  if (quick === "grant_date") return reasons.includes("grant date");
   return true;
 }
 
@@ -224,6 +230,7 @@ export function compactFleetApiPayload(input: {
   page?: number;
   pageSize?: number;
   driverId?: string | null;
+  unpaged?: boolean;
 }) {
   if (input.driverId) {
     const driver = input.drivers.find((row) => row.driverId === input.driverId) || null;
@@ -239,7 +246,15 @@ export function compactFleetApiPayload(input: {
     };
   }
   const filtered = filterWorkQueueRows(input.drivers, input.filters || {});
-  const page = paginateRows(filtered, input.page || 1, input.pageSize || 25);
+  const page = input.unpaged
+    ? {
+        page: 1,
+        pageSize: filtered.length || 1,
+        total: filtered.length,
+        pageCount: 1,
+        rows: filtered,
+      }
+    : paginateRows(filtered, input.page || 1, input.pageSize || 25);
   return {
     source: input.source,
     enforcementEnabled: false,

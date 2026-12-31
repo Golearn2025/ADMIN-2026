@@ -166,7 +166,11 @@ export function keyInformation(input: {
         : fieldText(fields, "expiry_date")
           ? `Certificate ${formatUkDate(fieldText(fields, "expiry_date"))}`
           : null,
-      input.motOperatorDue ? `Operator due ${formatUkDate(input.motOperatorDue)}` : null,
+      input.motOperatorDue
+        ? `Operator due ${formatUkDate(input.motOperatorDue)}`
+        : input.motCertificateExpiry
+          ? "Operator due Pending verification"
+          : null,
     ]);
   }
   if (type === "insurance_certificate") {
@@ -217,13 +221,14 @@ export function expiryDisplay(input: {
   motCertificateExpiry?: string | null;
 }) {
   if (input.documentType === "mot_certificate") {
-    const due = input.motOperatorDue || input.expiryDate;
-    const certificate = input.motCertificateExpiry;
-    if (!due && !certificate) return "—";
+    const due = input.motOperatorDue;
+    const certificate = input.motCertificateExpiry || input.expiryDate;
+    if (!due && !certificate) return "Pending verification";
     if (due && certificate && due !== certificate) {
       return `${formatUkDate(due)} · cert ${formatUkDate(certificate)}`;
     }
-    return formatUkDate(due || certificate);
+    if (!due && certificate) return `Pending verification · cert ${formatUkDate(certificate)}`;
+    return formatUkDate(due);
   }
   if (!documentHasExpiry(input.documentType)) return "No expiry";
   return input.expiryDate ? formatUkDate(input.expiryDate) : "—";

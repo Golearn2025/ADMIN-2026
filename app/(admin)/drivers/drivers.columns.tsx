@@ -111,10 +111,11 @@ function DocumentSummaryCell({
 }) {
   const hover = useHoverAnchor();
   const tone = documentTone(driver);
-  const motNote =
-    driver.mot_operator_due &&
-    driver.mot_certificate_expiry &&
-    driver.mot_operator_due < driver.mot_certificate_expiry
+  const motNote = !driver.mot_operator_due && driver.mot_certificate_expiry
+    ? `MOT operator deadline pending verification. Certificate expiry ${formatUkDate(driver.mot_certificate_expiry)}.`
+    : driver.mot_operator_due &&
+        driver.mot_certificate_expiry &&
+        driver.mot_operator_due < driver.mot_certificate_expiry
       ? `MOT operator due ${formatUkDate(driver.mot_operator_due)}. Certificate expiry ${formatUkDate(driver.mot_certificate_expiry)}.`
       : null;
 

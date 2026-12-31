@@ -18,6 +18,7 @@ import type { DocumentComplianceRecord, FieldComparison } from "@/lib/document-i
 import { LICENCE_AUTHORITIES } from "@/lib/features/drivers/licence-authorities";
 import { documentLabel, documentHasExpiry } from "@/lib/features/documents/document-display";
 import { formatUkDate, looksLikeIsoDate, parseUkDateInput } from "@/lib/utils/uk-date";
+import { formatMotOperatorDeadline, motOperatorDeadlineReason, motRequiredAction } from "@/lib/compliance/mot-display";
 
 const REGISTRATION_KEYS = new Set(["vehicle_registration", "covered_vehicle_registrations"]);
 
@@ -49,7 +50,7 @@ function needsReviewRecord(record: DocumentComplianceRecord) {
 
 function motOperatorOverdue(record: DocumentComplianceRecord) {
   if (record.documentType !== "mot_certificate" || !record.motDue || record.motDue.exempt) return false;
-  const due = record.motDue.complianceDue || record.motDue.operatorDue;
+  const due = record.motDue.operatorDue;
   if (!due) return false;
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
   return due < today;
@@ -75,7 +76,7 @@ function documentReviewProblem(record: DocumentComplianceRecord, fleetProblem?: 
   if (fleetProblemMatchesDocument(fleetProblem || null, record.documentType) && fleetProblem) return fleetProblem;
   if (record.classificationMismatch) return "Wrong document uploaded.";
   if (motOperatorOverdue(record)) {
-    const due = record.motDue?.complianceDue || record.motDue?.operatorDue;
+    const due = record.motDue?.operatorDue;
     return `MOT is overdue under the operator rule since ${due ? due.split("-").reverse().join("/") : "the operator due date"}.`;
   }
   return record.statusDimensions?.listDataCheck || record.autoReviewReason || "Review the compared values.";
@@ -90,7 +91,13 @@ function documentReviewBlocksJobs(record: DocumentComplianceRecord, fleetProblem
   ) {
     return false;
   }
+  if (fleetJobEligibility && fleetJobEligibility !== "Ready") {
+    return true;
+  }
   if (fleetProblemMatchesDocument(fleetProblem || null, record.documentType) && fleetJobEligibility && fleetJobEligibility !== "Ready") {
+    return true;
+  }
+  if (record.documentType === "mot_certificate" && (record.motDue?.needsRuleReview || record.motDue?.needsDateCheck)) {
     return true;
   }
   if (record.documentType === "mot_certificate" && record.motDue?.exempt) return false;
@@ -382,13 +389,17 @@ export function UnifiedDocumentReview({
             <p className="text-xs text-muted-foreground">
               Administrator action: {documentReviewBlocksJobs(record, fleetProblem, fleetJobEligibility)
                 ? record.documentType === "v5c_logbook" && String(fleetProblem || "").toLowerCase().includes("cannot be calculated")
-                  ? "This problem blocks jobs. Confirm the first registration date from the existing V5C original if it is readable. Request a replacement only if the date is missing from the original."
-                  : "This problem blocks jobs. Confirm the compared values, then request a replacement or keep the driver restricted."
+                  ? "Confirm or correct the first registration date from the existing V5C original. Request a replacement only if the date is missing from the original."
+                  : record.documentType === "mot_certificate" && (record.motDue?.needsRuleReview || record.motDue?.needsDateCheck)
+                    ? `${motRequiredAction(record.motDue) || "Review the missing MOT evidence"}. Confirm the compared values from the original documents.`
+                    : "Confirm or correct the compared values, then request a replacement or keep the driver restricted."
                 : record.documentType === "bank_statement" && String(fleetProblem || "").toLowerCase().includes("classification")
                   ? "Review the original visually. An HMRC National Insurance letter is not a bank statement. Do not save a National Insurance number from OCR."
-                  : record.status === "approved"
-                    ? "No approval action is required unless a compared value is wrong."
-                    : "Confirm or correct the compared values, then approve or reject."}
+                  : record.classificationMismatch || record.fields.some((field) => field.matchStatus === "mismatch")
+                    ? "Resolve the compared mismatch. Confirm or correct the value from the original document."
+                    : record.status === "approved"
+                      ? "Correct a compared value only if the original document shows a different operational value."
+                      : "Confirm or correct the compared values, then approve or reject."}
             </p>
             <p className="text-xs text-muted-foreground">
               Blocks jobs: {(blocksJobs ?? documentReviewBlocksJobs(record, fleetProblem, fleetJobEligibility)) ? "Yes" : "No"}
@@ -485,24 +496,52 @@ export function UnifiedDocumentReview({
                 ) : null}
                 {record.documentType === "mot_certificate" ? (
                   <div className="rounded-md border border-border p-3 text-sm">
-                    <p>Certificate expiry: {record.declaredExpiry ? formatUkDate(record.declaredExpiry) : "—"}</p>
-                    <p>
-                      Effective operator deadline:{" "}
-                      {record.motDue?.complianceDue
-                        ? formatUkDate(record.motDue.complianceDue)
-                        : record.motDue?.operatorDue
-                          ? formatUkDate(record.motDue.operatorDue)
-                          : "—"}
-                    </p>
+                    <p>Certificate expiry: {record.motDue?.certificateExpiry ? formatUkDate(record.motDue.certificateExpiry) : record.declaredExpiry ? formatUkDate(record.declaredExpiry) : "—"}</p>
                     <p>Licensing authority: {record.motDue?.authority || "—"}</p>
+                    <p>Operator MOT deadline: {formatMotOperatorDeadline(record.motDue)}</p>
+                    {motOperatorDeadlineReason(record.motDue) ? (
+                      <p>Reason: {motOperatorDeadlineReason(record.motDue)}</p>
+                    ) : null}
+                    {motRequiredAction(record.motDue) ? (
+                      <p>
+                        Required action: {motRequiredAction(record.motDue)}
+                        {record.motDue?.needsRuleReview ? (
+                          <>
+                            {" · "}
+                            <button
+                              type="button"
+                              className="underline"
+                              onClick={() => {
+                                const phv = queue.find((item) => item.documentType === "phv_licence");
+                                if (phv) onNavigate?.(phv);
+                              }}
+                            >
+                              Open PHV grant date
+                            </button>
+                          </>
+                        ) : null}
+                        {record.motDue?.needsDateCheck && !record.motDue.firstRegistrationDate ? (
+                          <>
+                            {" · "}
+                            <button
+                              type="button"
+                              className="underline"
+                              onClick={() => {
+                                const v5c = queue.find((item) => item.documentType === "v5c_logbook");
+                                if (v5c) onNavigate?.(v5c);
+                              }}
+                            >
+                              Open V5C first registration
+                            </button>
+                          </>
+                        ) : null}
+                      </p>
+                    ) : null}
+                    <p>Job impact: {(blocksJobs ?? documentReviewBlocksJobs(record, fleetProblem, fleetJobEligibility)) ? "Restricted" : "Does not block jobs"}</p>
                     <p>Exemption: {record.motDue?.exempt ? "MOT currently not required" : "Not exempt"}</p>
                     {record.motDue?.exempt ? (
-                      <p>Exemption reason: TfL new vehicle until 12 months from first registration.</p>
+                      <p>Exemption reason: {record.motDue.exemptionReason || "New vehicle until 12 months from first registration."}</p>
                     ) : null}
-                    <p>
-                      Next MOT review / due date:{" "}
-                      {record.motDue?.operatorDue ? formatUkDate(record.motDue.operatorDue) : "—"}
-                    </p>
                     <p className="text-xs text-muted-foreground">MOT rule: {record.motDue?.rule || "Existing authority rule"}</p>
                     {record.classificationMismatch && record.motDue?.exempt ? (
                       <p>The file in this slot is not an MOT certificate and remains in the audit trail. It does not block eligibility while the exemption is confirmed.</p>

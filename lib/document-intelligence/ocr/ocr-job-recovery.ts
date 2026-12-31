@@ -1,6 +1,12 @@
 export const OCR_JOB_TIMEOUT_MS = 4 * 60 * 1000;
 export const OCR_STALE_AFTER_MS = 15 * 60 * 1000;
+export const OCR_HEARTBEAT_MS = 30 * 1000;
 export const OCR_MAX_ATTEMPTS = 3;
+
+export function ocrRetryBackoffMs(attempt: number | null | undefined) {
+  const safeAttempt = Math.max(1, Number(attempt) || 1);
+  return Math.min(15 * 60 * 1000, 30 * 1000 * 2 ** (safeAttempt - 1));
+}
 
 export function isStaleOcrJob(updatedAt: string | null | undefined, now = Date.now()) {
   if (!updatedAt) return true;
@@ -126,4 +132,69 @@ export async function closeStaleOcrJobsWithoutRescan(
     });
   }
   return closed;
+}
+
+/**
+ * Closes processing jobs whose lease expired. Does not rescan and does not
+ * retry historical failed jobs. A job with a recent heartbeat is left alone.
+ */
+export async function closeStaleProcessingOcrJobs(
+  supabase: {
+    from: (table: string) => any;
+  },
+  now = new Date()
+) {
+  const staleBefore = new Date(now.getTime() - OCR_STALE_AFTER_MS).toISOString();
+  const { data, error } = await supabase
+    .from("document_ocr_jobs")
+    .select("id, document_id, attempt, updated_at, status")
+    .eq("status", "processing")
+    .lt("updated_at", staleBefore);
+  if (error) throw new Error(error.message);
+
+  const closed: Array<{ id: string; documentId: string; status: "completed" | "failed" }> = [];
+  for (const job of data || []) {
+    const { data: ocr, error: ocrError } = await supabase
+      .from("document_field_sets")
+      .select("id")
+      .eq("document_id", job.document_id)
+      .eq("layer", "ocr_extracted")
+      .maybeSingle();
+    if (ocrError) throw new Error(ocrError.message);
+    const hasOcr = Boolean(ocr?.id);
+    const permanent = !canRetryOcrJob(job.attempt);
+    const { error: updateError } = await supabase
+      .from("document_ocr_jobs")
+      .update({
+        status: hasOcr ? "completed" : "failed",
+        error_message: hasOcr
+          ? "Closed stale duplicate processing job; OCR extraction already stored"
+          : permanent
+            ? "OCR job reached the retry limit after a stale processing lease"
+            : "OCR job timed out while processing",
+        updated_at: now.toISOString(),
+      })
+      .eq("id", job.id)
+      .eq("status", "processing")
+      .lt("updated_at", staleBefore);
+    if (updateError) throw new Error(updateError.message);
+    closed.push({
+      id: job.id,
+      documentId: job.document_id,
+      status: hasOcr ? "completed" : "failed",
+    });
+  }
+  return closed;
+}
+
+export async function heartbeatOcrJob(
+  supabase: { from: (table: string) => any },
+  jobId: string
+) {
+  const { error } = await supabase
+    .from("document_ocr_jobs")
+    .update({ updated_at: new Date().toISOString() })
+    .eq("id", jobId)
+    .eq("status", "processing");
+  if (error) throw new Error(error.message);
 }

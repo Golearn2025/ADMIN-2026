@@ -75,7 +75,7 @@ export function ExtractionReviewPanel({
           </p>
           {record.motDue && (
             <p className="text-sm text-muted-foreground">
-              Test {formatUkDate(record.motDue.testDate)} · Certificate {formatUkDate(record.motDue.certificateExpiry)} · Operator due {formatUkDate(record.motDue.operatorDue)} · Compliance due {formatUkDate(record.motDue.complianceDue)} · {formatMotRule(record.motDue.rule)}
+              Test {formatUkDate(record.motDue.testDate)} · Certificate {formatUkDate(record.motDue.certificateExpiry)} · Operator due {record.motDue.operatorDue ? formatUkDate(record.motDue.operatorDue) : "Pending verification"} · {formatMotRule(record.motDue.rule)}
             </p>
           )}
         </div>

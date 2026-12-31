@@ -240,7 +240,7 @@ export async function GET(request: NextRequest) {
         row.vehicle_id as string,
         {
           exempt: row.mot_exempt === true,
-          due: (row.mot_operator_due || row.mot_certificate_expiry || row.mot_expiry || null) as string | null,
+          due: (row.mot_operator_due || null) as string | null,
           operatorDue: (row.mot_operator_due || null) as string | null,
           certificateExpiry: (row.mot_certificate_expiry || row.mot_expiry || null) as string | null,
         },
@@ -282,7 +282,7 @@ export async function GET(request: NextRequest) {
       ocrByDriver.set(row.driver_id, (ocrByDriver.get(row.driver_id) || 0) + 1);
     }
 
-    const fleetStatuses = await loadFleetDriverStatuses();
+    const fleetStatuses = await loadFleetDriverStatuses({ allowStale: true });
     const fleetByDriver = new Map(fleetStatuses.map((row) => [row.driverId, row]));
 
     const enriched = drivers.map((driver) => {

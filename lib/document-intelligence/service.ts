@@ -11,7 +11,8 @@ import {
   omitMotTestNumber,
 } from "./field-catalog";
 import { createOcrProvider } from "./ocr/provider";
-import { canRetryOcrJob, isStaleOcrJob, nextOcrAttempt } from "./ocr/ocr-job-recovery";
+import { canRetryOcrJob, heartbeatOcrJob, isStaleOcrJob, nextOcrAttempt, OCR_HEARTBEAT_MS } from "./ocr/ocr-job-recovery";
+import { documentExtractionEnabled, documentOcrEnabled } from "./document-pipeline-flags";
 import {
   getDriverOperatorRow,
   insertDvlaCheck,
@@ -1176,6 +1177,9 @@ export async function scanDocumentOcr(
     documentType: string;
   }
 ) {
+  if (!documentOcrEnabled() || !documentExtractionEnabled()) {
+    throw new Error("Document OCR is disabled");
+  }
   if (input.entityType === "operator_licence" || !input.documentId) {
     throw new Error("This record has no uploaded file to scan");
   }
@@ -1223,6 +1227,12 @@ export async function scanDocumentOcr(
     attempt,
     error_message: null,
   });
+
+  const heartbeat = setInterval(() => {
+    void heartbeatOcrJob(supabase, job.id).catch((error) => {
+      console.error("[document-ocr-heartbeat]", error instanceof Error ? error.message : error);
+    });
+  }, OCR_HEARTBEAT_MS);
 
   try {
     const recognized = await withHeavyWorkSlot(async () => {
@@ -1339,20 +1349,23 @@ export async function scanDocumentOcr(
     });
 
     try {
-      const { reviewScannedDocument, rememberAutoReviewReason } = await import("./auto-review-runner");
-      const decision = await reviewScannedDocument(supabase, {
-        driverId: input.driverId,
-        actorId: input.actorId,
-        entityType: input.entityType,
-        documentId: input.documentId,
-        documentType: input.documentType,
-      });
-      await rememberAutoReviewReason(
-        supabase,
-        input.documentId,
-        input.entityType,
-        decision.reason
-      );
+      const { documentAutoApprovalEnabled } = await import("./document-pipeline-flags");
+      if (documentAutoApprovalEnabled()) {
+        const { reviewScannedDocument, rememberAutoReviewReason } = await import("./auto-review-runner");
+        const decision = await reviewScannedDocument(supabase, {
+          driverId: input.driverId,
+          actorId: input.actorId,
+          entityType: input.entityType,
+          documentId: input.documentId,
+          documentType: input.documentType,
+        });
+        await rememberAutoReviewReason(
+          supabase,
+          input.documentId,
+          input.entityType,
+          decision.reason
+        );
+      }
     } catch (reviewError) {
       console.error(
         "[document-auto-review]",
@@ -1367,6 +1380,8 @@ export async function scanDocumentOcr(
       });
     }
     throw error;
+  } finally {
+    clearInterval(heartbeat);
   }
 
   return getDriverCompliancePayload(supabase, input.driverId);
@@ -1918,7 +1933,7 @@ export async function getOrgOcrExtractionReport(supabase: any, organizationId: s
         confidence: record.ocrConfidence,
         fileUrl: record.fileUrl,
         mimeType: record.mimeType,
-        declaredExpiry: record.motDue?.complianceDue || record.declaredExpiry,
+        declaredExpiry: record.declaredExpiry,
         expiryState: record.motDue
           ? record.motDue.exempt
             ? "valid"
@@ -1929,7 +1944,10 @@ export async function getOrgOcrExtractionReport(supabase: any, organizationId: s
         motTestDate: record.motDue?.testDate ?? null,
         motCertificateExpiry: record.motDue?.certificateExpiry ?? null,
         motOperatorDue: record.motDue?.operatorDue ?? null,
-        motComplianceDue: record.motDue?.complianceDue ?? null,
+        motComplianceDue:
+          record.motDue?.needsRuleReview || record.motDue?.needsDateCheck
+            ? record.motDue?.operatorDue ?? null
+            : record.motDue?.complianceDue ?? null,
         motRule: record.motDue?.rule ?? null,
         extracted,
         declared,

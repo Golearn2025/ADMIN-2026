@@ -104,6 +104,13 @@ export type DriverFleetStatus = {
   driverAuthority: string | null;
   vehicleAuthority: string | null;
   workQueueBucket: WorkQueueBucket;
+  actionCategory:
+    | "Administrator decision required"
+    | "Driver upload required"
+    | "Official verification required"
+    | "Technical/OCR issue"
+    | "Informational only"
+    | "No action required";
   eligibilitySource: "admin_fleet_eligibility_v1" | "admin-typescript";
 };
 
@@ -148,6 +155,12 @@ export type FleetStatusSummary = {
   remainingPhotoItems: number;
   remainingOfficialItems: number;
   systemIssues: number;
+  administratorDecisionRequired: number;
+  driverUploadRequired: number;
+  officialVerificationRequired: number;
+  technicalOcrIssue: number;
+  informationalOnly: number;
+  noActionRequired: number;
 };
 
 function text(value: unknown) {
@@ -366,13 +379,30 @@ function contradictions(confirmed: StructuredFields, ocr: StructuredFields) {
 let fleetStatusCache: { at: number; orgKey: string; rows: DriverFleetStatus[] } | null = null;
 let fleetStatusInflight: Promise<DriverFleetStatus[]> | null = null;
 const FLEET_STATUS_CACHE_MS = 60_000;
+const FLEET_STATUS_STALE_MS = 5 * 60_000;
 
 function fleetCacheKey() {
   return String(process.env.ADMIN_ORGANIZATION_ID || "admin");
 }
 
 export function invalidateFleetDriverStatusCache() {
-  fleetStatusCache = null;
+  if (fleetStatusCache) fleetStatusCache.at = 0;
+}
+
+export function invalidateDriverFleetStatus(driverId: string) {
+  if (!fleetStatusCache) return;
+  fleetStatusCache = {
+    ...fleetStatusCache,
+    at: 0,
+    rows: fleetStatusCache.rows.filter((row) => row.driverId !== driverId),
+  };
+}
+
+function patchFleetCacheRow(row: DriverFleetStatus) {
+  if (!fleetStatusCache) return;
+  const index = fleetStatusCache.rows.findIndex((item) => item.driverId === row.driverId);
+  if (index >= 0) fleetStatusCache.rows[index] = row;
+  else fleetStatusCache.rows.push(row);
 }
 
 function isInvalidComplianceFailure(reasons: Array<{ code: string; scope: string; legal: boolean }>) {
@@ -431,8 +461,35 @@ function workQueueBucketFor(input: {
   if (input.needsOfficialVerification || input.nextAction === "Complete official verification") {
     return "Official Verification Required";
   }
-  if (input.nextAction === "No administrator action") return "No Action Required";
-  return "Admin Review Required";
+  if (input.nextAction === "No administrator action" || input.nextAction === "Ready to activate") {
+    return "No Action Required";
+  }
+  if (input.nextAction === "Complete internal activation requirements") return "No Action Required";
+  return "No Action Required";
+}
+
+function actionCategoryFor(input: {
+  workQueueBucket: WorkQueueBucket;
+  pendingReview: boolean;
+  needsAdminIntervention: boolean;
+  needsDriverUpload: boolean;
+  needsPhotoUpload: boolean;
+  needsOfficialVerification: boolean;
+  systemIssue: boolean;
+  nextAction: string;
+}): DriverFleetStatus["actionCategory"] {
+  if (input.systemIssue) return "Technical/OCR issue";
+  if (input.needsAdminIntervention || input.pendingReview || input.workQueueBucket === "Admin Review Required") {
+    return "Administrator decision required";
+  }
+  if (input.needsDriverUpload || input.needsPhotoUpload || input.workQueueBucket === "Driver Action Required") {
+    return "Driver upload required";
+  }
+  if (input.needsOfficialVerification || input.workQueueBucket === "Official Verification Required") {
+    return "Official verification required";
+  }
+  if (input.nextAction === "Complete internal activation requirements") return "Informational only";
+  return "No action required";
 }
 
 type SqlFleetRow = {
@@ -487,9 +544,28 @@ async function loadSqlDriverEligibility(driverId: string): Promise<SqlFleetRow |
   };
 }
 
-export async function loadFleetDriverStatuses(): Promise<DriverFleetStatus[]> {
+export async function loadFleetDriverStatuses(options?: { allowStale?: boolean }): Promise<DriverFleetStatus[]> {
   const orgKey = fleetCacheKey();
-  if (fleetStatusCache && fleetStatusCache.orgKey === orgKey && Date.now() - fleetStatusCache.at < FLEET_STATUS_CACHE_MS) {
+  const age = fleetStatusCache && fleetStatusCache.orgKey === orgKey ? Date.now() - fleetStatusCache.at : Number.POSITIVE_INFINITY;
+  if (fleetStatusCache && fleetStatusCache.orgKey === orgKey && age < FLEET_STATUS_CACHE_MS) {
+    return fleetStatusCache.rows;
+  }
+  if (
+    options?.allowStale &&
+    fleetStatusCache &&
+    fleetStatusCache.orgKey === orgKey &&
+    age < FLEET_STATUS_STALE_MS
+  ) {
+    if (!fleetStatusInflight) {
+      fleetStatusInflight = computeFleetDriverStatuses()
+        .then((rows) => {
+          fleetStatusCache = { at: Date.now(), orgKey, rows };
+          return rows;
+        })
+        .finally(() => {
+          fleetStatusInflight = null;
+        });
+    }
     return fleetStatusCache.rows;
   }
   if (fleetStatusInflight) return fleetStatusInflight;
@@ -718,7 +794,10 @@ async function computeFleetDriverStatuses(scopeDriverId?: string): Promise<Drive
           reason.code === "no_vehicle")
     );
     let needsDriverUpload = legalUploadReasons.length > 0;
-    const missingPhotoSlots = REQUIRED_VEHICLE_PHOTO_SLOTS.filter((slot) => !photoSlotSatisfiedByTypes(photoTypes, slot));
+    const missingPhotoSlots =
+      driverVehicles.length === 0
+        ? []
+        : REQUIRED_VEHICLE_PHOTO_SLOTS.filter((slot) => !photoSlotSatisfiedByTypes(photoTypes, slot));
     let historical = false;
     const reviewedMandatory = [
       ...docsForDriver.filter(
@@ -884,8 +963,8 @@ async function computeFleetDriverStatuses(scopeDriverId?: string): Promise<Drive
     } else if (evaluated.currentlyCompliant && accountApproved && missingPhotoSlots.length > 0) {
       nextAction = "Driver must upload missing photographs";
       activationDistance = 25 + missingPhotoSlots.length;
-    } else if (autoApprovableEligibleDocs && pendingMandatory.length > 0 && accountApproved) {
-      nextAction = "Auto-review remaining eligible documents";
+    } else if (pendingMandatory.length > 0 && accountApproved) {
+      nextAction = "Administrator review";
       activationDistance = 30 + pendingMandatory.length;
     } else if (needsAdminIntervention || (!accountApproved && evaluated.currentlyCompliant)) {
       nextAction = !accountApproved && evaluated.currentlyCompliant ? "Approve driver account" : "Administrator review";
@@ -1058,6 +1137,29 @@ async function computeFleetDriverStatuses(scopeDriverId?: string): Promise<Drive
         remainingDriverItems,
         remainingPhotoItems,
       }),
+      actionCategory: actionCategoryFor({
+        workQueueBucket: workQueueBucketFor({
+          nextAction,
+          needsAdminIntervention,
+          needsDriverUpload,
+          needsPhotoUpload: missingPhotoSlots.length > 0,
+          needsOfficialVerification,
+          pendingReview,
+          systemIssue,
+          jobEligibility: unified.jobEligibility,
+          currentlyCompliant: evaluated.currentlyCompliant,
+          remainingAdminItems,
+          remainingDriverItems,
+          remainingPhotoItems,
+        }),
+        pendingReview,
+        needsAdminIntervention,
+        needsDriverUpload,
+        needsPhotoUpload: missingPhotoSlots.length > 0,
+        needsOfficialVerification,
+        systemIssue,
+        nextAction,
+      }),
       eligibilitySource: "admin-typescript",
     });
   }
@@ -1118,23 +1220,34 @@ async function computeFleetDriverStatuses(scopeDriverId?: string): Promise<Drive
       driverDocs: docsByDriver.get(row.driverId) || [],
       vehicleDocs: overlayVehicleDocs,
     });
+    const workQueueBucket = workQueueBucketFor({
+      nextAction: next.nextAction,
+      needsAdminIntervention: next.needsAdminIntervention,
+      needsDriverUpload: next.needsDriverUpload,
+      needsPhotoUpload: next.needsPhotoUpload,
+      needsOfficialVerification: next.needsOfficialVerification,
+      pendingReview: next.pendingReview,
+      systemIssue: next.workQueueBucket === "System Issues",
+      jobEligibility: next.jobEligibility,
+      currentlyCompliant: next.currentlyCompliant,
+      remainingAdminItems: next.remainingAdminItems,
+      remainingDriverItems: next.remainingDriverItems,
+      remainingPhotoItems: next.remainingPhotoItems,
+    });
     return {
       ...next,
       primaryProblemDocumentId: primary.documentId || next.primaryProblemDocumentId,
       primaryProblemDocumentType: primary.documentType || next.primaryProblemDocumentType,
-      workQueueBucket: workQueueBucketFor({
-        nextAction: next.nextAction,
+      workQueueBucket,
+      actionCategory: actionCategoryFor({
+        workQueueBucket,
+        pendingReview: next.pendingReview,
         needsAdminIntervention: next.needsAdminIntervention,
         needsDriverUpload: next.needsDriverUpload,
         needsPhotoUpload: next.needsPhotoUpload,
         needsOfficialVerification: next.needsOfficialVerification,
-        pendingReview: next.pendingReview,
         systemIssue: next.workQueueBucket === "System Issues",
-        jobEligibility: next.jobEligibility,
-        currentlyCompliant: next.currentlyCompliant,
-        remainingAdminItems: next.remainingAdminItems,
-        remainingDriverItems: next.remainingDriverItems,
-        remainingPhotoItems: next.remainingPhotoItems,
+        nextAction: next.nextAction,
       }),
     };
   });
@@ -1178,14 +1291,18 @@ export function summarizeFleet(statuses: DriverFleetStatus[]): FleetStatusSummar
     remainingPhotoItems: statuses.reduce((sum, row) => sum + row.remainingPhotoItems, 0),
     remainingOfficialItems: statuses.reduce((sum, row) => sum + row.remainingOfficialItems, 0),
     systemIssues: count((row) => row.workQueueBucket === "System Issues"),
+    administratorDecisionRequired: count((row) => row.actionCategory === "Administrator decision required"),
+    driverUploadRequired: count((row) => row.actionCategory === "Driver upload required"),
+    officialVerificationRequired: count((row) => row.actionCategory === "Official verification required"),
+    technicalOcrIssue: count((row) => row.actionCategory === "Technical/OCR issue"),
+    informationalOnly: count((row) => row.actionCategory === "Informational only"),
+    noActionRequired: count((row) => row.actionCategory === "No action required"),
   };
 }
 
 export async function loadDriverFleetStatus(driverId: string) {
-  const orgKey = fleetCacheKey();
-  if (fleetStatusCache && fleetStatusCache.orgKey === orgKey && Date.now() - fleetStatusCache.at < FLEET_STATUS_CACHE_MS) {
-    return fleetStatusCache.rows.find((row) => row.driverId === driverId) || null;
-  }
   const rows = await computeFleetDriverStatuses(driverId);
-  return rows.find((row) => row.driverId === driverId) || null;
+  const row = rows.find((item) => item.driverId === driverId) || null;
+  if (row) patchFleetCacheRow(row);
+  return row;
 }

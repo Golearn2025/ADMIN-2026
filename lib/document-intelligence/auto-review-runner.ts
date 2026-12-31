@@ -7,6 +7,7 @@ import type { DocumentEntityType } from "./types";
 import { isStructuredDocumentType } from "./field-catalog";
 import { shouldEnqueueOcrForUpload } from "./ocr-upload-trigger";
 import type { AutoApprovalLane } from "./auto-approval-matrix";
+import { documentAutoApprovalEnabled } from "./document-pipeline-flags";
 
 type ReviewJob = {
   id: string;
@@ -163,6 +164,15 @@ export async function reviewScannedDocument(
   }
 
   if (evaluation.autoApprovable) {
+    if (!documentAutoApprovalEnabled()) {
+      return {
+        action: "manual",
+        reason: "Automatic approval is disabled. OCR proposals are ready for administrator review.",
+        expiryDate,
+        lane: evaluation.lane,
+        officialVerificationOutstanding: evaluation.officialVerificationOutstanding,
+      };
+    }
     const officialNote = evaluation.officialVerificationOutstanding
       ? " Official DVLA verification remains outstanding."
       : "";
@@ -311,7 +321,7 @@ export async function processDocumentAutoReviewQueue(limit = 1) {
 }
 
 export function kickDocumentAutoReview() {
-  if (process.env.ENABLE_AUTO_REVIEW !== "1") return;
+  if (!documentAutoApprovalEnabled()) return;
   if (process.env.DISABLE_AUTO_REVIEW === "1") return;
   const state = runnerState();
   if (state.running) return;

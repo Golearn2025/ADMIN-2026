@@ -70,6 +70,7 @@ function row(overrides: Partial<DriverFleetStatus> = {}): DriverFleetStatus {
     driverAuthority: "TfL",
     vehicleAuthority: "TfL",
     workQueueBucket: "Official Verification Required",
+    actionCategory: "Official verification required",
     eligibilitySource: "admin-typescript",
     ...overrides,
   };

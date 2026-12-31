@@ -7,7 +7,8 @@ import { Input } from "@/components/ui/input";
 import { EnforcementOffBanner } from "@/components/compliance/EnforcementOffBanner";
 import { DriverOpsIdentity } from "@/components/documents/DriverOpsIdentity";
 import { remainingActionCount, workQueueHref } from "@/lib/compliance/work-queue";
-import { workQueueSeverity } from "@/lib/compliance/fleet-payload";
+import { filterWorkQueueRows, workQueueSeverity, type WorkQueueFilters } from "@/lib/compliance/fleet-payload";
+import type { DriverFleetStatus } from "@/lib/compliance/fleet-driver-status";
 
 type WorkQueueBucket =
   | "Admin Review Required"
@@ -51,6 +52,7 @@ type FleetRow = {
   remainingPhotoItems?: number;
   remainingOfficialItems?: number;
   remainingActions?: number;
+  actionCategory?: string;
   autoApprovableEligibleDocs?: boolean;
   historicalApprovalConflict?: boolean;
 };
@@ -73,6 +75,12 @@ type Summary = {
   remainingDriverItems?: number;
   remainingPhotoItems?: number;
   remainingOfficialItems?: number;
+  administratorDecisionRequired?: number;
+  driverUploadRequired?: number;
+  officialVerificationRequired?: number;
+  technicalOcrIssue?: number;
+  informationalOnly?: number;
+  noActionRequired?: number;
   accountApproved?: number;
   jobNotEligible?: number;
   autoApprovableEligibleDocs?: number;
@@ -124,6 +132,8 @@ export function AdminWorkQueuesWorkspace() {
   const [quick, setQuick] = useState("");
   const [page, setPage] = useState(1);
   const [expanded, setExpanded] = useState(false);
+  const [advanced, setAdvanced] = useState(false);
+  const [allRows, setAllRows] = useState<FleetRow[]>([]);
   const [ready, setReady] = useState(false);
   const [restoreScroll, setRestoreScroll] = useState(false);
   const pageSize = 25;
@@ -153,34 +163,43 @@ export function AdminWorkQueuesWorkspace() {
 
   useEffect(() => {
     if (!ready) return;
-    const params = new URLSearchParams({
-      page: String(page),
-      pageSize: String(pageSize),
-      bucket,
-    });
-    if (search) params.set("search", search);
-    if (authority) params.set("authority", authority);
-    if (documentType) params.set("documentType", documentType);
-    if (jobEligibility) params.set("jobEligibility", jobEligibility);
-    if (complianceStatus) params.set("complianceStatus", complianceStatus);
-    if (blockerCount) params.set("blockerCount", blockerCount);
-    if (problemType) params.set("problemType", problemType);
-    if (actionOwner) params.set("actionOwner", actionOwner);
-    if (historicalConflict) params.set("historicalConflict", historicalConflict);
-    if (severity) params.set("severity", severity);
-    if (quick) params.set("quick", quick);
     setLoading(true);
-    void fetch(`/api/admin/drivers/fleet-status?${params.toString()}`, { cache: "no-store" })
+    void fetch(`/api/admin/drivers/fleet-status?all=1`, { cache: "no-store" })
       .then(async (response) => {
         if (!response.ok) throw new Error("The administrator queue could not be loaded");
-        setPayload(await response.json());
+        const body = (await response.json()) as Payload;
+        setPayload(body);
+        setAllRows(body.queue || []);
         setError(null);
       })
       .catch((loadError: unknown) => {
         setError(loadError instanceof Error ? loadError.message : "The administrator queue could not be loaded");
       })
       .finally(() => setLoading(false));
-  }, [ready, page, bucket, search, authority, documentType, jobEligibility, complianceStatus, blockerCount, problemType, actionOwner, historicalConflict, severity, quick]);
+  }, [ready]);
+
+  const filters: WorkQueueFilters = {
+    bucket,
+    search,
+    authority,
+    documentType,
+    jobEligibility,
+    complianceStatus,
+    blockerCount,
+    problemType,
+    actionOwner,
+    historicalConflict,
+    severity,
+    quick,
+  };
+  const filteredRows = filterWorkQueueRows(allRows as unknown as DriverFleetStatus[], filters) as unknown as FleetRow[];
+  const pageCount = Math.max(1, Math.ceil(filteredRows.length / pageSize));
+  const rows = filteredRows.slice((page - 1) * pageSize, page * pageSize);
+  const exclusive = payload?.exclusiveCounts;
+  const authorities = useMemo(
+    () => (payload?.filterOptions?.authorities || []).filter((value): value is string => Boolean(value)),
+    [payload]
+  );
 
   useEffect(() => {
     if (!ready) return;
@@ -200,11 +219,11 @@ export function AdminWorkQueuesWorkspace() {
         historicalConflict,
         severity,
         quick,
-        driverIds: (payload?.queue || []).map((row) => row.driverId),
+        driverIds: filteredRows.map((row) => row.driverId),
         scrollY: window.scrollY,
       })
     );
-  }, [ready, payload, bucket, search, page, authority, documentType, jobEligibility, complianceStatus, blockerCount, problemType, actionOwner, historicalConflict, severity, quick]);
+  }, [ready, payload, filteredRows, bucket, search, page, authority, documentType, jobEligibility, complianceStatus, blockerCount, problemType, actionOwner, historicalConflict, severity, quick]);
 
   useEffect(() => {
     if (!restoreScroll || !payload) return;
@@ -217,34 +236,20 @@ export function AdminWorkQueuesWorkspace() {
     setRestoreScroll(false);
   }, [restoreScroll, payload]);
 
-  const rows = payload?.queue || [];
-  const pageCount = payload?.pageCount || 1;
-  const exclusive = payload?.exclusiveCounts;
-  const authorities = useMemo(
-    () => (payload?.filterOptions?.authorities || []).filter((value): value is string => Boolean(value)),
-    [payload]
-  );
-
   function resetPage() {
     setPage(1);
   }
 
   return (
     <div className="space-y-3">
-      <div className="rounded-lg border border-border bg-card px-4 py-3">
-        <h2 className="text-base font-semibold">Administrator work queue</h2>
-        <p className="text-sm text-muted-foreground">
-          Open the exact document and field for the selected problem. Exclusive queues assign each driver to one bucket.
-        </p>
-      </div>
       <EnforcementOffBanner />
       <div className="grid gap-2 sm:grid-cols-3 xl:grid-cols-6">
-        <Stat label="Total drivers" value={payload?.summary.drivers} />
-        <Stat label="Approved / Active" value={payload?.summary.accountApproved} />
+        <Stat label="Total Drivers" value={payload?.summary.drivers} />
+        <Stat label="Active" value={payload?.summary.accountApproved} />
         <Stat label="Job Ready" value={payload?.summary.jobReady} />
         <Stat label="Restricted" value={payload?.summary.jobRestricted} />
-        <Stat label="Admin Review" value={payload?.summary.needsAdminIntervention} hint="unique drivers" />
-        <Stat label="Driver Action" value={payload?.summary.needsDriverUpload} hint="unique drivers" />
+        <Stat label="Admin Review" value={exclusive?.adminReview} hint="exclusive" />
+        <Stat label="Driver Action" value={exclusive?.driverAction} hint="exclusive" />
       </div>
       <button type="button" className="text-xs underline text-muted-foreground" onClick={() => setExpanded((value) => !value)}>
         {expanded ? "Hide extra fleet indicators" : "Show extra fleet indicators"}
@@ -262,6 +267,12 @@ export function AdminWorkQueuesWorkspace() {
           <Stat label="Remaining official checks" value={payload?.summary.remainingOfficialItems} />
           <Stat label="Live legacy eligibility" value={payload?.summary.liveCanReceiveJobs} />
           <Stat label="Not Eligible" value={payload?.summary.jobNotEligible} />
+          <Stat label="Administrator decision" value={payload?.summary.administratorDecisionRequired} />
+          <Stat label="Driver upload required" value={payload?.summary.driverUploadRequired} />
+          <Stat label="Official verification required" value={payload?.summary.officialVerificationRequired} />
+          <Stat label="Technical / OCR issue" value={payload?.summary.technicalOcrIssue} />
+          <Stat label="Informational only" value={payload?.summary.informationalOnly} />
+          <Stat label="No action required" value={payload?.summary.noActionRequired} />
         </div>
       ) : null}
       <div className="flex flex-wrap items-center gap-2">
@@ -294,13 +305,12 @@ export function AdminWorkQueuesWorkspace() {
         {[
           ["live_risk", "Live risk"],
           ["one_fix", "One fix away"],
-          ["documents_missing", "Documents missing"],
           ["mot", "MOT issues"],
           ["insurance", "Insurance issues"],
           ["authority", "Authority conflicts"],
-          ["historical", "Historical approval conflicts"],
           ["photos", "Photos pending"],
-          ["official", "Official verification"],
+          ["first_registration", "Review first registration"],
+          ["grant_date", "Review PHV grant date"],
         ].map(([key, label]) => (
           <Button
             key={key}
@@ -316,9 +326,9 @@ export function AdminWorkQueuesWorkspace() {
           </Button>
         ))}
       </div>
-      <div className="grid gap-2 md:grid-cols-3 xl:grid-cols-5">
+      <div className="flex flex-wrap items-end gap-2">
         <Input
-          className="h-9"
+          className="h-9 min-w-[220px] flex-1"
           value={search}
           onChange={(event) => {
             setSearch(event.target.value);
@@ -328,25 +338,54 @@ export function AdminWorkQueuesWorkspace() {
           aria-label="Search work queue"
         />
         <FilterSelect label="Job eligibility" value={jobEligibility} onChange={(value) => { setJobEligibility(value); resetPage(); }} options={["Ready", "Restricted", "Not Eligible"]} />
-        <FilterSelect label="Compliance status" value={complianceStatus} onChange={(value) => { setComplianceStatus(value); resetPage(); }} options={["Compliant", "Needs Review", "Non-Compliant"]} />
-        <FilterSelect label="Licensing authority" value={authority} onChange={(value) => { setAuthority(value); resetPage(); }} options={authorities} />
-        <FilterSelect
-          label="Document type"
-          value={documentType}
-          onChange={(value) => { setDocumentType(value); resetPage(); }}
-          options={["pco_licence", "phv_licence", "mot_certificate", "insurance_certificate", "v5c_logbook", "driving_licence", "profile_photo"]}
-        />
-        <FilterSelect
-          label="Problem type"
-          value={problemType}
-          onChange={(value) => { setProblemType(value); resetPage(); }}
-          options={["authority", "MOT", "insurance", "missing", "expired", "photo", "classification", "registration"]}
-        />
-        <FilterSelect label="Severity" value={severity} onChange={(value) => { setSeverity(value); resetPage(); }} options={["critical", "high", "medium", "low"]} />
-        <FilterSelect label="Action owner" value={actionOwner} onChange={(value) => { setActionOwner(value); resetPage(); }} options={[["admin", "Admin"], ["driver", "Driver"], ["official", "Official"], ["system", "System"]]} />
-        <FilterSelect label="Historical conflict" value={historicalConflict} onChange={(value) => { setHistoricalConflict(value); resetPage(); }} options={[["yes", "Yes"], ["no", "No"]]} />
-        <FilterSelect label="Number of blockers" value={blockerCount} onChange={(value) => { setBlockerCount(value); resetPage(); }} options={["1", "2-3", "4+"]} />
+        <Button type="button" size="sm" variant="outline" onClick={() => setAdvanced((value) => !value)}>
+          {advanced ? "Hide advanced filters" : "Advanced filters"}
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          onClick={() => {
+            setSearch("");
+            setAuthority("");
+            setDocumentType("");
+            setJobEligibility("");
+            setComplianceStatus("");
+            setBlockerCount("");
+            setProblemType("");
+            setActionOwner("");
+            setHistoricalConflict("");
+            setSeverity("");
+            setQuick("");
+            setBucket("Admin Review Required");
+            resetPage();
+          }}
+        >
+          Reset filters
+        </Button>
       </div>
+      {advanced ? (
+        <div className="grid gap-2 md:grid-cols-3 xl:grid-cols-4">
+          <FilterSelect label="Licensing authority" value={authority} onChange={(value) => { setAuthority(value); resetPage(); }} options={authorities} />
+          <FilterSelect label="Compliance status" value={complianceStatus} onChange={(value) => { setComplianceStatus(value); resetPage(); }} options={["Compliant", "Needs Review", "Non-Compliant"]} />
+          <FilterSelect
+            label="Document type"
+            value={documentType}
+            onChange={(value) => { setDocumentType(value); resetPage(); }}
+            options={["pco_licence", "phv_licence", "mot_certificate", "insurance_certificate", "v5c_logbook", "driving_licence", "profile_photo"]}
+          />
+          <FilterSelect
+            label="Problem type"
+            value={problemType}
+            onChange={(value) => { setProblemType(value); resetPage(); }}
+            options={["authority", "MOT", "insurance", "missing", "expired", "photo", "classification", "registration"]}
+          />
+          <FilterSelect label="Severity" value={severity} onChange={(value) => { setSeverity(value); resetPage(); }} options={["critical", "high", "medium", "low"]} />
+          <FilterSelect label="Action owner" value={actionOwner} onChange={(value) => { setActionOwner(value); resetPage(); }} options={[["admin", "Admin"], ["driver", "Driver"], ["official", "Official"], ["system", "System"]]} />
+          <FilterSelect label="Historical conflict" value={historicalConflict} onChange={(value) => { setHistoricalConflict(value); resetPage(); }} options={[["yes", "Yes"], ["no", "No"]]} />
+          <FilterSelect label="Number of blockers" value={blockerCount} onChange={(value) => { setBlockerCount(value); resetPage(); }} options={["1", "2-3", "4+"]} />
+        </div>
+      ) : null}
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
       {loading ? <p className="text-sm text-muted-foreground">Loading work queue…</p> : null}
       <div className="overflow-x-auto rounded-lg border border-border">
@@ -411,7 +450,7 @@ export function AdminWorkQueuesWorkspace() {
           Previous
         </Button>
         <span className="text-sm text-muted-foreground">
-          Page {page} of {pageCount} · {payload?.total ?? 0} drivers
+          Page {page} of {pageCount} · {filteredRows.length} drivers
         </span>
         <Button type="button" variant="outline" disabled={page >= pageCount} onClick={() => setPage((current) => current + 1)}>
           Next
@@ -458,9 +497,9 @@ function FilterSelect({
 
 function Stat({ label, value, hint }: { label: string; value?: number; hint?: string }) {
   return (
-    <div className="rounded-lg border border-border px-3 py-2">
+    <div className="rounded-md border border-border px-2 py-1">
       <div className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</div>
-      <div className="text-lg font-semibold">{value ?? "—"}</div>
+      <div className="text-base font-semibold">{value ?? "—"}</div>
       {hint ? <div className="text-[11px] text-muted-foreground">{hint}</div> : null}
     </div>
   );
