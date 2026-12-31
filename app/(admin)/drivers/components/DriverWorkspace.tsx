@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { FileText, Car, Shield, Activity, User } from "lucide-react";
 import { useDriverDetails } from "@/lib/features/drivers/hooks/useDriverDetails";
@@ -31,6 +32,8 @@ export function DriverWorkspace({
 }: DriverWorkspaceProps) {
   const { driver, driverDocuments, vehicles, vehicleDocuments, isLoading, refetch } = 
     useDriverDetails(selectedDriverId);
+  const searchParams = useSearchParams();
+  const focusDocumentId = searchParams.get("document");
   
   // ✅ REALTIME is now built into useDriverDetails hook
   
@@ -240,6 +243,7 @@ export function DriverWorkspace({
               operatorLicenceHolderName={driver.operator_licence_holder_name}
               operatorLicenceOperatingAddress={driver.operator_licence_operating_address}
               operatorLicenceIssueDate={driver.operator_licence_issue_date}
+              focusDocumentId={focusDocumentId}
               onRefresh={refetch}
             />
           </TabsContent>

@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { evaluateOperationalCompliance } from "./operational-engine";
+import { evaluateOperationalCompliance, type OperationalDriverInput } from "./operational-engine";
 
 const today = "2026-12-30";
 
-function base() {
+function base(): OperationalDriverInput {
   return {
     driverId: "d1",
     accountStatus: "approved",
@@ -178,6 +178,40 @@ test("Hertsmere MOT without first registration stays restricted and has no 30-da
   assert.equal(result.reasons.some((reason) => reason.code === "mot_needs_date_check"), true);
   assert.equal(result.reasons.find((reason) => reason.code === "mot_needs_date_check")?.remediableInternal, false);
   assert.equal(result.legalFailuresHaveNoGrace, true);
+});
+
+test("a TfL exempt vehicle is not blocked only because the MOT slot contains another document", () => {
+  const input = base();
+  input.vehicles[0].year = 2026;
+  input.vehicles[0].documents[2] = {
+    documentType: "mot_certificate",
+    status: "approved",
+    expiryDate: null,
+    fileUrl: "x",
+    classifiedAs: "phv_licence",
+    classificationMismatch: true,
+    extractionStatus: "WRONG_DOCUMENT",
+  };
+  const v5c = input.vehicles[0].documents.find((doc) => doc.documentType === "v5c_logbook");
+  if (v5c) v5c.firstRegistrationDate = "2026-11-18";
+  const result = evaluateOperationalCompliance(input);
+  assert.equal(result.currentlyCompliant, true);
+  assert.equal(result.reasons.some((reason) => reason.code === "mot_certificate_wrong_document"), false);
+  assert.equal(result.reasons.some((reason) => reason.code === "mot_slot_irrelevant"), true);
+  assert.equal(result.reasons.some((reason) => reason.code === "mot_certificate_missing"), false);
+});
+
+test("an administrator confirmed first registration changes the MOT exemption result", () => {
+  const input = base();
+  input.vehicles[0].documents = input.vehicles[0].documents.filter((doc) => doc.documentType !== "mot_certificate");
+  const v5c = input.vehicles[0].documents.find((doc) => doc.documentType === "v5c_logbook");
+  if (v5c) v5c.firstRegistrationDate = "2024-01-10";
+  const before = evaluateOperationalCompliance(input);
+  assert.equal(before.reasons.some((reason) => reason.code === "mot_certificate_missing"), true);
+  if (v5c) v5c.firstRegistrationDate = "2026-11-18";
+  const after = evaluateOperationalCompliance(input);
+  assert.equal(after.reasons.some((reason) => reason.code === "mot_certificate_missing"), false);
+  assert.equal(after.currentlyCompliant, true);
 });
 
 test("a TfL vehicle inside the new-vehicle exemption is not treated as missing MOT", () => {

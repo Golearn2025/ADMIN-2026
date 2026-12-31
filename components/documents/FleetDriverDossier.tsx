@@ -3,7 +3,13 @@
 import { useDriverDetails } from "@/lib/features/drivers/hooks/useDriverDetails";
 import { DriverDocumentsTab } from "@/app/(admin)/drivers/components/tabs/DriverDocumentsTab";
 
-export function FleetDriverDossier({ driverId }: { driverId: string }) {
+export function FleetDriverDossier({
+  driverId,
+  focusDocumentId = null,
+}: {
+  driverId: string;
+  focusDocumentId?: string | null;
+}) {
   const { driver, driverDocuments, vehicles, vehicleDocuments, isLoading, refetch } =
     useDriverDetails(driverId);
 
@@ -32,6 +38,7 @@ export function FleetDriverDossier({ driverId }: { driverId: string }) {
         operatorLicenceHolderName={driver.operator_licence_holder_name}
         operatorLicenceOperatingAddress={driver.operator_licence_operating_address}
         operatorLicenceIssueDate={driver.operator_licence_issue_date}
+        focusDocumentId={focusDocumentId}
         onRefresh={refetch}
       />
     </div>

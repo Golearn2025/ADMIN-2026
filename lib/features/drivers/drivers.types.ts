@@ -105,6 +105,10 @@ export type Driver = {
   documents_driver_uploaded?: number;
   documents_vehicle_uploaded?: number;
   documents_photo_uploaded?: number;
+  documents_photo_valid?: number;
+  documents_photo_required?: number;
+  documents_mandatory_applicable?: number;
+  documents_mandatory_valid?: number;
   documents_total_positions?: number;
   documents_summary_label?: string;
   documents_missing_labels?: string[];

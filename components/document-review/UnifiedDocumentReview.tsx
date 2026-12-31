@@ -47,6 +47,60 @@ function needsReviewRecord(record: DocumentComplianceRecord) {
   return status !== "approved";
 }
 
+function motOperatorOverdue(record: DocumentComplianceRecord) {
+  if (record.documentType !== "mot_certificate" || !record.motDue || record.motDue.exempt) return false;
+  const due = record.motDue.complianceDue || record.motDue.operatorDue;
+  if (!due) return false;
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  return due < today;
+}
+
+function fleetProblemMatchesDocument(problem: string | null, documentType: string) {
+  const text = String(problem || "").toLowerCase();
+  if (!text) return false;
+  if (documentType === "mot_certificate") return text.includes("mot");
+  if (documentType === "v5c_logbook") {
+    return text.includes("v5c") || text.includes("cannot be calculated") || (text.includes("first registration") && !text.includes("mot"));
+  }
+  if (documentType === "driving_licence") return text.includes("driving licence") || text.includes("official driving");
+  if (documentType === "pco_licence") return text.includes("pco");
+  if (documentType === "insurance_certificate") return text.includes("insurance");
+  if (documentType === "phv_licence") return text.includes("phv");
+  if (documentType === "bank_statement") return text.includes("bank");
+  if (documentType.includes("photo")) return text.includes("photo");
+  return false;
+}
+
+function documentReviewProblem(record: DocumentComplianceRecord, fleetProblem?: string | null) {
+  if (fleetProblemMatchesDocument(fleetProblem || null, record.documentType) && fleetProblem) return fleetProblem;
+  if (record.classificationMismatch) return "Wrong document uploaded.";
+  if (motOperatorOverdue(record)) {
+    const due = record.motDue?.complianceDue || record.motDue?.operatorDue;
+    return `MOT is overdue under the operator rule since ${due ? due.split("-").reverse().join("/") : "the operator due date"}.`;
+  }
+  return record.statusDimensions?.listDataCheck || record.autoReviewReason || "Review the compared values.";
+}
+
+function documentReviewBlocksJobs(record: DocumentComplianceRecord, fleetProblem?: string | null, fleetJobEligibility?: string | null) {
+  if (record.documentType === "profile_photo" || record.documentType.includes("photo")) return false;
+  if (
+    record.documentType === "electronic_counterpart" ||
+    record.documentType === "hire_agreement" ||
+    record.documentType === "operator_licence"
+  ) {
+    return false;
+  }
+  if (fleetProblemMatchesDocument(fleetProblem || null, record.documentType) && fleetJobEligibility && fleetJobEligibility !== "Ready") {
+    return true;
+  }
+  if (record.documentType === "mot_certificate" && record.motDue?.exempt) return false;
+  if (record.classificationMismatch) return true;
+  if (motOperatorOverdue(record)) return true;
+  if (record.status === "expired" || record.status === "rejected" || record.status === "missing") return true;
+  const label = String(record.statusDimensions?.operationalCompliance.label || "").toLowerCase();
+  return label.includes("expired") || label.includes("overdue") || label.includes("not provided") || label.includes("rejected");
+}
+
 export function UnifiedDocumentReview({
   driverId,
   driverName,
@@ -90,6 +144,8 @@ export function UnifiedDocumentReview({
   const [menuOpen, setMenuOpen] = useState(false);
   const [rejectOpen, setRejectOpen] = useState(false);
   const [rejectReason, setRejectReason] = useState("");
+  const [fleetProblem, setFleetProblem] = useState<string | null>(null);
+  const [fleetJobEligibility, setFleetJobEligibility] = useState<string | null>(null);
 
   const structured = isStructuredDocumentType(record.documentType);
   const dimensions = record.statusDimensions || resolveDocumentStatusDimensions({
@@ -111,6 +167,20 @@ export function UnifiedDocumentReview({
       item.documentId === record.documentId &&
       item.vehicleId === record.vehicleId
   );
+
+  useEffect(() => {
+    void fetch(`/api/admin/drivers/${driverId}/fleet-status`, { cache: "no-store" })
+      .then(async (response) => {
+        if (!response.ok) return;
+        const payload = await response.json();
+        setFleetProblem(payload.status?.restrictionReasons?.[0] || payload.status?.nextAction || null);
+        setFleetJobEligibility(payload.status?.jobEligibility || null);
+      })
+      .catch(() => {
+        setFleetProblem(null);
+        setFleetJobEligibility(null);
+      });
+  }, [driverId]);
 
   useEffect(() => {
     const next: Record<string, string> = {};
@@ -302,10 +372,28 @@ export function UnifiedDocumentReview({
           <div className="min-w-0">
             <h2 className="truncate text-base font-semibold sm:text-lg">{documentLabel(record.documentType)}</h2>
             <p className="truncate text-sm text-muted-foreground">
-              {[driverName || "Driver", driverCode, showVehicle ? vehicleRegistration : null]
+              {[driverName || "Driver", driverCode, showVehicle ? vehicleRegistration : null, phone]
                 .filter(Boolean)
                 .join(" · ")}
             </p>
+            <p className="text-xs text-muted-foreground">
+              Problem: {documentReviewProblem(record, fleetProblem)}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              Administrator action: {documentReviewBlocksJobs(record, fleetProblem, fleetJobEligibility)
+                ? record.documentType === "v5c_logbook" && String(fleetProblem || "").toLowerCase().includes("cannot be calculated")
+                  ? "This problem blocks jobs. Confirm the first registration date from the existing V5C original if it is readable. Request a replacement only if the date is missing from the original."
+                  : "This problem blocks jobs. Confirm the compared values, then request a replacement or keep the driver restricted."
+                : record.documentType === "bank_statement" && String(fleetProblem || "").toLowerCase().includes("classification")
+                  ? "Review the original visually. An HMRC National Insurance letter is not a bank statement. Do not save a National Insurance number from OCR."
+                  : record.status === "approved"
+                    ? "No approval action is required unless a compared value is wrong."
+                    : "Confirm or correct the compared values, then approve or reject."}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              Blocks jobs: {documentReviewBlocksJobs(record, fleetProblem, fleetJobEligibility) ? "Yes" : "No"}
+            </p>
+            <p className="text-xs text-muted-foreground">Compared values are listed with declared, OCR and confirmed fields.</p>
           </div>
           <Button
             type="button"
@@ -404,8 +492,18 @@ export function UnifiedDocumentReview({
                           : "—"}
                     </p>
                     <p>Licensing authority: {record.motDue?.authority || "—"}</p>
-                    <p>Exemption: {record.motDue?.exempt ? "Exempt under current authority rule" : "Not exempt"}</p>
+                    <p>Exemption: {record.motDue?.exempt ? "MOT currently not required" : "Not exempt"}</p>
+                    {record.motDue?.exempt ? (
+                      <p>Exemption reason: TfL new vehicle until 12 months from first registration.</p>
+                    ) : null}
+                    <p>
+                      Next MOT review / due date:{" "}
+                      {record.motDue?.operatorDue ? formatUkDate(record.motDue.operatorDue) : "—"}
+                    </p>
                     <p className="text-xs text-muted-foreground">MOT rule: {record.motDue?.rule || "Existing authority rule"}</p>
+                    {record.classificationMismatch && record.motDue?.exempt ? (
+                      <p>The file in this slot is not an MOT certificate and remains in the audit trail. It does not block eligibility while the exemption is confirmed.</p>
+                    ) : null}
                   </div>
                 ) : null}
                 {record.documentType === "v5c_logbook" ? (
@@ -584,7 +682,9 @@ export function UnifiedDocumentReview({
                                     <p>OCR extracted: {field.extracted ? displayInput(field.extracted) : "—"}</p>
                                     <p>Administrator confirmed: {field.confirmed ? displayInput(field.confirmed) : "—"}</p>
                                     <p>Officially verified: {field.official ? displayInput(field.official) : "—"}</p>
+                                    <p>Operational value: {field.operational ? displayInput(field.operational) : "—"}</p>
                                     <p>Source: {sourceLabel(field.operationalSource)}</p>
+                                    <p>Blocking: {field.conflict || field.mismatchReason ? "Yes" : "No"}</p>
                                     <p>OCR confidence: {field.ocrConfidence ?? record.ocrConfidence ?? "—"}</p>
                                     <p>Evidence page: {field.evidencePage ?? "—"}</p>
                                     <p>Mismatch reason: {field.mismatchReason || "—"}</p>
@@ -744,6 +844,50 @@ export function UnifiedDocumentReview({
                           History
                         </button>
                       ) : null}
+                      <button
+                        type="button"
+                        className="block w-full rounded px-2 py-1 text-left hover:bg-muted"
+                        onClick={() => {
+                          setMenuOpen(false);
+                          void saveChanges();
+                        }}
+                      >
+                        Confirm selected fields
+                      </button>
+                      <button
+                        type="button"
+                        className="block w-full rounded px-2 py-1 text-left hover:bg-muted"
+                        onClick={() => {
+                          setMenuOpen(false);
+                          setLocalNote("Legitimate difference noted locally. Save review to persist confirmed fields. Document approval is separate.");
+                        }}
+                      >
+                        Confirm legitimate difference
+                      </button>
+                      <button
+                        type="button"
+                        className="block w-full rounded px-2 py-1 text-left hover:bg-muted"
+                        onClick={() => {
+                          setMenuOpen(false);
+                          setLocalNote(
+                            record.motDue?.exempt
+                              ? "Exemption is confirmed by the applicable authority rule and first registration date. The unrelated file stays in the audit trail."
+                              : "Exemption is not confirmed from the currently available dates and authority rule."
+                          );
+                        }}
+                      >
+                        Verify exemption
+                      </button>
+                      <button
+                        type="button"
+                        className="block w-full rounded px-2 py-1 text-left hover:bg-muted"
+                        onClick={() => {
+                          setMenuOpen(false);
+                          setLocalNote("Marked for official verification. Official verification remains separate from document approval.");
+                        }}
+                      >
+                        Mark for official verification
+                      </button>
                       <button
                         type="button"
                         className="block w-full rounded px-2 py-1 text-left hover:bg-muted"

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { DriverOpsIdentity } from "./DriverOpsIdentity";
 import { ShadowExceptionReview } from "./ShadowExceptionReview";
 
 type QueueStats = {
@@ -30,8 +31,39 @@ type WorkspacePayload = {
     suggestedParserImprovement: string;
   }>;
   unknownLayouts: Array<{ signature: string; documents: number; representativeDocumentId: string }>;
+  driverContext?: {
+    driverId: string;
+    driverCode: string | null;
+    driverName: string | null;
+    profilePhotoUrl: string | null;
+    phone: string | null;
+    email: string | null;
+    vehicleRegistration: string | null;
+    vehicleMakeModel: string | null;
+    driverAuthority: string | null;
+    vehicleAuthority: string | null;
+    accountStatus: string | null;
+    complianceStatus: string | null;
+    jobEligibility: string | null;
+    remainingActions: number;
+    restrictionReason: string | null;
+    documentsMandatoryValid: number;
+    documentsMandatoryApplicable: number;
+    documentsPhotoValid: number;
+    documentsPhotoRequired: number;
+    officiallyVerified: boolean;
+    liveCanReceiveJobs: boolean;
+  } | null;
   documents: Array<{
     documentId: string;
+    driverId?: string | null;
+    driverCode?: string | null;
+    driverName?: string | null;
+    profilePhotoUrl?: string | null;
+    vehicleRegistration?: string | null;
+    vehicleMakeModel?: string | null;
+    driverAuthority?: string | null;
+    vehicleAuthority?: string | null;
     expectedDocumentType: string;
     actualDocumentType: string | null;
     issuingAuthority: string | null;
@@ -70,16 +102,17 @@ const QUEUE_LABELS: Record<string, string> = {
 export function ShadowExceptionWorkspace() {
   const searchParams = useSearchParams();
   const driverId = searchParams.get("driver");
+  const documentId = searchParams.get("document");
   const [payload, setPayload] = useState<WorkspacePayload | null>(null);
   const [documentType, setDocumentType] = useState("");
   const [authority, setAuthority] = useState("");
   const [insurer, setInsurer] = useState("");
   const [template, setTemplate] = useState("");
   const [severity, setSeverity] = useState("");
-  const [reviewStatus, setReviewStatus] = useState("pending");
+  const [reviewStatus, setReviewStatus] = useState(documentId ? "" : "pending");
   const [confirmation, setConfirmation] = useState("");
   const [category, setCategory] = useState("");
-  const [queue, setQueue] = useState("ADMIN_REVIEW_REQUIRED");
+  const [queue, setQueue] = useState(documentId ? "" : "ADMIN_REVIEW_REQUIRED");
   const [correctionReason, setCorrectionReason] = useState("");
   const [page, setPage] = useState(1);
   const [reviewId, setReviewId] = useState<string | null>(null);
@@ -109,10 +142,11 @@ export function ShadowExceptionWorkspace() {
     if (queue) params.set("queue", queue);
     if (correctionReason) params.set("correctionReason", correctionReason);
     if (driverId) params.set("driver", driverId);
+    if (documentId) params.set("document", documentId);
     params.set("page", String(page));
     params.set("pageSize", "25");
     return params.toString();
-  }, [documentType, authority, insurer, template, severity, reviewStatus, confirmation, category, queue, correctionReason, page, driverId]);
+  }, [documentType, authority, insurer, template, severity, reviewStatus, confirmation, category, queue, correctionReason, page, driverId, documentId]);
 
   async function reload() {
     const response = await fetch(`/api/admin/documents/exceptions?${query}`);
@@ -124,6 +158,10 @@ export function ShadowExceptionWorkspace() {
   useEffect(() => {
     void reload();
   }, [query]);
+
+  useEffect(() => {
+    if (documentId) setReviewId(documentId);
+  }, [documentId]);
 
   const processed = payload?.progress.processed || 0;
   const inventory = payload?.progress.inventory || 0;
@@ -295,12 +333,54 @@ export function ShadowExceptionWorkspace() {
         <FilterSelect label="Correction reason" value={correctionReason} onChange={(value) => { setCorrectionReason(value); setPage(1); }} options={payload?.filters.correctionReasons || []} />
       </div>
 
+      {payload?.driverContext ? (
+        <div className="rounded-lg border border-border bg-card p-4">
+          <DriverOpsIdentity
+            driverId={payload.driverContext.driverId}
+            fullName={payload.driverContext.driverName}
+            driverCode={payload.driverContext.driverCode}
+            profilePhotoUrl={payload.driverContext.profilePhotoUrl}
+            vehicleMakeModel={payload.driverContext.vehicleMakeModel}
+            vehicleRegistration={payload.driverContext.vehicleRegistration}
+            driverAuthority={payload.driverContext.driverAuthority}
+            vehicleAuthority={payload.driverContext.vehicleAuthority}
+            phone={payload.driverContext.phone}
+            email={payload.driverContext.email}
+            showContact
+          />
+          <div className="mt-3 grid gap-2 text-sm sm:grid-cols-2 xl:grid-cols-4">
+            <p>Account: {payload.driverContext.accountStatus || "—"}</p>
+            <p>Compliance: {payload.driverContext.complianceStatus || "—"}</p>
+            <p>Job eligibility: {payload.driverContext.jobEligibility || "—"}</p>
+            <p>Live jobs: {payload.driverContext.liveCanReceiveJobs ? "Yes, legacy rules" : "No"}</p>
+            <p>
+              Documents: {payload.driverContext.documentsMandatoryValid}/{payload.driverContext.documentsMandatoryApplicable} currently valid
+            </p>
+            <p>
+              Photos: {payload.driverContext.documentsPhotoValid}/{payload.driverContext.documentsPhotoRequired} approved
+            </p>
+            <p>Official verification: {payload.driverContext.officiallyVerified ? "Complete" : "Outstanding"}</p>
+            <p>Remaining actions: {payload.driverContext.remainingActions}</p>
+          </div>
+          <p className="mt-2 text-sm">Primary restriction: {payload.driverContext.restrictionReason || "None"}</p>
+          <p className="text-xs text-muted-foreground">
+            Processed {processed} of {inventory} exception documents for this driver.
+          </p>
+        </div>
+      ) : null}
+
       {reviewId ? (
         <ShadowExceptionReview
           documentId={reviewId}
           documentType={documentType || undefined}
           template={template || undefined}
-          onClose={() => setReviewId(null)}
+          driverId={driverId || undefined}
+          queue={queue || undefined}
+          reviewStatus={reviewStatus || undefined}
+          onClose={() => {
+            setReviewId(null);
+            void reload();
+          }}
           onNext={(nextId) => {
             setReviewId(nextId);
             void reload();
@@ -312,7 +392,7 @@ export function ShadowExceptionWorkspace() {
         <table className="min-w-full text-sm">
           <thead className="bg-muted/40 text-left">
             <tr>
-              <th className="p-2">Document</th>
+              <th className="p-2">Driver / vehicle</th>
               <th className="p-2">Type</th>
               <th className="p-2">Queue</th>
               <th className="p-2">Data Check</th>
@@ -328,7 +408,22 @@ export function ShadowExceptionWorkspace() {
           <tbody>
             {(payload?.documents || []).map((row) => (
               <tr key={row.documentId} className="border-t border-border">
-                <td className="p-2 font-mono text-xs">{row.documentId.slice(0, 8)}</td>
+                <td className="p-2">
+                  {row.driverId ? (
+                    <DriverOpsIdentity
+                      driverId={row.driverId}
+                      fullName={row.driverName}
+                      driverCode={row.driverCode}
+                      profilePhotoUrl={row.profilePhotoUrl}
+                      vehicleMakeModel={row.vehicleMakeModel}
+                      vehicleRegistration={row.vehicleRegistration}
+                      driverAuthority={row.driverAuthority}
+                      vehicleAuthority={row.vehicleAuthority}
+                    />
+                  ) : (
+                    "Unassigned"
+                  )}
+                </td>
                 <td className="p-2">
                   {row.expectedDocumentType}
                   {row.actualDocumentType && row.actualDocumentType !== row.expectedDocumentType

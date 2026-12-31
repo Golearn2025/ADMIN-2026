@@ -17,6 +17,10 @@ export async function POST(request: NextRequest) {
     action?: string;
     fields?: Array<{ fieldKey?: string; value?: string | null }>;
     correctionReason?: string | null;
+    driverId?: string;
+    documentType?: string;
+    queue?: string;
+    reviewStatus?: string;
   };
   if (!body.documentId || !body.action || !isExceptionReviewAction(body.action)) {
     return NextResponse.json({ error: "Invalid exception review action" }, { status: 400 });
@@ -32,6 +36,10 @@ export async function POST(request: NextRequest) {
       actorId: staff.staff.userId,
       fields: body.fields,
       correctionReason: body.correctionReason,
+      driverId: body.driverId,
+      documentType: body.documentType,
+      queue: body.queue,
+      reviewStatus: body.reviewStatus,
     });
     invalidateFleetDriverStatusCache();
     return NextResponse.json(result);

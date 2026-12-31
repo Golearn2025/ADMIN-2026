@@ -8,7 +8,7 @@ Dezvoltarea se face pe următorul branch versionat. Nu se dezvoltă niciodată d
 - Branch-urile versionate au forma `YYYY-MM-DD-vX.Y`.
 - Ultima versiune identificată înainte de regula actuală: `2026-12-28-v1.15`.
 - Ultima versiune acceptată: `2026-12-30-v1.17` @ `7bd1e09`.
-- Versiunea curentă de lucru: `2026-12-30-v1.17`.
+- Versiunea curentă de lucru: `2026-12-31-v1.18`.
 - Înainte de o versiune nouă: actualizează `origin/main`, pornește branch-ul nou de la acel `main`, păstrează modificările locale.
 - După validare, integrează branch-ul versionat în `main` fără să pierzi modificările noi ale altor colaboratori.
 - Păstrează branch-ul versionat pe GitHub pentru istoric.

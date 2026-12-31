@@ -15,7 +15,13 @@ type PhotoRow = {
   mimeType: string | null;
 };
 
-export function PhotoApprovalQueue({ driverId }: { driverId?: string | null }) {
+export function PhotoApprovalQueue({
+  driverId,
+  documentId,
+}: {
+  driverId?: string | null;
+  documentId?: string | null;
+}) {
   const [photos, setPhotos] = useState<PhotoRow[]>([]);
   const [index, setIndex] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -28,7 +34,9 @@ export function PhotoApprovalQueue({ driverId }: { driverId?: string | null }) {
     const payload = await response.json();
     const rows = (payload.photos || []) as PhotoRow[];
     setPhotos(rows);
-    const focused = driverId ? rows.findIndex((row) => row.driverId === driverId) : 0;
+    const focusedDocument = documentId ? rows.findIndex((row) => row.documentId === documentId) : -1;
+    const focusedDriver = driverId ? rows.findIndex((row) => row.driverId === driverId) : 0;
+    const focused = focusedDocument >= 0 ? focusedDocument : focusedDriver;
     setIndex(focused >= 0 ? focused : 0);
   }
 
@@ -36,7 +44,7 @@ export function PhotoApprovalQueue({ driverId }: { driverId?: string | null }) {
     void reload().catch((loadError: unknown) => {
       setError(loadError instanceof Error ? loadError.message : "Photo queue could not be loaded");
     });
-  }, [driverId]);
+  }, [driverId, documentId]);
 
   const current = photos[index] || null;
   const previewEntity: DocumentEntityType | null =

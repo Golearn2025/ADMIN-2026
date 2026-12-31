@@ -7,6 +7,7 @@ import {
 import { ADMIN_QUEUES, dataCheckStatus, primaryQueue, queuesForExceptions, type AdminQueue } from "./shadow/queues";
 import { CORRECTION_REASONS } from "./shadow/types";
 import { loadProductionExceptionDecisions, productionExceptionReviewStatus } from "./production-exception-review";
+import { loadFleetDriverStatuses, type DriverFleetStatus } from "@/lib/compliance/fleet-driver-status";
 
 export type ProductionExceptionFilters = {
   documentType?: string;
@@ -16,6 +17,7 @@ export type ProductionExceptionFilters = {
   category?: string;
   queue?: string;
   driverId?: string;
+  documentId?: string;
   page?: number;
   pageSize?: number;
 };
@@ -75,13 +77,22 @@ async function loadUniverse() {
     ),
     fetchAll("driver_documents", "id, driver_id, document_type, status, file_url, mime_type"),
     fetchAll("vehicle_documents", "id, vehicle_id, document_type, status, file_url, mime_type"),
-    fetchAll("vehicles", "id, driver_id"),
+    fetchAll("vehicles", "id, driver_id, license_plate, make, model"),
     fetchAll("document_field_audit", "document_id, new_value, created_at", {
       column: "new_value",
       like: "exception_review:%",
     }),
   ]);
   const driverByVehicle = new Map(vehicles.map((row) => [String(row.id), row.driver_id ? String(row.driver_id) : null]));
+  const vehicleById = new Map(
+    vehicles.map((row) => [
+      String(row.id),
+      {
+        registration: row.license_plate ? String(row.license_plate) : null,
+        makeModel: [row.make, row.model].filter(Boolean).join(" ") || null,
+      },
+    ])
+  );
   const latestReview = new Map<string, string>();
   for (const row of reviewAudits.sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)))) {
     if (!row.document_id || !String(row.new_value || "").startsWith("exception_review:")) continue;
@@ -113,6 +124,8 @@ async function loadUniverse() {
       documentId,
       driverId: ocr.driver_id || live?.driver_id || (ocr.vehicle_id ? driverByVehicle.get(String(ocr.vehicle_id)) : null) || (live?.vehicle_id ? driverByVehicle.get(String(live.vehicle_id)) : null),
       vehicleId: ocr.vehicle_id || live?.vehicle_id || null,
+      vehicleRegistration: vehicleById.get(String(ocr.vehicle_id || live?.vehicle_id || ""))?.registration || null,
+      vehicleMakeModel: vehicleById.get(String(ocr.vehicle_id || live?.vehicle_id || ""))?.makeModel || null,
       entityType: live?.entityType || "driver_document",
       expectedDocumentType: ocr.document_type,
       actualDocumentType: ocr.fields?._classified_as || null,
@@ -162,8 +175,63 @@ async function loadUniverse() {
   return documents;
 }
 
+function identityFor(row: { driverId?: string | null; vehicleRegistration?: string | null; vehicleMakeModel?: string | null }, fleetById: Map<string, DriverFleetStatus>) {
+  const fleet = row.driverId ? fleetById.get(String(row.driverId)) : undefined;
+  return {
+    driverId: row.driverId || null,
+    driverCode: fleet?.driverCode || null,
+    driverName: fleet?.fullName || null,
+    profilePhotoUrl: fleet?.profilePhotoUrl || null,
+    vehicleRegistration: row.vehicleRegistration || fleet?.vehicleRegistration || null,
+    vehicleMakeModel: row.vehicleMakeModel || fleet?.vehicleMakeModel || null,
+    driverAuthority: fleet?.driverAuthority || null,
+    vehicleAuthority: fleet?.vehicleAuthority || null,
+    accountStatus: fleet?.accountStatus || null,
+    complianceStatus: fleet?.complianceStatus || null,
+    jobEligibility: fleet?.jobEligibility || null,
+    restrictionReason: fleet?.restrictionReasons[0] || null,
+    remainingActions: fleet?.remainingActions ?? null,
+    documentsMandatoryValid: fleet?.documentsMandatoryValid ?? null,
+    documentsMandatoryApplicable: fleet?.documentsMandatoryApplicable ?? null,
+    documentsPhotoValid: fleet?.documentsPhotoValid ?? null,
+    documentsPhotoRequired: fleet?.documentsPhotoRequired ?? null,
+  };
+}
+
+function driverContextFor(driverId: string | undefined, fleetById: Map<string, DriverFleetStatus>) {
+  if (!driverId) return null;
+  const fleet = fleetById.get(driverId);
+  if (!fleet) return null;
+  return {
+    driverId: fleet.driverId,
+    driverCode: fleet.driverCode,
+    driverName: fleet.fullName,
+    profilePhotoUrl: fleet.profilePhotoUrl,
+    phone: fleet.phone,
+    email: fleet.email,
+    vehicleRegistration: fleet.vehicleRegistration,
+    vehicleMakeModel: fleet.vehicleMakeModel,
+    driverAuthority: fleet.driverAuthority,
+    vehicleAuthority: fleet.vehicleAuthority,
+    accountStatus: fleet.accountStatus,
+    complianceStatus: fleet.complianceStatus,
+    jobEligibility: fleet.jobEligibility,
+    currentlyCompliant: fleet.currentlyCompliant,
+    remainingActions: fleet.remainingActions,
+    restrictionReason: fleet.restrictionReasons[0] || fleet.nextAction,
+    officiallyVerified: fleet.officiallyVerified,
+    photosApproved: fleet.photosApproved,
+    documentsMandatoryValid: fleet.documentsMandatoryValid,
+    documentsMandatoryApplicable: fleet.documentsMandatoryApplicable,
+    documentsPhotoValid: fleet.documentsPhotoValid,
+    documentsPhotoRequired: fleet.documentsPhotoRequired,
+    liveCanReceiveJobs: fleet.liveCanReceiveJobs,
+  };
+}
+
 export async function loadProductionExceptionWorkspace(filters: ProductionExceptionFilters = {}) {
-  const all = await loadUniverse();
+  const [all, fleet] = await Promise.all([loadUniverse(), loadFleetDriverStatuses()]);
+  const fleetById = new Map(fleet.map((row) => [row.driverId, row]));
   const filtered = all.filter((row) => {
     if (filters.documentType && row.expectedDocumentType !== filters.documentType) return false;
     if (filters.severity && !row.exceptions.some((item) => item.severity === filters.severity)) return false;
@@ -173,6 +241,7 @@ export async function loadProductionExceptionWorkspace(filters: ProductionExcept
     if (filters.confirmation === "unconfirmed" && row.adminConfirmed) return false;
     if (filters.queue && isAdminQueue(filters.queue) && !row.queues.includes(filters.queue)) return false;
     if (filters.driverId && row.driverId !== filters.driverId) return false;
+    if (filters.documentId && row.documentId !== filters.documentId) return false;
     return true;
   });
 
@@ -226,8 +295,10 @@ export async function loadProductionExceptionWorkspace(filters: ProductionExcept
     lastReviewedDocumentId: scoped.find((row) => row.reviewStatus === "reviewed")?.documentId || null,
     recurringCorrections: [],
     unknownLayouts: [],
+    driverContext: driverContextFor(filters.driverId, fleetById),
     documents: filtered.slice(start, start + pageSize).map((row) => ({
       documentId: row.documentId,
+      ...identityFor(row, fleetById),
       expectedDocumentType: row.expectedDocumentType,
       actualDocumentType: row.actualDocumentType,
       issuingAuthority: row.issuingAuthority,
@@ -262,14 +333,28 @@ export async function loadProductionExceptionWorkspace(filters: ProductionExcept
 }
 
 export async function loadProductionExceptionDocument(documentId: string) {
-  const all = await loadUniverse();
+  const [all, fleet] = await Promise.all([loadUniverse(), loadFleetDriverStatuses()]);
   const row = all.find((item) => item.documentId === documentId);
   if (!row) return null;
+  const fleetById = new Map(fleet.map((item) => [item.driverId, item]));
   const supabase = createAdminClient();
   const decisions = supabase ? await loadProductionExceptionDecisions(supabase, documentId) : [];
   const reviewStatus = supabase ? await productionExceptionReviewStatus(supabase, documentId) : row.reviewStatus;
+  const fleetRow = row.driverId ? fleetById.get(String(row.driverId)) : undefined;
   return {
     ...row,
+    ...identityFor(row, fleetById),
+    phone: fleetRow?.phone || null,
+    email: fleetRow?.email || null,
+    currentlyCompliant: fleetRow?.currentlyCompliant ?? null,
+    blocksJobs: (() => {
+      const officialOnly =
+        row.officialVerificationPending &&
+        row.exceptions.every((item) => item.category === "external_verification_required");
+      if (officialOnly) return false;
+      return fleetRow ? fleetRow.jobEligibility !== "Ready" : null;
+    })(),
+    adminAction: fleetRow?.nextAction || null,
     reviewStatus,
     documentReviewStatus: reviewStatus,
     externalVerificationStatus: row.officialVerificationPending ? "outstanding" : "not_required",

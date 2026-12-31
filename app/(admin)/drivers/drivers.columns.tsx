@@ -46,30 +46,25 @@ function stop(event: { stopPropagation: () => void }) {
 }
 
 function documentTone(driver: Driver): { className: string; label: string } {
-  if (driver.fleet_compliance_status === "Compliant") {
-    return { className: "text-emerald-400", label: "Currently compliant" };
-  }
-  if (driver.fleet_compliance_status === "Needs Review") {
-    return { className: "text-amber-400", label: "Needs Review" };
-  }
-  if (driver.fleet_compliance_status === "Non-Compliant") {
-    return { className: "text-red-400", label: "Non-Compliant" };
-  }
+  const valid = driver.documents_mandatory_valid ?? 0;
+  const applicable = driver.documents_mandatory_applicable ?? 0;
+  const photosValid = driver.documents_photo_valid ?? 0;
+  const photosRequired = driver.documents_photo_required ?? 4;
   const missing = driver.documents_missing_count ?? 0;
   const expired = driver.documents_expired_count ?? 0;
   const rejected = driver.documents_rejected_count ?? 0;
   const pending = driver.documents_pending_count ?? 0;
-  const optionalMissing = driver.documents_optional_missing_count ?? 0;
-  if (missing > 0 || expired > 0 || rejected > 0) {
-    return { className: "text-red-400", label: driver.documents_summary_label || "—" };
+  const paperLabel = `${valid}/${applicable} currently valid`;
+  if (valid < applicable && (missing > 0 || expired > 0 || rejected > 0)) {
+    return { className: "text-red-400", label: paperLabel };
   }
-  if (pending > 0) {
-    return { className: "text-amber-400", label: driver.documents_summary_label || "—" };
+  if (pending > 0 || valid < applicable) {
+    return { className: "text-amber-400", label: paperLabel };
   }
-  if (optionalMissing > 0) {
-    return { className: "text-muted-foreground", label: driver.documents_summary_label || "—" };
+  if (photosValid < photosRequired) {
+    return { className: "text-amber-400", label: paperLabel };
   }
-  return { className: "text-emerald-400", label: driver.documents_summary_label || "Approved and valid" };
+  return { className: "text-emerald-400", label: paperLabel };
 }
 
 function eligibilityVariant(label: string | undefined): "success" | "warning" | "error" | "neutral" {
@@ -136,18 +131,23 @@ function DocumentSummaryCell({
         onOpenDocuments();
       }}
     >
-      <p className="text-[13px] font-medium text-emerald-400/90">
-        {driver.fleet_currently_compliant === true
-          ? "Currently compliant"
-          : driver.fleet_currently_compliant === false
-            ? "Not currently compliant"
-            : `${driver.documents_uploaded_count ?? 0}/${driver.documents_total_positions ?? 14} uploaded`}
+      <p className={`text-[13px] font-medium ${tone.className}`}>{tone.label}</p>
+      <p className="text-[12px] text-muted-foreground">
+        {`Uploaded ${driver.documents_uploaded_count ?? 0} · Approved ${driver.documents_approved_count ?? 0}`}
       </p>
-      <p className={`text-[12px] font-medium ${tone.className}`}>{tone.label}</p>
+      <p className="text-[12px] text-muted-foreground">
+        {`Photos ${driver.documents_photo_valid ?? 0}/${driver.documents_photo_required ?? 4} · Profile ${driver.profile_photo_status || "Not reviewed"}`}
+      </p>
+      {(driver.documents_exempt_count ?? 0) > 0 ? (
+        <p className="text-[12px] text-muted-foreground">MOT Exempt</p>
+      ) : null}
       <HoverPanel anchor={hover.anchor}>
+        <p>{`Mandatory currently valid: ${driver.documents_mandatory_valid ?? 0}/${driver.documents_mandatory_applicable ?? 0}`}</p>
+        <p>{`Uploaded documents: ${driver.documents_uploaded_count ?? 0}`}</p>
+        <p>{`Approved documents: ${driver.documents_approved_count ?? 0}`}</p>
         <p>{`Driver documents: ${driver.documents_driver_uploaded ?? 0}/6`}</p>
         <p>{`Vehicle documents: ${driver.documents_vehicle_uploaded ?? 0}/4`}</p>
-        <p>{`Vehicle photos: ${driver.documents_photo_uploaded ?? 0}/4`}</p>
+        <p>{`Vehicle photos: ${driver.documents_photo_valid ?? 0}/${driver.documents_photo_required ?? 4}`}</p>
         <p>Profile photo: {driver.profile_photo_status || "Not reviewed"}</p>
         <p className="text-red-400">Mandatory missing: {driver.documents_missing_count ?? 0}</p>
         <p className="text-muted-foreground">Optional missing: {driver.documents_optional_missing_count ?? 0}</p>
@@ -324,7 +324,11 @@ export function getDriverColumns({
               <div className="mt-1 space-y-0.5 md:hidden">
                 <p className="text-[12px] text-muted-foreground">
                   {driver.vehicle_registration || "No vehicle"}
-                  {driver.fleet_compliance_status ? ` · ${driver.fleet_compliance_status}` : driver.documents_summary_label ? ` · ${driver.documents_summary_label}` : ""}
+                  {driver.documents_mandatory_applicable
+                    ? ` · ${driver.documents_mandatory_valid ?? 0}/${driver.documents_mandatory_applicable} currently valid`
+                    : driver.fleet_compliance_status
+                      ? ` · ${driver.fleet_compliance_status}`
+                      : ""}
                 </p>
                 <p className="text-[12px] text-muted-foreground">{driver.eligibility_label || "Cannot Work"}</p>
               </div>

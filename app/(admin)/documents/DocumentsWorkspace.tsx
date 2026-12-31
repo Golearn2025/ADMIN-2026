@@ -343,7 +343,9 @@ export default function DocumentsWorkspace() {
       </div>
       {view === "exceptions" ? <ShadowExceptionWorkspace /> : null}
       {view === "queues" ? <AdminWorkQueuesWorkspace /> : null}
-      {view === "photos" ? <PhotoApprovalQueue driverId={expandedDriverId} /> : null}
+      {view === "photos" ? (
+        <PhotoApprovalQueue driverId={expandedDriverId} documentId={searchParams.get("document")} />
+      ) : null}
       {view !== "exceptions" && view !== "queues" && view !== "photos" ? (
       <div className="flex flex-wrap gap-2">
         {FILTERS.map(([key, label]) => (
@@ -513,7 +515,7 @@ export default function DocumentsWorkspace() {
         <div className="space-y-3">
           <DriverFleetStatusPanel driverId={expandedDriverId} />
           <div className="overflow-x-auto rounded-lg border border-border bg-card">
-            <FleetDriverDossier driverId={expandedDriverId} />
+            <FleetDriverDossier driverId={expandedDriverId} focusDocumentId={searchParams.get("document")} />
           </div>
         </div>
       ) : null}
@@ -528,6 +530,9 @@ export default function DocumentsWorkspace() {
           record={review.record}
           queue={review.queue}
           onClose={closeReview}
+          onSaved={() => {
+            if (view === "driver" && expandedDriverId) setExpandedDriverId(expandedDriverId);
+          }}
           onNavigate={(next) => setReview({ ...review, record: next })}
           onApprovedNext={(next) => {
             if (!next) {

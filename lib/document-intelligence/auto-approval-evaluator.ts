@@ -430,6 +430,9 @@ export function evaluateAutoApproval(input: AutoApprovalContext): AutoApprovalEv
   }
 
   if (input.documentType === "bank_statement") {
+    if (input.classifiedAs === "hmrc_ni_letter" || /hmrc|national insurance/i.test(String(input.classifiedAs || ""))) {
+      return finish("driver_action", ["The uploaded file looks like an HMRC National Insurance letter, not a bank statement."]);
+    }
     const holder = field(input.ocrFields, "account_holder");
     const evidenceDate = isoDate(field(input.ocrFields, "evidence_date"));
     if (!holder || !evidenceDate) {

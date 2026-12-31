@@ -340,6 +340,7 @@ export default function DriversPage() {
             activeFilter={driversState.activeFilter}
             onFilterChange={driversState.setActiveFilter}
             onAddDriver={() => setAddOpen(true)}
+            isLoading={driversState.isLoading}
           />
           <div className="px-4 pb-3 md:px-6">
             <EnforcementOffBanner />

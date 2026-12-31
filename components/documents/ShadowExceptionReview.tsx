@@ -11,6 +11,22 @@ import { CORRECTION_REASONS, type CorrectionReason, type ShadowReviewAction } fr
 type ShadowDetail = {
   documentId: string;
   entityType: string;
+  driverId?: string | null;
+  driverCode?: string | null;
+  driverName?: string | null;
+  profilePhotoUrl?: string | null;
+  vehicleRegistration?: string | null;
+  vehicleMakeModel?: string | null;
+  driverAuthority?: string | null;
+  vehicleAuthority?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  accountStatus?: string | null;
+  complianceStatus?: string | null;
+  jobEligibility?: string | null;
+  restrictionReason?: string | null;
+  adminAction?: string | null;
+  blocksJobs?: boolean | null;
   expectedDocumentType: string;
   actualDocumentType: string | null;
   template: string | null;
@@ -47,24 +63,37 @@ export function ShadowExceptionReview({
   documentId,
   documentType,
   template,
+  driverId,
+  queue,
+  reviewStatus,
   onClose,
   onNext,
 }: {
   documentId: string;
   documentType?: string;
   template?: string;
+  driverId?: string;
+  queue?: string;
+  reviewStatus?: string;
   onClose: () => void;
   onNext: (nextId: string | null) => void;
 }) {
   const [detail, setDetail] = useState<ShadowDetail | null>(null);
+  const [missing, setMissing] = useState(false);
   const [values, setValues] = useState<Record<string, string>>({});
   const [reason, setReason] = useState<CorrectionReason | "">("");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
+    setDetail(null);
+    setMissing(false);
     void fetch(`/api/admin/documents/exceptions/${documentId}`)
-      .then((response) => response.json())
-      .then((payload: ShadowDetail) => {
+      .then(async (response) => {
+        const payload = (await response.json()) as ShadowDetail & { error?: string };
+        if (!response.ok || !payload?.documentId || !Array.isArray(payload.exceptions)) {
+          setMissing(true);
+          return;
+        }
         setDetail(payload);
         const nextValues: Record<string, string> = {};
         const catalogKeys = fieldsForDocumentType(documentType || payload.expectedDocumentType).map((field) => field.key);
@@ -76,8 +105,11 @@ export function ShadowExceptionReview({
             payload.confirmedFields?.[key] || payload.declaredFields?.[key] || payload.extractedFields?.[key] || "";
         }
         setValues(nextValues);
+      })
+      .catch(() => {
+        setMissing(true);
       });
-  }, [documentId]);
+  }, [documentId, documentType]);
 
   const fieldKeys = useMemo(() => {
     if (!detail) return [];
@@ -99,6 +131,9 @@ export function ShadowExceptionReview({
           correctionReason: reason || null,
           documentType: documentType || detail.expectedDocumentType,
           template: template || detail.template || undefined,
+          driverId: driverId || detail.driverId || undefined,
+          queue: queue || undefined,
+          reviewStatus: reviewStatus || undefined,
           fields: fieldKeys.map((fieldKey) => ({
             fieldKey,
             value: action === "correct_value" || action === "save_and_next" ? values[fieldKey] || null : detail.extractedFields[fieldKey] || null,
@@ -118,6 +153,14 @@ export function ShadowExceptionReview({
     } finally {
       setBusy(false);
     }
+  }
+
+  if (missing) {
+    return (
+      <div className="rounded-lg border border-border p-4 text-sm text-muted-foreground">
+        This document is not in the exception queue. Open the driver document review for the same file.
+      </div>
+    );
   }
 
   if (!detail) {
@@ -140,10 +183,29 @@ export function ShadowExceptionReview({
         <div className="flex items-start justify-between gap-2">
           <div>
             <h3 className="text-base font-semibold">Exception review</h3>
+            <p className="text-sm font-medium">
+              {[detail.driverName, detail.driverCode, detail.vehicleMakeModel, detail.vehicleRegistration]
+                .filter(Boolean)
+                .join(" · ") || "Driver context unavailable"}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {[detail.phone, detail.email, detail.driverAuthority, detail.vehicleAuthority, detail.accountStatus, detail.complianceStatus, detail.jobEligibility]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
             <p className="text-xs text-muted-foreground">
               This panel records corrections and decisions. It does not approve, reject or activate documents. {detail.expectedDocumentType} ·{" "}
               {detail.template || "unknown template"} · Extraction {detail.extractionStatus} · Official verification{" "}
               {detail.externalVerificationStatus} · Operational compliance unchanged · Review {detail.documentReviewStatus}
+            </p>
+            <p className="mt-1 text-sm">
+              Problem: {detail.exceptions[0]?.reason || detail.restrictionReason || "Review the compared values."}
+            </p>
+            <p className="text-sm">
+              Administrator action: {detail.exceptions[0]?.recommendedAction || detail.adminAction || "Confirm or correct the unresolved fields."}
+            </p>
+            <p className="text-sm">
+              Blocks jobs: {detail.blocksJobs ? "Yes" : "No"} · Official verification outstanding does not by itself block Job Ready.
             </p>
           </div>
           <Button type="button" variant="outline" size="sm" onClick={onClose}>

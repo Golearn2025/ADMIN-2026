@@ -227,6 +227,7 @@ export function useDriversPage() {
     setSelectedDriverId(driverId);
     const tab = searchParams.get("tab");
     if (tab) setProfileTab(tab);
+    else if (searchParams.get("document")) setProfileTab("documents");
     setProfileOpen(true);
   }, [searchParams]);
 

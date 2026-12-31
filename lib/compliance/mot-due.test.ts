@@ -72,6 +72,31 @@ describe("MOT operator due dates", () => {
     assert.equal(old.operatorDue, "2026-10-01");
   });
 
+  it("keeps the approved TfL operator due at 6 months from the MOT test date", () => {
+    const result = resolveMotOperatorDue({
+      driverAuthority: "TfL",
+      vehicleAuthority: "TfL",
+      testDate: "2026-08-01",
+      certificateExpiry: "2027-07-31",
+      firstRegistrationDate: "2019-04-01",
+      today: "2026-12-31",
+    });
+    assert.equal(result.rule, "tfl_6_months");
+    assert.equal(result.operatorDue, "2027-02-01");
+  });
+
+  it("does not treat manufacture year as first registration", () => {
+    const result = resolveMotOperatorDue({
+      vehicleAuthority: "TfL",
+      testDate: null,
+      certificateExpiry: null,
+      firstRegistrationDate: null,
+      today: "2026-12-31",
+    });
+    assert.equal(result.exempt, false);
+    assert.equal(result.needsDateCheck, true);
+  });
+
   it("adds calendar months without inventing a missing test date", () => {
     assert.equal(addMonthsIso("2026-01-31", 1), "2026-02-28");
     const missing = resolveMotOperatorDue({

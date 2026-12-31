@@ -198,6 +198,53 @@ test("fleet driver list does not classify missing vehicle photographs as optiona
     "Interior Front",
     "Interior Rear",
   ]);
+  assert.equal(summary.documents_mandatory_valid, 9);
+  assert.equal(summary.documents_mandatory_applicable, 9);
+  assert.equal(summary.documents_photo_valid, 0);
+});
+
+test("operational MOT overdue reduces the currently valid mandatory counter", () => {
+  const summary = buildDocumentSummary({
+    driverDocs: [
+      { document_type: "driving_licence", status: "approved", expiry_date: "2028-01-01" },
+      { document_type: "pco_licence", status: "approved", expiry_date: "2028-01-01" },
+      { document_type: "bank_statement", status: "approved", expiry_date: null },
+      { document_type: "proof_of_address", status: "approved", expiry_date: null },
+    ],
+    vehicleDocs: [
+      { document_type: "phv_licence", status: "approved", expiry_date: "2028-01-01" },
+      { document_type: "mot_certificate", status: "approved", expiry_date: "2027-06-01" },
+      { document_type: "insurance_certificate", status: "approved", expiry_date: "2028-01-01" },
+      { document_type: "v5c_logbook", status: "approved", expiry_date: null },
+    ],
+    motExempt: false,
+    motComplianceDue: "2020-01-01",
+    identitySatisfiedByLicence: true,
+  });
+  assert.equal(summary.documents_mandatory_applicable, 8);
+  assert.equal(summary.documents_mandatory_valid, 7);
+  assert.equal(summary.documents_expired_labels.includes("MOT Certificate"), true);
+});
+
+test("a legally MOT-exempt vehicle is not penalised for a missing MOT", () => {
+  const summary = buildDocumentSummary({
+    driverDocs: [
+      { document_type: "driving_licence", status: "approved", expiry_date: "2028-01-01" },
+      { document_type: "pco_licence", status: "approved", expiry_date: "2028-01-01" },
+      { document_type: "bank_statement", status: "approved", expiry_date: null },
+      { document_type: "proof_of_address", status: "approved", expiry_date: null },
+    ],
+    vehicleDocs: [
+      { document_type: "phv_licence", status: "approved", expiry_date: "2028-01-01" },
+      { document_type: "insurance_certificate", status: "approved", expiry_date: "2028-01-01" },
+      { document_type: "v5c_logbook", status: "approved", expiry_date: null },
+    ],
+    motExempt: true,
+    identitySatisfiedByLicence: true,
+  });
+  assert.equal(summary.documents_mandatory_applicable, 7);
+  assert.equal(summary.documents_mandatory_valid, 7);
+  assert.equal(summary.documents_exempt_count, 1);
 });
 
 test("previous Phase 3B optional-document cases still pass and photos are no longer optional", () => {

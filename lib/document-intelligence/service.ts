@@ -66,6 +66,7 @@ import { bestRecordField, resolveMotOperatorDue } from "@/lib/compliance/mot-due
 import { VEHICLE_COLOR_LABELS } from "@/lib/vehicles/colors";
 import { VEHICLE_MODELS } from "@/lib/vehicles/catalog";
 import { derivedCommercialCategory, reviewV5cIdentity } from "./v5c-review";
+import { findDocumentForPhotoSlot, REQUIRED_VEHICLE_PHOTO_SLOTS } from "./photo-slots";
 import { resolveDocumentStatusDimensions } from "./document-status-dimensions";
 import {
   identityAlternativeEvidenceReview,
@@ -419,6 +420,28 @@ export async function getDriverCompliancePayload(
     );
   }
 
+  const { data: profileRow } = await supabase
+    .from("drivers")
+    .select("profile_photo_url, profile_photo_status")
+    .eq("id", driverId)
+    .maybeSingle();
+  documents.push(
+    buildRecord({
+      entityType: "driver_document",
+      documentId: null,
+      documentType: "profile_photo",
+      driverId,
+      vehicleId: null,
+      status: profileRow?.profile_photo_status || (profileRow?.profile_photo_url ? "pending" : "missing"),
+      fileUrl: profileRow?.profile_photo_url || null,
+      mimeType: null,
+      declaredExpiry: null,
+      declared: {},
+      lastVerificationDate: null,
+      officialStatus: "not_checked",
+    })
+  );
+
   for (const doc of vehicleDocs) {
     if (!isStructuredDocumentType(doc.document_type)) continue;
     const vehicle = vehicles.find((item) => item.id === doc.vehicle_id);
@@ -450,6 +473,30 @@ export async function getDriverCompliancePayload(
         extractedRow: findLayer(fieldSets, doc.document_type, doc.id, "ocr_extracted"),
         confirmedRow: findLayer(fieldSets, doc.document_type, doc.id, "admin_confirmed"),
         officialRow: findLayer(fieldSets, doc.document_type, doc.id, "officially_verified"),
+        lastVerificationDate: null,
+        officialStatus: "not_checked",
+      })
+    );
+  }
+
+  const primaryVehicleId = vehicles[0]?.id || null;
+  for (const slot of REQUIRED_VEHICLE_PHOTO_SLOTS) {
+    const photo = findDocumentForPhotoSlot(
+      vehicleDocs.filter((doc) => !primaryVehicleId || doc.vehicle_id === primaryVehicleId),
+      slot
+    );
+    documents.push(
+      buildRecord({
+        entityType: "vehicle_document",
+        documentId: photo?.id || null,
+        documentType: slot,
+        driverId,
+        vehicleId: photo?.vehicle_id || primaryVehicleId,
+        status: photo?.status || "missing",
+        fileUrl: photo?.file_url || null,
+        mimeType: photo?.mime_type || null,
+        declaredExpiry: null,
+        declared: {},
         lastVerificationDate: null,
         officialStatus: "not_checked",
       })

@@ -23,6 +23,7 @@ import {
 } from "@/lib/features/drivers/list-query";
 import type { Driver } from "@/lib/features/drivers/drivers.types";
 import { loadFleetDriverStatuses } from "@/lib/compliance/fleet-driver-status";
+import { londonTodayIso } from "@/lib/utils/uk-date";
 import { VEHICLE_CATEGORY_LABELS, VEHICLE_MODEL_LABELS } from "@/lib/vehicles/catalog";
 
 const PRIMARY_FILTERS = new Set(["all", "pending", "approved", "incomplete", "suspended", "inactive"]);
@@ -302,11 +303,16 @@ export async function GET(request: NextRequest) {
           null
         : null;
       const textModel = [vehicle?.make, vehicle?.model].filter(Boolean).join(" ") || null;
+      const drivingLicence = docs.find((doc) => doc.document_type === "driving_licence");
+      const identitySatisfiedByLicence =
+        Boolean(drivingLicence?.status === "approved") &&
+        !(drivingLicence?.expiry_date && drivingLicence.expiry_date < londonTodayIso());
       const summary = buildDocumentSummary({
         driverDocs: docs,
         vehicleDocs: vehicleDocRows,
         motExempt: mot?.exempt === true,
-        motComplianceDue: mot?.due || null,
+        motComplianceDue: mot?.exempt === true ? null : mot?.operatorDue || null,
+        identitySatisfiedByLicence,
         profilePhotoStatus: driver.profile_photo_status,
         ocrIssueCount: ocrByDriver.get(driver.id) || 0,
       });

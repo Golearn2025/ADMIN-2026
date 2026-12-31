@@ -112,6 +112,10 @@ export type DriverDocumentSummary = {
   documents_driver_uploaded: number;
   documents_vehicle_uploaded: number;
   documents_photo_uploaded: number;
+  documents_photo_valid: number;
+  documents_photo_required: number;
+  documents_mandatory_applicable: number;
+  documents_mandatory_valid: number;
   documents_total_positions: number;
   documents_summary_label: string;
   documents_missing_labels: string[];
@@ -122,11 +126,24 @@ export type DriverDocumentSummary = {
   profile_photo_status: ProfilePhotoStatus | null;
 };
 
+const MANDATORY_PAPER_POSITIONS = [
+  "driving_licence",
+  "proof_of_identity",
+  "pco_licence",
+  "bank_statement",
+  "proof_of_address",
+  "phv_licence",
+  "mot_certificate",
+  "insurance_certificate",
+  "v5c_logbook",
+] as const;
+
 export function buildDocumentSummary(input: {
   driverDocs: DocRow[];
   vehicleDocs: DocRow[];
   motExempt: boolean;
   motComplianceDue?: string | null;
+  identitySatisfiedByLicence?: boolean;
   profilePhotoStatus?: ProfilePhotoStatus | null;
   ocrIssueCount?: number;
 }): DriverDocumentSummary {
@@ -136,7 +153,9 @@ export function buildDocumentSummary(input: {
   const vehicleByType = new Map(
     input.vehicleDocs.map((doc) => {
       if (doc.document_type === "mot_certificate" && input.motComplianceDue) {
-        return [doc.document_type || "", { ...doc, expiry_date: input.motComplianceDue }];
+        const dates = [doc.expiry_date, input.motComplianceDue].filter(Boolean) as string[];
+        dates.sort();
+        return [doc.document_type || "", { ...doc, expiry_date: dates[0] || input.motComplianceDue }];
       }
       return [doc.document_type || "", doc];
     })
@@ -163,13 +182,18 @@ export function buildDocumentSummary(input: {
   for (const type of FLEET_DOCUMENT_POSITIONS) {
     const optional = OPTIONAL_DRIVER_DOCUMENT_TYPES.has(type);
     const isExempt = type === "mot_certificate" && input.motExempt;
+    const identityCoveredByLicence =
+      type === "proof_of_identity" && input.identitySatisfiedByLicence === true && !driverByType.get("proof_of_identity");
     const photoSlot = photoSlotForDocumentType(type);
     const doc =
       driverByType.get(type) ||
       (photoSlot ? findDocumentForPhotoSlot(vehicleDocs, photoSlot) : vehicleByType.get(type));
     const label = DOCUMENT_LABELS[type] || type;
-    if (isExempt && !doc) {
+    if (isExempt) {
       exempt += 1;
+      continue;
+    }
+    if (identityCoveredByLicence) {
       continue;
     }
     if (!doc) {
@@ -210,6 +234,26 @@ export function buildDocumentSummary(input: {
 
   const nextExpiry = expiryDates.slice().sort()[0] || null;
 
+  let mandatoryApplicable = 0;
+  let mandatoryValid = 0;
+  for (const type of MANDATORY_PAPER_POSITIONS) {
+    if (type === "mot_certificate" && input.motExempt) continue;
+    if (type === "proof_of_identity" && input.identitySatisfiedByLicence && !driverByType.get("proof_of_identity")) continue;
+    mandatoryApplicable += 1;
+    const doc = driverByType.get(type) || vehicleByType.get(type);
+    if (!doc) continue;
+    if (isExpired(doc, today)) continue;
+    if (doc.status === "rejected" || doc.status !== "approved") continue;
+    mandatoryValid += 1;
+  }
+
+  let photoValid = 0;
+  for (const type of PHOTO_POSITIONS) {
+    const photoSlot = photoSlotForDocumentType(type);
+    const doc = photoSlot ? findDocumentForPhotoSlot(vehicleDocs, photoSlot) : vehicleByType.get(type);
+    if (doc && doc.status === "approved" && !isExpired(doc, today)) photoValid += 1;
+  }
+
   return {
     documents_uploaded_count: uploaded,
     documents_approved_count: approved,
@@ -223,6 +267,10 @@ export function buildDocumentSummary(input: {
     documents_driver_uploaded: driverUploaded,
     documents_vehicle_uploaded: vehicleUploaded,
     documents_photo_uploaded: photoUploaded,
+    documents_photo_valid: photoValid,
+    documents_photo_required: PHOTO_POSITIONS.length,
+    documents_mandatory_applicable: mandatoryApplicable,
+    documents_mandatory_valid: mandatoryValid,
     documents_total_positions: FLEET_DOCUMENT_POSITIONS.length,
     documents_summary_label: summaryLabel,
     documents_missing_labels: missingLabels,

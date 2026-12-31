@@ -87,6 +87,7 @@ interface DriverDocumentsTabProps {
   operatorLicenceHolderName?: string | null;
   operatorLicenceOperatingAddress?: string | null;
   operatorLicenceIssueDate?: string | null;
+  focusDocumentId?: string | null;
   onRefresh: () => void;
 }
 
@@ -109,6 +110,7 @@ export function DriverDocumentsTab({
   operatorLicenceHolderName = null,
   operatorLicenceOperatingAddress = null,
   operatorLicenceIssueDate = null,
+  focusDocumentId = null,
   onRefresh 
 }: DriverDocumentsTabProps) {
   const [userId, setUserId] = useState<string>("");
@@ -401,6 +403,13 @@ export function DriverDocumentsTab({
       entityType: "vehicle_id" in doc ? "vehicle_document" : "driver_document",
     });
   };
+
+  useEffect(() => {
+    if (!focusDocumentId) return;
+    handleViewDocument(focusDocumentId);
+    // Open the exact document requested by Work Queue once files are loaded.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusDocumentId, driverDocuments, vehicleDocuments]);
 
   const handleDownloadDocument = async (docId: string) => {
     console.log('⬇️ Download document:', docId);

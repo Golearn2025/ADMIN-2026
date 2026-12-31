@@ -20,18 +20,20 @@ export function DriversPageHeader({
   activeFilter,
   onFilterChange,
   onAddDriver,
+  isLoading = false,
 }: {
   fleetTotal: number;
   counts: Record<string, number>;
   activeFilter: DriverFilterTab;
   onFilterChange: (filter: DriverFilterTab) => void;
   onAddDriver: () => void;
+  isLoading?: boolean;
 }) {
   return (
     <div className="bg-card">
       <PageHeader
         title="Drivers"
-        subtitle={`${fleetTotal} drivers`}
+        subtitle={isLoading ? "Loading drivers…" : `${fleetTotal} drivers`}
         actions={
           <Button size="sm" onClick={onAddDriver}>
             <UserPlus className="mr-2 h-4 w-4" />
@@ -54,7 +56,7 @@ export function DriversPageHeader({
               }`}
             >
               {tab.label}
-              <span className="text-xs font-semibold">{counts[tab.countKey] ?? 0}</span>
+              <span className="text-xs font-semibold">{isLoading ? "—" : counts[tab.countKey] ?? 0}</span>
             </button>
           );
         })}

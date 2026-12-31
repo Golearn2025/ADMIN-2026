@@ -119,6 +119,10 @@ export async function applyProductionExceptionReview(
     actorId: string | null;
     fields?: Array<{ fieldKey?: string; value?: string | null }> | Record<string, unknown>;
     correctionReason?: string | null;
+    driverId?: string;
+    documentType?: string;
+    queue?: string;
+    reviewStatus?: string;
   }
 ) {
   const resolved = await resolveDocument(supabase, input.documentId);
@@ -213,7 +217,14 @@ export async function applyProductionExceptionReview(
     });
   }
 
-  const workspace = await loadProductionExceptionWorkspace({ reviewStatus: "pending", page: 1, pageSize: 25 });
+  const workspace = await loadProductionExceptionWorkspace({
+    reviewStatus: input.reviewStatus || "pending",
+    driverId: input.driverId,
+    documentType: input.documentType,
+    queue: input.queue,
+    page: 1,
+    pageSize: 100,
+  });
   const nextExceptionId =
     input.action === "save_and_next" || input.action === "confirm_value" || input.action === "correct_value"
       ? workspace.documents.find((row) => row.documentId !== input.documentId)?.documentId || workspace.nextExceptionId

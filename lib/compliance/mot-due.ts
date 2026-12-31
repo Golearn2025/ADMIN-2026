@@ -17,6 +17,7 @@ export type MotDueInput = {
   testDate?: string | null;
   certificateExpiry?: string | null;
   firstRegistrationDate?: string | null;
+  licenceGrantDate?: string | null;
   today?: string;
 };
 
@@ -76,6 +77,7 @@ export function resolveMotOperatorDue(input: MotDueInput): MotDueResult {
   const testDate = asIsoDate(input.testDate);
   const certificateExpiry = asIsoDate(input.certificateExpiry);
   const firstRegistrationDate = asIsoDate(input.firstRegistrationDate);
+  const licenceGrantDate = asIsoDate(input.licenceGrantDate);
   const authority = driverAuthorityBucket(input.driverAuthority, input.vehicleAuthority);
 
   let rule: MotRule = "certificate_annual";

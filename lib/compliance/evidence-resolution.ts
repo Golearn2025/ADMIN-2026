@@ -16,6 +16,7 @@ const LEGAL_DOCUMENT_TYPES = new Set([
   "insurance_certificate",
   "mot_certificate",
   "v5c_logbook",
+  "bank_statement",
 ]);
 
 const CLASSIFICATION_ALIASES: Record<string, string[]> = {
@@ -43,12 +44,41 @@ export function namedAuthority(value: string | null | undefined): string | null 
   return bucket;
 }
 
-export function resolveDocumentAuthority(input: AuthorityEvidence): ResolvedAuthority {
+export type LayeredEvidence = {
+  official?: string | null;
+  confirmed?: string | null;
+  declared?: string | null;
+  table?: string | null;
+  ocr?: string | null;
+};
+
+function presentValue(value: string | null | undefined): string | null {
+  const text = String(value || "").trim();
+  return text ? text : null;
+}
+
+export function resolveOperationalField(input: LayeredEvidence): {
+  value: string | null;
+  source: "official" | "confirmed" | "declared" | "table" | "ocr" | null;
+} {
+  const ranked: Array<["official" | "confirmed" | "declared" | "table" | "ocr", string | null]> = [
+    ["official", presentValue(input.official)],
+    ["confirmed", presentValue(input.confirmed)],
+    ["declared", presentValue(input.declared)],
+    ["table", presentValue(input.table)],
+    ["ocr", presentValue(input.ocr)],
+  ];
+  const match = ranked.find((entry) => entry[1]);
+  return { value: match?.[1] || null, source: match?.[0] || null };
+}
+
+export function resolveDocumentAuthority(input: AuthorityEvidence & { official?: string | null }): ResolvedAuthority {
   const ranked: Array<[string, string | null]> = [
-    ["ocr", namedAuthority(input.ocr)],
-    ["table", namedAuthority(input.table)],
-    ["declared", namedAuthority(input.declared)],
+    ["official", namedAuthority(input.official)],
     ["confirmed", namedAuthority(input.confirmed)],
+    ["declared", namedAuthority(input.declared)],
+    ["table", namedAuthority(input.table)],
+    ["ocr", namedAuthority(input.ocr)],
   ];
   const named = ranked.filter((entry): entry is [string, string] => Boolean(entry[1]));
   const unique = [...new Set(named.map((entry) => entry[1]))];
@@ -67,6 +97,16 @@ export function firstPresentDate(...values: Array<string | null | undefined>): s
     if (/^\d{4}-\d{2}-\d{2}$/.test(day)) return day;
   }
   return null;
+}
+
+export function resolveOperationalDate(input: LayeredEvidence): string | null {
+  return firstPresentDate(
+    resolveOperationalField({ official: input.official }).value,
+    resolveOperationalField({ confirmed: input.confirmed }).value,
+    resolveOperationalField({ declared: input.declared }).value,
+    resolveOperationalField({ table: input.table }).value,
+    resolveOperationalField({ ocr: input.ocr }).value
+  );
 }
 
 export function isLegalDocumentType(documentType: string): boolean {

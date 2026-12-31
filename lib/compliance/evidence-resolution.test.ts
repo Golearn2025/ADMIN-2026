@@ -4,6 +4,7 @@ import {
   classificationContradictsDocument,
   classificationNeedsReview,
   resolveDocumentAuthority,
+  resolveOperationalDate,
 } from "./evidence-resolution";
 
 test("OCR named authority wins over unreadable table and historical confirmation text", () => {
@@ -23,7 +24,26 @@ test("named OCR and named table that disagree require review", () => {
     ocr: "TfL",
   });
   assert.equal(resolved.conflict, true);
-  assert.equal(resolved.value, "TfL");
+  assert.equal(resolved.value, "Hertsmere");
+});
+
+test("administrator confirmed authority wins over OCR proposal", () => {
+  const resolved = resolveDocumentAuthority({
+    confirmed: "Hertsmere",
+    ocr: "TfL",
+  });
+  assert.equal(resolved.conflict, true);
+  assert.equal(resolved.value, "Hertsmere");
+});
+
+test("OCR first registration does not beat an administrator confirmed date", () => {
+  assert.equal(
+    resolveOperationalDate({
+      confirmed: "2026-11-18",
+      ocr: "2019-04-01",
+    }),
+    "2026-11-18"
+  );
 });
 
 test("wrong MOT classification is a legal evidence contradiction", () => {

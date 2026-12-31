@@ -14,6 +14,8 @@ export const CLASSIFIED_DOCUMENT_TYPES = [
   "electronic_counterpart",
   "grant_letter",
   "hire_agreement",
+  "bank_statement",
+  "hmrc_ni_letter",
   "profile_photo",
   "vehicle_photo",
   "unknown",
@@ -43,6 +45,7 @@ const SLOT_TO_CLASS: Record<string, ClassifiedDocumentType> = {
   insurance_certificate: "insurance_certificate",
   electronic_counterpart: "electronic_counterpart",
   hire_agreement: "hire_agreement",
+  bank_statement: "bank_statement",
   profile_photo: "profile_photo",
 };
 
@@ -106,6 +109,24 @@ const RULES: Rule[] = [
     template: "dvla-electronic-counterpart",
     weight: 3,
     patterns: [/licence summary/i, /your check code/i, /view driving licence/i, /check code/i],
+  },
+  {
+    type: "hmrc_ni_letter",
+    template: "hmrc-national-insurance",
+    weight: 4,
+    patterns: [
+      /hm revenue/i,
+      /\bhmrc\b/i,
+      /national insurance number/i,
+      /your national insurance/i,
+      /nino\b/i,
+    ],
+  },
+  {
+    type: "bank_statement",
+    template: "bank-statement",
+    weight: 3,
+    patterns: [/bank statement/i, /statement of account/i, /sort code/i, /account number/i],
   },
   {
     type: "driving_licence",
@@ -330,9 +351,11 @@ export function classifyDocumentText(text: string): DocumentClassification {
         ? null
         : documentType === "insurance_schedule"
           ? "insurance_certificate"
-          : documentType === "electronic_counterpart"
+            : documentType === "electronic_counterpart"
             ? "electronic_counterpart"
-            : documentType;
+            : documentType === "hmrc_ni_letter"
+              ? "bank_statement"
+              : documentType;
 
   return {
     likelyType: slotType,
@@ -362,6 +385,7 @@ function slotEvidencePresent(slotType: string, text: string) {
     insurance_certificate: [/certificate of motor insurance/i, /policy schedule/i, /hire and reward/i],
     electronic_counterpart: [/licence summary/i, /check code/i, /view driving licence/i],
     hire_agreement: [/hire agreement/i, /rental agreement/i, /permission letter/i, /rent-to-buy/i],
+    bank_statement: [/bank statement/i, /statement of account/i, /sort code/i, /account number/i],
   };
   return (patterns[slotType] || []).some((pattern) => pattern.test(text));
 }
@@ -386,13 +410,14 @@ export function documentTypeMismatch(
   const grantOnly = classified.documentType === "grant_letter";
   const badgeForVehicle = classified.documentType === "driver_badge" && slotType === "phv_licence";
   const dealerAsMot = classified.documentType === "dealer_registration_screenshot" && slotType === "mot_certificate";
+  const hmrcAsBank = classified.documentType === "hmrc_ni_letter" && slotType === "bank_statement";
   const compatible =
     classified.documentType === expected ||
     (slotType === "pco_licence" && classified.documentType === "driver_badge") ||
     (slotType === "insurance_certificate" && classified.documentType === "insurance_schedule");
   const slotEvidence = slotEvidencePresent(slotType, text);
 
-  if ((compatible && !grantOnly) || (slotEvidence && !grantOnly && !badgeForVehicle && !dealerAsMot)) {
+  if ((compatible && !grantOnly && !hmrcAsBank) || (slotEvidence && !grantOnly && !badgeForVehicle && !dealerAsMot && !hmrcAsBank)) {
     return { mismatch: false, likelyType: classified.likelyType || expected, message: null };
   }
 
@@ -405,6 +430,8 @@ export function documentTypeMismatch(
         ? "This file looks like a driver badge, not a vehicle licence."
         : dealerAsMot
           ? "This file looks like a vehicle enquiry screenshot, not an MOT certificate."
-          : `This file looks like ${classified.documentType.replace(/_/g, " ")}, not ${slotType.replace(/_/g, " ")}.`,
+          : hmrcAsBank
+            ? "This file looks like an HMRC National Insurance letter, not a bank statement."
+            : `This file looks like ${classified.documentType.replace(/_/g, " ")}, not ${slotType.replace(/_/g, " ")}.`,
   };
 }
