@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireDocumentStaff } from "@/lib/auth/document-staff";
 import { loadDriverFleetStatus, loadFleetDriverStatuses, summarizeFleet } from "@/lib/compliance/fleet-driver-status";
-import { compactFleetApiPayload, toWorkQueueListRow } from "@/lib/compliance/fleet-payload";
+import { compactFleetApiPayload, toIndividualDriverStatus } from "@/lib/compliance/fleet-payload";
 
 export const runtime = "nodejs";
 
@@ -27,7 +27,7 @@ export async function GET(request: NextRequest) {
       source: driver?.eligibilitySource || "fleet-driver-status",
       enforcementEnabled: false,
       liveEligibilityUsesLegacyRules: true,
-      driver: driver ? toWorkQueueListRow(driver) : null,
+      driver: driver ? toIndividualDriverStatus(driver) : null,
     });
   }
   const drivers = await loadFleetDriverStatuses();

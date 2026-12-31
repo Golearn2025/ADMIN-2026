@@ -125,6 +125,7 @@ export function AdminWorkQueuesWorkspace() {
   const [page, setPage] = useState(1);
   const [expanded, setExpanded] = useState(false);
   const [ready, setReady] = useState(false);
+  const [restoreScroll, setRestoreScroll] = useState(false);
   const pageSize = 25;
 
   useEffect(() => {
@@ -143,6 +144,7 @@ export function AdminWorkQueuesWorkspace() {
       if (stored.historicalConflict) setHistoricalConflict(String(stored.historicalConflict));
       if (stored.severity) setSeverity(String(stored.severity));
       if (stored.quick) setQuick(String(stored.quick));
+      if (typeof stored.scrollY === "number") setRestoreScroll(true);
     } catch {
       /* keep defaults */
     }
@@ -203,6 +205,17 @@ export function AdminWorkQueuesWorkspace() {
       })
     );
   }, [ready, payload, bucket, search, page, authority, documentType, jobEligibility, complianceStatus, blockerCount, problemType, actionOwner, historicalConflict, severity, quick]);
+
+  useEffect(() => {
+    if (!restoreScroll || !payload) return;
+    try {
+      const stored = JSON.parse(sessionStorage.getItem(QUEUE_STATE_KEY) || "{}") as { scrollY?: number };
+      if (typeof stored.scrollY === "number") window.scrollTo(0, stored.scrollY);
+    } catch {
+      /* ignore */
+    }
+    setRestoreScroll(false);
+  }, [restoreScroll, payload]);
 
   const rows = payload?.queue || [];
   const pageCount = payload?.pageCount || 1;

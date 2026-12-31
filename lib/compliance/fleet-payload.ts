@@ -101,6 +101,35 @@ export function toWorkQueueListRow(row: DriverFleetStatus): WorkQueueListRow {
   };
 }
 
+export function toIndividualDriverStatus(row: DriverFleetStatus): DriverFleetStatus {
+  return {
+    ...toWorkQueueListRow(row),
+    vehicleMake: row.vehicleMake,
+    vehicleModel: row.vehicleModel,
+    documentsMandatoryValid: row.documentsMandatoryValid,
+    documentsMandatoryApplicable: row.documentsMandatoryApplicable,
+    documentsPhotoValid: row.documentsPhotoValid,
+    documentsPhotoRequired: row.documentsPhotoRequired,
+    accountApproved: row.accountApproved,
+    documentsApproved: row.documentsApproved,
+    mandatoryPresent: row.mandatoryPresent,
+    identityReviewed: row.identityReviewed,
+    officiallyVerified: row.officiallyVerified,
+    liveAppVehicleEligible: row.liveAppVehicleEligible,
+    liveDriverEligibility: row.liveDriverEligibility,
+    canReceiveJobsIfEnforced: row.canReceiveJobsIfEnforced,
+    photosApproved: row.photosApproved,
+    restrictedLive: row.restrictedLive,
+    restrictedIfEnforced: row.restrictedIfEnforced,
+    liveRestrictionReasons: row.liveRestrictionReasons,
+    pendingReview: row.pendingReview,
+    vehicleColour: row.vehicleColour,
+    vehicleCategory: row.vehicleCategory,
+    assessmentAccepted: row.assessmentAccepted,
+    eligibilitySource: row.eligibilitySource,
+  };
+}
+
 export function workQueueSeverity(row: {
   liveCanReceiveJobs?: boolean;
   jobEligibility?: string;

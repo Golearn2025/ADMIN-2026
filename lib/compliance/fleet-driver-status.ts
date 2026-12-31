@@ -202,6 +202,22 @@ async function fetchAll(table: string, columns: string, filter?: { column: strin
   return rows;
 }
 
+async function fetchVehicleDocuments(vehicleIds?: string[]) {
+  const columns = "id, vehicle_id, document_type, status, file_url, licence_number, issuing_authority, expiry_date";
+  if (!vehicleIds) return fetchAll("vehicle_documents", columns);
+  if (!vehicleIds.length) return [];
+  const supabase = createAdminClient();
+  if (!supabase) throw new Error("Supabase is not configured");
+  const rows: Json[] = [];
+  for (let from = 0; from < 40000; from += 1000) {
+    const { data, error } = await supabase.from("vehicle_documents").select(columns).in("vehicle_id", vehicleIds).range(from, from + 999);
+    if (error) throw new Error(error.message);
+    rows.push(...(((data || []) as unknown) as Json[]));
+    if (!data || data.length < 1000) break;
+  }
+  return rows;
+}
+
 async function fetchCompactFieldSets(scope?: { driverId?: string; vehicleIds?: string[] }) {
   const supabase = createAdminClient();
   if (!supabase) throw new Error("Supabase is not configured");
@@ -215,15 +231,21 @@ async function fetchCompactFieldSets(scope?: { driverId?: string; vehicleIds?: s
     }
     const { data, error } = await query;
     if (error) {
-      const fallback = await supabase.from("document_field_sets").select("document_id, driver_id, vehicle_id, document_type, layer, fields").range(from, from + 999);
-      if (fallback.error) throw new Error(error.message);
+      let fallback = supabase.from("document_field_sets").select("document_id, driver_id, vehicle_id, document_type, layer, fields").range(from, from + 999);
+      if (scope?.driverId && scope.vehicleIds?.length) {
+        fallback = fallback.or(`driver_id.eq.${scope.driverId},vehicle_id.in.(${scope.vehicleIds.join(",")})`);
+      } else if (scope?.driverId) {
+        fallback = fallback.eq("driver_id", scope.driverId);
+      }
+      const fallbackResult = await fallback;
+      if (fallbackResult.error) throw new Error(error.message);
       rows.push(
-        ...(((fallback.data || []) as unknown) as Json[]).map((row) => ({
+        ...(((fallbackResult.data || []) as unknown) as Json[]).map((row) => ({
           ...row,
           fields: compactFieldsFromUnknown(row.fields),
         }))
       );
-      if (!fallback.data || fallback.data.length < 1000) break;
+      if (!fallbackResult.data || fallbackResult.data.length < 1000) break;
       continue;
     }
     rows.push(...(((data || []) as unknown) as Json[]).map(compactFieldSetRow));
@@ -486,6 +508,10 @@ async function computeFleetDriverStatuses(scopeDriverId?: string): Promise<Drive
   const today = londonToday();
   const driverFilter = scopeDriverId ? { column: "id", value: scopeDriverId } : undefined;
   const driverIdFilter = scopeDriverId ? { column: "driver_id", value: scopeDriverId } : undefined;
+  const scopedVehicles = scopeDriverId
+    ? await fetchAll("vehicles", "id, driver_id, license_plate, make, model, model_id, year, status, deleted_at, updated_at, first_registration_date, color_id, category_id, allowed_categories", driverIdFilter)
+    : null;
+  const scopedVehicleIdList = scopedVehicles?.map((row) => String(row.id));
   const [
     drivers,
     driverDocs,
@@ -505,11 +531,13 @@ async function computeFleetDriverStatuses(scopeDriverId?: string): Promise<Drive
   ] = await Promise.all([
     fetchAll("drivers", "id, status, is_active, is_approved, first_name, last_name, email, phone, driver_code, profile_photo_status, profile_photo_url, deleted_at", driverFilter),
     fetchAll("driver_documents", "id, driver_id, document_type, status, file_url, licence_number, issuing_authority, expiry_date", driverIdFilter),
-    fetchAll("vehicle_documents", "id, vehicle_id, document_type, status, file_url, licence_number, issuing_authority, expiry_date"),
-    fetchCompactFieldSets(),
+    fetchVehicleDocuments(scopedVehicleIdList),
+    fetchCompactFieldSets(scopeDriverId ? { driverId: scopeDriverId, vehicleIds: scopedVehicleIdList } : undefined),
     fetchAll("compliance_driver_register", "driver_id, date_of_birth, address, postcode", driverIdFilter),
     fetchAll("driver_profile_extended", "driver_id, date_of_birth, home_address, deleted_at", driverIdFilter),
-    fetchAll("vehicles", "id, driver_id, license_plate, make, model, model_id, year, status, deleted_at, updated_at, first_registration_date, color_id, category_id, allowed_categories", driverIdFilter),
+    scopedVehicles
+      ? Promise.resolve(scopedVehicles)
+      : fetchAll("vehicles", "id, driver_id, license_plate, make, model, model_id, year, status, deleted_at, updated_at, first_registration_date, color_id, category_id, allowed_categories"),
     fetchAll("vehicle_colors", "id, name"),
     fetchAll("vehicle_categories", "id, name"),
     fetchAll("driver_compliance_v3", "driver_id, can_receive_jobs, compliance_status", driverIdFilter),
@@ -519,9 +547,9 @@ async function computeFleetDriverStatuses(scopeDriverId?: string): Promise<Drive
     fetchAll("dvla_licence_checks", "driver_id, used_at, verification_result", driverIdFilter),
     fetchAll("admin_vehicle_register_v1", "vehicle_id, driver_id, mot_exempt, mot_operator_due, mot_certificate_expiry", driverIdFilter),
   ]);
-  const scopedVehicleIds = new Set(vehicles.map((row) => String(row.id)));
+  const scopedVehicleIdSet = new Set(vehicles.map((row) => String(row.id)));
   const scopedVehicleDocs = scopeDriverId
-    ? vehicleDocs.filter((row) => scopedVehicleIds.has(String(row.vehicle_id)))
+    ? vehicleDocs.filter((row) => scopedVehicleIdSet.has(String(row.vehicle_id)))
     : vehicleDocs;
   const motByVehicle = new Map(
     motRegister.map((row) => [
