@@ -7,7 +7,8 @@
 }
 
 .academy-c {
-  overflow-x: hidden;
+  overflow-x: clip;
+  max-width: 100%;
   --c-bg: #faf9f7;
   --c-surface: #ffffff;
   --c-ink: #211f20;
@@ -39,9 +40,11 @@
 }
 
 .academy-c-shell {
-  width: min(430px, 100%);
+  width: 100%;
+  max-width: 430px;
   margin: 0 auto;
-  padding: 12px var(--c-pad) 28px;
+  padding: 12px var(--c-pad) calc(148px + env(safe-area-inset-bottom, 0px));
+  box-sizing: border-box;
 }
 
 .academy-c-header {
@@ -58,11 +61,12 @@
   gap: 8px;
 }
 .academy-c-brand span {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 800;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.12em;
+  white-space: nowrap;
 }
-.academy-c-monogram { width: 22px; height: 34px; object-fit: contain; }
+.academy-c-monogram { width: 22px; height: 34px; object-fit: contain; flex: 0 0 auto; }
 .academy-c-monogram-centre { justify-self: center; }
 .academy-c-icon-btn,
 .academy-c-exit {
@@ -73,10 +77,21 @@
   font: inherit;
   padding: 0;
 }
-.academy-c-exit { justify-self: end; font-size: 15px; font-weight: 600; }
+.academy-c-exit { justify-self: end; font-size: 14px; font-weight: 600; white-space: nowrap; }
 
+.academy-c h1,
+.academy-c h2,
+.academy-c .statement,
+.academy-c .support,
+.academy-c-lesson-title,
+.academy-c-answer,
+.academy-c-instruction p,
+.academy-c-quote p {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
 .academy-c h1 {
-  font-size: clamp(30px, 8vw, 34px);
+  font-size: clamp(28px, 8vw, 34px);
   font-weight: 800;
   line-height: 1.08;
   letter-spacing: -0.03em;
@@ -92,8 +107,9 @@
   color: var(--c-muted);
   font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
+  overflow-wrap: anywhere;
 }
 .academy-c .statement {
   margin: 16px 0 6px;
@@ -117,6 +133,7 @@
 .academy-c-hero img {
   display: block;
   width: 100%;
+  max-width: 100%;
   height: 196px;
   object-fit: cover;
   object-position: 42% 28%;
@@ -145,7 +162,9 @@
 }
 .academy-c-segmented {
   display: grid;
-  gap: 7px;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 4px;
   margin: 2px 0 10px;
 }
 .academy-c-segmented span {
@@ -210,7 +229,7 @@
 .academy-c-quote p { margin: 4px 0 0; font-size: 17px; font-weight: 600; line-height: 1.3; }
 .academy-c-prompt { margin: 0 0 14px; font-size: 18px; font-weight: 700; }
 
-.academy-c-answers { display: grid; gap: 10px; }
+.academy-c-answers { display: grid; gap: 10px; margin-bottom: 12px; }
 .academy-c-answer {
   display: grid;
   grid-template-columns: 1fr 22px;
@@ -263,8 +282,8 @@
 .academy-c-dock {
   position: sticky;
   bottom: 0;
-  padding: 8px 0 12px;
-  background: var(--c-bg);
+  padding: 8px 0 calc(12px + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(180deg, rgba(250, 249, 247, 0.72), var(--c-bg) 28%);
 }
 
 .academy-c-feedback { margin-top: 8px; padding: 18px 0 8px; }
@@ -301,16 +320,71 @@
 
 .academy-c-course-meta {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 2px 12px;
   align-items: end;
 }
 .academy-c-course-meta h2 { margin: 0; font-size: 26px; font-weight: 800; }
 .academy-c-course-meta p { margin: 0; color: var(--c-ink-soft); font-size: 15px; }
 .academy-c-course-meta strong,
-.academy-c-course-meta p:last-child { white-space: nowrap; }
+.academy-c-course-meta p:last-child { white-space: normal; text-align: right; }
+
+.academy-c-conversation,
+.academy-c-checklist,
+.academy-c-policy { display: grid; gap: 10px; margin: 12px 0; }
+.academy-c-turn,
+.academy-c-policy article,
+.academy-c-check-item {
+  border: 1px solid var(--c-divider);
+  border-radius: 16px;
+  background: var(--c-surface);
+  padding: 14px 16px;
+}
+.academy-c-turn strong,
+.academy-c-policy strong,
+.academy-c-check-item strong { display: block; font-size: 15px; }
+.academy-c-turn p,
+.academy-c-policy p,
+.academy-c-check-item em {
+  display: block;
+  margin: 4px 0 0;
+  color: var(--c-ink-soft);
+  font-style: normal;
+  font-size: 16px;
+}
+.academy-c-check-item {
+  display: grid;
+  grid-template-columns: 22px 1fr;
+  gap: 12px;
+  align-items: start;
+  min-height: 52px;
+}
+.academy-c-check-item input { width: 20px; height: 20px; margin-top: 2px; }
+.academy-c-timeline { list-style: none; margin: 12px 0; padding: 0; display: grid; gap: 12px; }
+.academy-c-timeline li {
+  display: grid;
+  grid-template-columns: 32px 1fr;
+  gap: 12px;
+}
+.academy-c-timeline span {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--c-quote);
+  color: var(--c-gold-deep);
+  font-weight: 800;
+}
+.academy-c-timeline p { margin: 4px 0 0; color: var(--c-ink-soft); }
+
+@media (max-width: 360px) {
+  .academy-c { --c-pad: 12px; }
+  .academy-c-header-lesson { grid-template-columns: 44px minmax(0, 1fr) auto; }
+  .academy-c-brand span { letter-spacing: 0.08em; font-size: 12px; }
+}
 
 @media (min-width: 768px) {
-  .academy-c-shell { width: min(560px, 100%); }
+  .academy-c-shell { max-width: 560px; }
   .academy-c-hero img { height: 220px; }
 }

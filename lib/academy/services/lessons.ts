@@ -4,13 +4,18 @@ import { resolveOptionalMedia, toMediaView } from "../media";
 import { getAcademyRepository } from "../repository";
 import { isMutableVersionStatus } from "../statuses";
 import { LESSON_TEMPLATES } from "../templates";
-import { validateLessonWrite } from "../validation/lesson";
+import { normaliseLessonContent, validateLessonWrite } from "../validation/lesson";
 import { AcademyServiceError, appendAudit, toLessonSummary } from "./helpers";
 
 export function listLessons(query?: { q?: string; page?: number; pageSize?: number }) {
   const snapshot = getAcademyRepository().read();
   const q = query?.q?.trim().toLowerCase() ?? "";
-  let rows = snapshot.lessons.map((lesson) => {
+  const draftVersionIds = new Set(
+    snapshot.courses.map((course) => course.currentDraftVersionId).filter((id): id is string => Boolean(id))
+  );
+  let rows = snapshot.lessons
+    .filter((lesson) => draftVersionIds.size === 0 || draftVersionIds.has(lesson.courseVersionId))
+    .map((lesson) => {
     const version = snapshot.versions.find((item) => item.id === lesson.courseVersionId);
     const course = snapshot.courses.find((item) => item.id === version?.courseId);
     return {
@@ -41,7 +46,7 @@ export function getLessonBuilder(lessonId: string): LessonBuilderView {
       icon: lesson.icon,
       mediaId: lesson.mediaId,
       media: resolveOptionalMedia(lesson.mediaId, snapshot.media),
-      content: lesson.content,
+      content: normaliseLessonContent(lesson.content),
       courseId: course.id,
       courseTitle: course.title,
       versionStatus: version.status,
@@ -75,7 +80,7 @@ export function updateLesson(lessonId: string, input: LessonWriteInput, actor: s
     minutes: lesson.minutes,
     icon: lesson.icon,
     mediaId: lesson.mediaId,
-    content: lesson.content,
+    content: normaliseLessonContent(lesson.content),
   });
   if (!validated.ok) throw new AcademyServiceError("Lesson details are incomplete.", 400, validated.errors);
   if (validated.value.mediaId && !snapshot.media.some((item) => item.id === validated.value.mediaId)) {

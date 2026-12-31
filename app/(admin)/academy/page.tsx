@@ -59,7 +59,7 @@ export default function AcademyOverviewPage() {
                 <div>
                   <p className="font-medium">{course.title}</p>
                   <p className="text-sm text-muted-foreground">
-                    {course.code} · {course.lessonCount} lessons · version {course.versionNumber}
+                    {course.lessonCount} lessons · version {course.versionNumber}
                   </p>
                 </div>
                 <Badge variant="outline">{course.versionStatus}</Badge>

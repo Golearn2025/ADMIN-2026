@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { academyErrorResponse, requireAcademyAdmin } from "@/lib/academy/http";
-import { listCourses } from "@/lib/academy/services/courses";
+import { createCourse, listCourses } from "@/lib/academy/services/courses";
 
 export async function GET(request: NextRequest) {
   const gate = await requireAcademyAdmin();
@@ -15,6 +15,17 @@ export async function GET(request: NextRequest) {
         pageSize: Number(params.get("pageSize") ?? "20"),
       })
     );
+  } catch (error) {
+    return academyErrorResponse(error);
+  }
+}
+
+export async function POST(request: NextRequest) {
+  const gate = await requireAcademyAdmin();
+  if ("error" in gate && gate.error) return gate.error;
+  try {
+    const body = await request.json();
+    return NextResponse.json(createCourse(body, gate.access.user.id), { status: 201 });
   } catch (error) {
     return academyErrorResponse(error);
   }

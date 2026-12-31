@@ -1,12 +1,15 @@
 import type { CourseBuilderView, CourseWriteInput, LessonWriteInput, ModuleWriteInput } from "../contracts";
-import type { CourseVersionRecord } from "../domain";
+import { seedContentForTemplate } from "../content/lesson-seeds";
+import type { CourseRecord, CourseVersionRecord, LessonRecord } from "../domain";
 import { contentHashForVersion } from "../hash";
 import { createId, nowIso } from "../ids";
-import { resolveOptionalMedia, toMediaView } from "../media";
+import { PLACEHOLDER_MEDIA_ID, resolveOptionalMedia, toMediaView } from "../media";
 import { getAcademyRepository } from "../repository";
 import { isMutableVersionStatus } from "../statuses";
+import { isImplementedLessonTemplate } from "../templates";
 import { validateCourseWrite, validateModuleWrite, validateReorder } from "../validation/course";
-import { emptyLessonContent, validateLessonWrite } from "../validation/lesson";
+import { emptyLessonContent, normaliseLessonContent, validateLessonWrite } from "../validation/lesson";
+import { asTrimmedString } from "../validation/shared";
 import {
   AcademyServiceError,
   appendAudit,
@@ -73,9 +76,172 @@ export function getCourseBuilder(courseId: string): CourseBuilderView {
       publishedVersionId: course.currentPublishedVersionId,
     },
     modules,
+    versions: snapshot.versions
+      .filter((item) => item.courseId === course.id)
+      .sort((a, b) => b.versionNumber - a.versionNumber)
+      .map((item) => ({
+        id: item.id,
+        versionNumber: item.versionNumber,
+        status: item.status,
+        title: item.title,
+        contentHash: item.contentHash,
+        publishedAt: item.publishedAt,
+        lessonCount: snapshot.lessons.filter((lesson) => lesson.courseVersionId === item.id).length,
+      })),
     mediaLibrary: snapshot.media.map((item) => toMediaView(item)).filter((item): item is NonNullable<typeof item> => Boolean(item)),
     canEdit: isMutableVersionStatus(version.status),
   };
+}
+
+function nextCourseCode(existing: CourseRecord[]): string {
+  const used = new Set(existing.map((course) => course.code));
+  let index = existing.length + 1;
+  let code = `VL-AC-${String(index).padStart(3, "0")}`;
+  while (used.has(code)) {
+    index += 1;
+    code = `VL-AC-${String(index).padStart(3, "0")}`;
+  }
+  return code;
+}
+
+function cloneLessonContent(lesson: LessonRecord): LessonRecord["content"] {
+  return normaliseLessonContent(JSON.parse(JSON.stringify(lesson.content)));
+}
+
+export function createCourse(input: CourseWriteInput, actor: string) {
+  const repo = getAcademyRepository();
+  const snapshot = repo.read();
+  const validated = validateCourseWrite({
+    title: input.title,
+    description: input.description ?? "Local draft course.",
+    category: input.category ?? "Foundation",
+    audience: input.audience ?? "vl_chauffeur",
+    estimatedDurationMinutes: input.estimatedDurationMinutes ?? 20,
+    required: input.required ?? false,
+    language: input.language ?? "en-GB",
+    coverMediaId: input.coverMediaId ?? PLACEHOLDER_MEDIA_ID,
+  });
+  if (!validated.ok) throw new AcademyServiceError("Course details are incomplete.", 400, validated.errors);
+  if (validated.value.coverMediaId && !snapshot.media.some((item) => item.id === validated.value.coverMediaId)) {
+    throw new AcademyServiceError("Cover media reference was not found.", 400, [
+      { field: "coverMediaId", message: "Choose an existing media reference." },
+    ]);
+  }
+  const requestedCode = asTrimmedString(input.code);
+  const code = requestedCode || nextCourseCode(snapshot.courses);
+  if (snapshot.courses.some((course) => course.code === code)) {
+    throw new AcademyServiceError("A course with this code already exists.", 409, [
+      { field: "code", message: "Choose a unique course code." },
+    ]);
+  }
+  const stamp = nowIso();
+  const courseId = createId("course");
+  const versionId = createId("version");
+  const organizationId = snapshot.courses[0]?.organizationId ?? snapshot.media[0]?.organizationId ?? "local-dev-org";
+  snapshot.courses.push({
+    id: courseId,
+    organizationId,
+    code,
+    title: validated.value.title,
+    description: validated.value.description,
+    coverMediaId: validated.value.coverMediaId,
+    category: validated.value.category,
+    audience: validated.value.audience,
+    estimatedDurationMinutes: validated.value.estimatedDurationMinutes,
+    required: validated.value.required,
+    language: validated.value.language,
+    status: "draft",
+    currentDraftVersionId: versionId,
+    currentPublishedVersionId: null,
+    createdAt: stamp,
+    updatedAt: stamp,
+  });
+  snapshot.versions.push({
+    id: versionId,
+    courseId,
+    versionNumber: 1,
+    status: "draft",
+    title: validated.value.title,
+    description: validated.value.description,
+    coverMediaId: validated.value.coverMediaId,
+    category: validated.value.category,
+    audience: validated.value.audience,
+    estimatedDurationMinutes: validated.value.estimatedDurationMinutes,
+    required: validated.value.required,
+    language: validated.value.language,
+    contentHash: null,
+    publishedAt: null,
+    createdAt: stamp,
+    updatedAt: stamp,
+  });
+  appendAudit(snapshot, { actor, action: "course.create", objectType: "course", objectId: courseId });
+  repo.write(snapshot);
+  return getCourseBuilder(courseId);
+}
+
+export function duplicateCourse(courseId: string, actor: string) {
+  const repo = getAcademyRepository();
+  const snapshot = repo.read();
+  const course = snapshot.courses.find((item) => item.id === courseId);
+  if (!course) throw new AcademyServiceError("Course not found.", 404);
+  const version = workingVersion(snapshot, course);
+  const stamp = nowIso();
+  const nextCourseId = createId("course");
+  const nextVersionId = createId("version");
+  const title = `${version.title} copy`.slice(0, 120);
+  snapshot.courses.push({
+    ...course,
+    id: nextCourseId,
+    code: nextCourseCode(snapshot.courses),
+    title,
+    status: "draft",
+    currentDraftVersionId: nextVersionId,
+    currentPublishedVersionId: null,
+    createdAt: stamp,
+    updatedAt: stamp,
+  });
+  snapshot.versions.push({
+    ...version,
+    id: nextVersionId,
+    courseId: nextCourseId,
+    versionNumber: 1,
+    status: "draft",
+    title,
+    contentHash: null,
+    publishedAt: null,
+    createdAt: stamp,
+    updatedAt: stamp,
+  });
+  const moduleMap = new Map<string, string>();
+  snapshot.modules
+    .filter((item) => item.courseVersionId === version.id)
+    .forEach((module) => {
+      const nextId = createId("module");
+      moduleMap.set(module.id, nextId);
+      snapshot.modules.push({ ...module, id: nextId, courseVersionId: nextVersionId });
+    });
+  snapshot.lessons
+    .filter((item) => item.courseVersionId === version.id)
+    .forEach((lesson) => {
+      snapshot.lessons.push({
+        ...lesson,
+        id: createId("lesson"),
+        moduleId: moduleMap.get(lesson.moduleId) ?? lesson.moduleId,
+        courseVersionId: nextVersionId,
+        content: cloneLessonContent(lesson),
+        createdAt: stamp,
+        updatedAt: stamp,
+      });
+    });
+  appendAudit(snapshot, {
+    actor,
+    action: "course.duplicate",
+    objectType: "course",
+    objectId: nextCourseId,
+    metadata: { sourceCourseId: course.id },
+  });
+  repo.write(snapshot);
+  return getCourseBuilder(nextCourseId);
 }
 
 export function updateCourse(courseId: string, input: CourseWriteInput, actor: string) {
@@ -147,6 +313,51 @@ export function addModule(courseId: string, input: ModuleWriteInput, actor: stri
   return getCourseBuilder(courseId);
 }
 
+export function updateModule(courseId: string, moduleId: string, input: ModuleWriteInput, actor: string) {
+  const repo = getAcademyRepository();
+  const snapshot = repo.read();
+  const course = snapshot.courses.find((item) => item.id === courseId);
+  if (!course) throw new AcademyServiceError("Course not found.", 404);
+  const version = workingVersion(snapshot, course);
+  requireDraftVersion(version);
+  const courseModule = snapshot.modules.find((item) => item.id === moduleId && item.courseVersionId === version.id);
+  if (!courseModule) throw new AcademyServiceError("Module not found.", 404);
+  const validated = validateModuleWrite({
+    title: input.title ?? courseModule.title,
+    summary: input.summary ?? courseModule.summary,
+  });
+  if (!validated.ok) throw new AcademyServiceError("Module details are incomplete.", 400, validated.errors);
+  courseModule.title = validated.value.title;
+  courseModule.summary = validated.value.summary;
+  course.updatedAt = nowIso();
+  appendAudit(snapshot, { actor, action: "module.update", objectType: "module", objectId: moduleId });
+  repo.write(snapshot);
+  return getCourseBuilder(courseId);
+}
+
+export function reorderModules(courseId: string, orderedIds: unknown, actor: string) {
+  const repo = getAcademyRepository();
+  const snapshot = repo.read();
+  const course = snapshot.courses.find((item) => item.id === courseId);
+  if (!course) throw new AcademyServiceError("Course not found.", 404);
+  const version = workingVersion(snapshot, course);
+  requireDraftVersion(version);
+  const validated = validateReorder({ orderedIds });
+  if (!validated.ok) throw new AcademyServiceError("Module order is invalid.", 400, validated.errors);
+  const current = snapshot.modules.filter((item) => item.courseVersionId === version.id);
+  if (validated.value.length !== current.length || validated.value.some((id) => !current.some((module) => module.id === id))) {
+    throw new AcademyServiceError("Module order must include every module in the course.", 400);
+  }
+  validated.value.forEach((id, index) => {
+    const courseModule = snapshot.modules.find((item) => item.id === id);
+    if (courseModule) courseModule.sortOrder = index + 1;
+  });
+  course.updatedAt = nowIso();
+  appendAudit(snapshot, { actor, action: "module.reorder", objectType: "course", objectId: course.id });
+  repo.write(snapshot);
+  return getCourseBuilder(courseId);
+}
+
 export function reorderLessons(courseId: string, moduleId: string, orderedIds: unknown, actor: string) {
   const repo = getAcademyRepository();
   const snapshot = repo.read();
@@ -181,42 +392,23 @@ export function addLesson(courseId: string, moduleId: string, input: LessonWrite
   requireDraftVersion(version);
   const courseModule = snapshot.modules.find((item) => item.id === moduleId && item.courseVersionId === version.id);
   if (!courseModule) throw new AcademyServiceError("Module not found.", 404);
+  const template = typeof input.template === "string" && isImplementedLessonTemplate(input.template) ? input.template : "text";
+  const seeded = seedContentForTemplate(template);
   const seed = {
     title: typeof input.title === "string" && input.title.trim() ? input.title : "Untitled lesson",
-    template: typeof input.template === "string" ? input.template : "text",
+    template,
     minutes: input.minutes ?? 2,
     icon: input.icon ?? "shield",
     mediaId: input.mediaId ?? null,
-    statement: input.statement ?? "Add the lesson statement.",
-    body: input.body ?? null,
-    instructions: input.instructions ?? [],
-    comparison:
-      input.template === "do_dont"
-        ? input.comparison ?? {
-            doItems: [{ id: "do-1", title: "Do", body: "Describe the approved action." }],
-            dontItems: [{ id: "dont-1", title: "Don't", body: "Describe the action to avoid." }],
-          }
-        : input.comparison ?? null,
-    practice:
-      input.template === "interactive_scenario" || input.template === "knowledge_check"
-        ? input.practice ?? {
-            id: "practice-1",
-            label: "PRACTICE",
-            heading: "What would you say?",
-            quote: null,
-            prompt: "Choose one reply.",
-            answers: [
-              { id: "answer-a", label: "Approved reply" },
-              { id: "answer-b", label: "Reply to review" },
-            ],
-            correctAnswerId: "answer-a",
-            feedbackCorrectTitle: "That is the approved reply",
-            feedbackCorrectBody: "This follows the Vantage Lane standard.",
-            feedbackReviewTitle: "Please review the professional reply",
-            feedbackReviewBody: "Review the approved reply and continue.",
-            approvedReply: "Approved reply",
-          }
-        : input.practice ?? null,
+    statement: input.statement ?? seeded.statement,
+    body: input.body ?? seeded.body,
+    instructions: input.instructions ?? seeded.instructions,
+    comparison: input.comparison ?? seeded.comparison,
+    practice: input.practice ?? seeded.practice,
+    conversation: input.conversation ?? seeded.conversation,
+    checklist: input.checklist ?? seeded.checklist,
+    timeline: input.timeline ?? seeded.timeline,
+    policy: input.policy ?? seeded.policy,
   };
   const validated = validateLessonWrite(seed);
   if (!validated.ok) throw new AcademyServiceError("Lesson details are incomplete.", 400, validated.errors);
@@ -245,6 +437,56 @@ export function addLesson(courseId: string, moduleId: string, input: LessonWrite
   appendAudit(snapshot, { actor, action: "lesson.create", objectType: "lesson", objectId: lessonId });
   repo.write(snapshot);
   return { course: getCourseBuilder(courseId), lessonId };
+}
+
+export function duplicateLesson(courseId: string, lessonId: string, actor: string) {
+  const repo = getAcademyRepository();
+  const snapshot = repo.read();
+  const course = snapshot.courses.find((item) => item.id === courseId);
+  if (!course) throw new AcademyServiceError("Course not found.", 404);
+  const version = workingVersion(snapshot, course);
+  requireDraftVersion(version);
+  const lesson = snapshot.lessons.find((item) => item.id === lessonId && item.courseVersionId === version.id);
+  if (!lesson) throw new AcademyServiceError("Lesson not found.", 404);
+  const stamp = nowIso();
+  const nextId = createId("lesson");
+  const sortOrder =
+    snapshot.lessons.filter((item) => item.moduleId === lesson.moduleId).reduce((max, item) => Math.max(max, item.sortOrder), 0) + 1;
+  snapshot.lessons.push({
+    ...lesson,
+    id: nextId,
+    title: `${lesson.title} copy`.slice(0, 120),
+    sortOrder,
+    content: cloneLessonContent(lesson),
+    createdAt: stamp,
+    updatedAt: stamp,
+  });
+  course.updatedAt = stamp;
+  appendAudit(snapshot, { actor, action: "lesson.duplicate", objectType: "lesson", objectId: nextId });
+  repo.write(snapshot);
+  return { course: getCourseBuilder(courseId), lessonId: nextId };
+}
+
+export function removeDraftLesson(courseId: string, lessonId: string, actor: string) {
+  const repo = getAcademyRepository();
+  const snapshot = repo.read();
+  const course = snapshot.courses.find((item) => item.id === courseId);
+  if (!course) throw new AcademyServiceError("Course not found.", 404);
+  const version = workingVersion(snapshot, course);
+  requireDraftVersion(version);
+  const lesson = snapshot.lessons.find((item) => item.id === lessonId && item.courseVersionId === version.id);
+  if (!lesson) throw new AcademyServiceError("Lesson not found.", 404);
+  snapshot.lessons = snapshot.lessons.filter((item) => item.id !== lessonId);
+  snapshot.lessons
+    .filter((item) => item.moduleId === lesson.moduleId)
+    .sort((a, b) => a.sortOrder - b.sortOrder)
+    .forEach((item, index) => {
+      item.sortOrder = index + 1;
+    });
+  course.updatedAt = nowIso();
+  appendAudit(snapshot, { actor, action: "lesson.remove_draft", objectType: "lesson", objectId: lessonId });
+  repo.write(snapshot);
+  return getCourseBuilder(courseId);
 }
 
 export function createLocalPublishedSnapshot(courseId: string, actor: string) {
@@ -297,6 +539,7 @@ export function createLocalPublishedSnapshot(courseId: string, actor: string) {
         id: createId("lesson"),
         moduleId: moduleMap.get(lesson.moduleId) ?? lesson.moduleId,
         courseVersionId: nextVersion.id,
+        content: cloneLessonContent(lesson),
         createdAt: stamp,
         updatedAt: stamp,
       });

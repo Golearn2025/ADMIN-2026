@@ -1,7 +1,14 @@
 import { requireAdminAccess } from "@/lib/auth/require-admin";
 import { isAcademyLocalEnabled } from "@/lib/academy/gate";
 import { notFound, redirect } from "next/navigation";
+import type { Viewport } from "next";
 import "@/components/academy/chauffeur/concept-c.css";
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+};
 
 export default async function AcademyLocalLayout({ children }: { children: React.ReactNode }) {
   if (!isAcademyLocalEnabled()) notFound();

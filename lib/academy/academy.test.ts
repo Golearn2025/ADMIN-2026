@@ -1,15 +1,31 @@
 import assert from "node:assert/strict";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { beforeEach, describe, it } from "node:test";
 import { evaluatePractice } from "./assessment";
 import { DEMO_COURSE_ID } from "./content/demo-course";
-import { isAcademyLocalEnabled } from "./gate";
+import { isAcademyLocalEnabled, shouldPersistAcademyFixtures } from "./gate";
 import { resolveOptionalMedia } from "./media";
+import { readFileSync } from "node:fs";
 import { calculateCourseProgress } from "./progress";
 import { createMemoryAcademyRepository } from "./repository/memory";
 import { getAcademyRepository, setAcademyRepositoryForTests } from "./repository";
-import { addLesson, createLocalPublishedSnapshot, getCourseBuilder, updateCourse } from "./services/courses";
+import {
+  addLesson,
+  addModule,
+  createCourse,
+  createLocalPublishedSnapshot,
+  duplicateCourse,
+  duplicateLesson,
+  getCourseBuilder,
+  removeDraftLesson,
+  reorderModules,
+  updateCourse,
+  updateModule,
+} from "./services/courses";
 import { getLessonBuilder, updateLesson } from "./services/lessons";
-import { completePlayerLesson, getPlayerLesson, submitPlayerAnswer } from "./services/player";
+import { completePlayerLesson, getPlayerCourse, getPlayerLesson, submitPlayerAnswer } from "./services/player";
 import { validateCourseWrite } from "./validation/course";
 import { validateLessonWrite } from "./validation/lesson";
 
@@ -79,13 +95,18 @@ describe("Academy Phase 1B foundation", () => {
     assert.equal(preview.body, "Updated local body.");
   });
 
-  it("updates local progress after a chauffeur answers and completes a scenario", () => {
+  it("requires a correct retry before progress is recorded", () => {
     const before = getPlayerLesson(DEMO_COURSE_ID, "lesson-no-direct-bookings");
     assert.equal(before.progress.completed, 0);
+    const review = submitPlayerAnswer(DEMO_COURSE_ID, "lesson-no-direct-bookings", "give_card");
+    assert.equal(review.correct, false);
+    assert.throws(() => completePlayerLesson(DEMO_COURSE_ID, "lesson-no-direct-bookings"));
     const feedback = submitPlayerAnswer(DEMO_COURSE_ID, "lesson-no-direct-bookings", "request_through_vl");
     assert.equal(feedback.correct, true);
     const after = completePlayerLesson(DEMO_COURSE_ID, "lesson-no-direct-bookings");
     assert.equal(after.progress.completed, 1);
+    const again = completePlayerLesson(DEMO_COURSE_ID, "lesson-no-direct-bookings");
+    assert.equal(again.progress.completed, 1);
   });
 
   it("updates course details through the builder service", () => {
@@ -97,13 +118,31 @@ describe("Academy Phase 1B foundation", () => {
     assert.equal(updated.course.title, "Vantage Lane Chauffeur Foundation Local");
     const builder = getCourseBuilder(DEMO_COURSE_ID);
     assert.equal(builder.modules[0]?.lessons.length, 8);
+    assert.equal(builder.modules[1]?.lessons.length, 4);
   });
 
-  it("rejects unimplemented lesson templates", () => {
+  it("accepts the newly implemented lesson templates", () => {
     const result = validateLessonWrite({
       title: "Checklist",
       template: "interactive_checklist",
       minutes: 2,
+      statement: "Complete the checks.",
+      checklist: {
+        items: [
+          { id: "a", title: "Cabin", body: "Ready", required: true },
+          { id: "b", title: "Route", body: "Confirmed", required: true },
+        ],
+      },
+    });
+    assert.equal(result.ok, true);
+  });
+
+  it("rejects deferred certification templates", () => {
+    const result = validateLessonWrite({
+      title: "Final assessment",
+      template: "final_assessment",
+      minutes: 10,
+      statement: "Deferred.",
     });
     assert.equal(result.ok, false);
   });
@@ -150,5 +189,82 @@ describe("Academy Phase 1B foundation", () => {
     assert.equal(superseded?.title, "Vantage Lane Chauffeur Foundation");
     assert.equal(current?.status, "published");
     assert.equal(current?.title, "Draft after local snapshot");
+  });
+});
+
+describe("Academy Phase 1B.1 course management", () => {
+  beforeEach(() => {
+    setAcademyRepositoryForTests(createMemoryAcademyRepository({ persist: false }));
+  });
+
+  it("creates, duplicates and extends a local course", () => {
+    const created = createCourse({ title: "Local service standards" }, "test-admin");
+    assert.equal(created.course.title, "Local service standards");
+    const withModule = addModule(created.course.id, { title: "Arrival", summary: "Pickup standards" }, "test-admin");
+    const moduleId = withModule.modules[0]?.id;
+    assert.ok(moduleId);
+    const renamed = updateModule(created.course.id, moduleId, { title: "Arrival ritual" }, "test-admin");
+    assert.equal(renamed.modules[0]?.title, "Arrival ritual");
+    const lesson = addLesson(created.course.id, moduleId, { title: "Greeting", template: "conversation_simulation" }, "test-admin");
+    const duplicatedLesson = duplicateLesson(created.course.id, lesson.lessonId, "test-admin");
+    assert.equal(duplicatedLesson.course.modules[0]?.lessons.length, 2);
+    const removed = removeDraftLesson(created.course.id, duplicatedLesson.lessonId, "test-admin");
+    assert.equal(removed.modules[0]?.lessons.length, 1);
+    const copy = duplicateCourse(created.course.id, "test-admin");
+    assert.notEqual(copy.course.id, created.course.id);
+    assert.equal(copy.modules[0]?.lessons.length, 1);
+  });
+
+  it("reorders modules on a draft course", () => {
+    const builder = getCourseBuilder(DEMO_COURSE_ID);
+    const reversed = [...builder.modules].reverse().map((module) => module.id);
+    const next = reorderModules(DEMO_COURSE_ID, reversed, "test-admin");
+    assert.equal(next.modules[0]?.id, reversed[0]);
+  });
+
+  it("serves demonstration lessons for the new templates", () => {
+    const conversation = getPlayerLesson(DEMO_COURSE_ID, "lesson-arrival-conversation");
+    assert.equal(conversation.template, "conversation_simulation");
+    assert.ok((conversation.conversation?.turns.length ?? 0) >= 2);
+    const checklist = getPlayerLesson(DEMO_COURSE_ID, "lesson-vehicle-presentation-checklist");
+    assert.equal(checklist.checklist?.items.length, 4);
+    const timeline = getPlayerLesson(DEMO_COURSE_ID, "lesson-meet-and-greet-timeline");
+    assert.equal(timeline.timeline?.steps.length, 4);
+    const policy = getPlayerLesson(DEMO_COURSE_ID, "lesson-cabin-conduct-policy");
+    assert.equal(policy.policy?.rules.length, 3);
+    const course = getPlayerCourse(DEMO_COURSE_ID);
+    assert.equal(course.modules.length, 2);
+  });
+});
+
+describe("Academy local persistence and isolation", () => {
+  it("survives a repository restart from local JSON", () => {
+    const dataPath = join(mkdtempSync(join(tmpdir(), "academy-persist-")), "academy-local.json");
+    const first = createMemoryAcademyRepository({ persist: true, dataPath });
+    setAcademyRepositoryForTests(first);
+    updateCourse(DEMO_COURSE_ID, { title: "Persisted local title" }, "test-admin");
+    const second = createMemoryAcademyRepository({ persist: true, dataPath });
+    setAcademyRepositoryForTests(second);
+    const builder = getCourseBuilder(DEMO_COURSE_ID);
+    assert.equal(builder.course.title, "Persisted local title");
+  });
+
+  it("disables Academy fixtures in production even if the local flag is set", () => {
+    const env = process.env as Record<string, string | undefined>;
+    const previousNode = env.NODE_ENV;
+    const previousFlag = env.ACADEMY_LOCAL_DEV;
+    env.NODE_ENV = "production";
+    env.ACADEMY_LOCAL_DEV = "1";
+    assert.equal(isAcademyLocalEnabled(), false);
+    assert.equal(shouldPersistAcademyFixtures(), false);
+    env.NODE_ENV = previousNode;
+    if (previousFlag === undefined) delete env.ACADEMY_LOCAL_DEV;
+    else env.ACADEMY_LOCAL_DEV = previousFlag;
+  });
+
+  it("keeps the public font middleware exception limited to Academy fonts", () => {
+    const middleware = readFileSync(join(process.cwd(), "middleware.ts"), "utf8");
+    assert.equal(middleware.includes("academy/fonts/[^/]+\\\\.(?:ttf|otf|woff|woff2)"), true);
+    assert.equal(middleware.includes("|.*\\\\.(?:ttf|otf|woff|woff2)"), false);
   });
 });

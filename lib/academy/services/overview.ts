@@ -10,7 +10,9 @@ export function getAcademyOverview(): OverviewView {
     localOnly: true,
     courseCount: courses.length,
     draftCount: courses.filter((course) => course.versionStatus === "draft").length,
-    lessonCount: snapshot.lessons.length,
+    lessonCount: snapshot.lessons.filter((lesson) =>
+      snapshot.courses.some((course) => course.currentDraftVersionId === lesson.courseVersionId)
+    ).length,
     templateImplementedCount: LESSON_TEMPLATES.filter((item) => item.implemented).length,
     templateTotalCount: LESSON_TEMPLATES.length,
     courses,

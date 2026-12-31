@@ -46,10 +46,11 @@ export default function LocalChauffeurLessonPage() {
         return body;
       }}
       onComplete={async () => {
-        await apiFetch(`/api/admin/academy/player/${params.courseId}/lessons/${params.lessonId}`, {
+        const response = await apiFetch(`/api/admin/academy/player/${params.courseId}/lessons/${params.lessonId}`, {
           method: "POST",
           body: JSON.stringify({ action: "complete" }),
         });
+        if (!response.ok) return;
         router.push(`/academy/learn/${params.courseId}`);
       }}
     />

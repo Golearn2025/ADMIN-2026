@@ -72,3 +72,10 @@ Fiecare fază cere aprobare. Enforcement rămâne oprit.
 ## Definition of stop pentru 1A
 
 Documentație Academy + prototip local. Fără implementare de producție și fără Phase 1B fără aprobare explicită.
+
+## Phase 1B.1 — stare locală
+
+- Admin builders structurați, management local de curs și template-uri 01–09.
+- Verificare live read-only VL NEW.
+- SQL propus în `docs/vantage-academy/proposed-sql/`, neaplicat.
+- Phase 2 așteaptă aprobare explicită pentru orice schimbare de bază de date.

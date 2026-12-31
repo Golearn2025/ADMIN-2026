@@ -13,6 +13,7 @@ import type {
 import { resolveOptionalMedia } from "../media";
 import { calculateCourseProgress } from "../progress";
 import { toPlayerPractice } from "../assessment";
+import { normaliseLessonContent } from "../validation/lesson";
 import type { FieldError } from "../validation/shared";
 
 export class AcademyServiceError extends Error {
@@ -105,6 +106,7 @@ export function toPlayerLesson(
   const courseModule = snapshot.modules.find((item) => item.id === lesson.moduleId);
   const ordered = lessonsForVersion(snapshot, lesson.courseVersionId);
   const number = ordered.findIndex((item) => item.id === lesson.id) + 1;
+  const content = normaliseLessonContent(lesson.content);
   return {
     id: lesson.id,
     courseId: course?.id ?? "",
@@ -116,12 +118,16 @@ export function toPlayerLesson(
     template: lesson.template,
     minutes: lesson.minutes,
     icon: lesson.icon,
-    statement: lesson.content.statement,
-    body: lesson.content.body,
-    instructions: lesson.content.instructions,
-    comparison: lesson.content.comparison,
+    statement: content.statement,
+    body: content.body,
+    instructions: content.instructions,
+    comparison: content.comparison,
+    conversation: content.conversation,
+    checklist: content.checklist,
+    timeline: content.timeline,
+    policy: content.policy,
     media: resolveOptionalMedia(lesson.mediaId, snapshot.media),
-    practice: toPlayerPractice(lesson.content.practice),
+    practice: toPlayerPractice(content.practice),
     progress: enrolmentProgress(snapshot, enrolmentId, lesson.courseVersionId),
   };
 }

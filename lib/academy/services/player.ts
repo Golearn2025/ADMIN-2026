@@ -133,6 +133,15 @@ export function completePlayerLesson(courseId: string, lessonId: string) {
     if (!row?.selectedAnswerId) {
       throw new AcademyServiceError("Answer the practice question before completing this lesson.", 400);
     }
+    if (row.lastResultCorrect !== true) {
+      throw new AcademyServiceError("Choose the approved reply before completing this lesson.", 400);
+    }
+  }
+  const existing = snapshot.progress.find((item) => item.enrolmentId === enrolment.id && item.lessonId === lesson.id);
+  if (existing?.status === "completed") {
+    return {
+      progress: enrolmentProgress(snapshot, enrolment.id, version.id),
+    };
   }
   const stamp = nowIso();
   let row = snapshot.progress.find((item) => item.enrolmentId === enrolment.id && item.lessonId === lesson.id);

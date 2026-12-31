@@ -6,11 +6,17 @@ export { getAcademyOverview } from "./services/overview";
 export {
   addLesson,
   addModule,
+  createCourse,
   createLocalPublishedSnapshot,
+  duplicateCourse,
+  duplicateLesson,
   getCourseBuilder,
   listCourses,
+  removeDraftLesson,
   reorderLessons,
+  reorderModules,
   updateCourse,
+  updateModule,
 } from "./services/courses";
 export { getLessonBuilder, listLessons, updateLesson } from "./services/lessons";
 export {

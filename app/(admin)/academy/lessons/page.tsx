@@ -8,6 +8,7 @@ import { DataTableShell } from "@/components/table";
 import type { DataTableColumn } from "@/components/table";
 import { Badge } from "@/components/ui/badge";
 import { apiFetch } from "@/lib/api/apiClient";
+import { templateById, type LessonTemplateId } from "@/lib/academy/templates";
 
 type LessonRow = {
   id: string;
@@ -50,7 +51,11 @@ export default function AcademyLessonsPage() {
     () => [
       { key: "title", header: "Lesson", cell: (row) => row.title },
       { key: "course", header: "Course", cell: (row) => row.courseTitle },
-      { key: "template", header: "Template", cell: (row) => row.template },
+      {
+        key: "template",
+        header: "Template",
+        cell: (row) => templateById(row.template as LessonTemplateId)?.title ?? "Lesson",
+      },
       { key: "minutes", header: "Minutes", cell: (row) => row.minutes },
       { key: "status", header: "Version", cell: (row) => <Badge variant="outline">{row.versionStatus}</Badge> },
     ],

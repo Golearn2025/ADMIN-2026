@@ -59,6 +59,31 @@ export type DoDontItem = {
   body: string;
 };
 
+export type ConversationTurn = {
+  id: AcademyId;
+  speaker: string;
+  text: string;
+};
+
+export type ChecklistItem = {
+  id: AcademyId;
+  title: string;
+  body: string;
+  required: boolean;
+};
+
+export type TimelineStep = {
+  id: AcademyId;
+  title: string;
+  body: string;
+};
+
+export type PolicyRule = {
+  id: AcademyId;
+  title: string;
+  body: string;
+};
+
 export type LessonContent = {
   statement: string | null;
   body: string | null;
@@ -68,6 +93,20 @@ export type LessonContent = {
     dontItems: DoDontItem[];
   } | null;
   practice: PracticeDefinition | null;
+  conversation: {
+    setting: string;
+    turns: ConversationTurn[];
+  } | null;
+  checklist: {
+    items: ChecklistItem[];
+  } | null;
+  timeline: {
+    steps: TimelineStep[];
+  } | null;
+  policy: {
+    rules: PolicyRule[];
+    closing: string | null;
+  } | null;
 };
 
 export type CourseRecord = {

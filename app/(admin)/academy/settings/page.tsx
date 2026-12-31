@@ -48,7 +48,7 @@ export default function AcademySettingsPage() {
           <ul className="space-y-1 text-sm text-muted-foreground">
             {(data?.questions ?? []).map((question) => (
               <li key={question.id}>
-                {question.number} · {question.id} · {question.prompt}
+                {question.number} · {question.prompt}
               </li>
             ))}
           </ul>
@@ -58,7 +58,7 @@ export default function AcademySettingsPage() {
           <ul className="space-y-1 text-sm text-muted-foreground">
             {(data?.mapping ?? []).map((row) => (
               <li key={`${row.v2Id}-${row.v2Number}`}>
-                {row.v2Number} · {row.action} · auto-convert {row.autoConvert ? "yes" : "no"} · {row.notes}
+                {row.v2Number} · {row.action} · {row.notes}
               </li>
             ))}
           </ul>

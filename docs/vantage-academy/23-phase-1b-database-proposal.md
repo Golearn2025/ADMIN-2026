@@ -2,7 +2,9 @@
 
 **Status:** propunere. Nicio migrare nu a fost executată. Niciun obiect live nu a fost creat sau modificat.
 
-**Sursa structurii existente:** fișierele din `supabase/migrations/` și documentația Academy. Citirea live Supabase nu a fost folosită în această fază, pentru a evita orice acces care ar putea muta starea. Schema live nu a fost verificată din nou.
+**Sursa structurii existente în Phase 1B:** fișierele din `supabase/migrations/` și documentația Academy.
+
+**Actualizare Phase 1B.1:** schema live VL NEW a fost verificată read-only. Constatările sunt în `24-phase-1b1-live-schema-reconciliation.md`. SQL-ul propus pentru review este în `proposed-sql/`. Nicio migrare nu a fost executată.
 
 **Regulă:** Academy nu scrie în `driver_job_eligibility`, compliance, OCR, MOT, pricing, payout sau booking.
 

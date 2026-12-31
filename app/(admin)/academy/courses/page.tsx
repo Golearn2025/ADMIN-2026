@@ -20,6 +20,9 @@ export default function AcademyCoursesPage() {
   const debounced = useDeferredValue(search);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
+  const [creating, setCreating] = useState(false);
+  const [newTitle, setNewTitle] = useState("New local course");
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     setLoading(true);
@@ -42,7 +45,6 @@ export default function AcademyCoursesPage() {
   const columns = useMemo<DataTableColumn<CourseListItem>[]>(
     () => [
       { key: "title", header: "Course", cell: (row) => row.title },
-      { key: "code", header: "Code", cell: (row) => row.code },
       { key: "category", header: "Category", cell: (row) => row.category },
       {
         key: "status",
@@ -59,6 +61,22 @@ export default function AcademyCoursesPage() {
     []
   );
 
+  async function createCourse() {
+    setCreating(true);
+    setError(null);
+    const response = await apiFetch("/api/admin/academy/courses", {
+      method: "POST",
+      body: JSON.stringify({ title: newTitle }),
+    });
+    const body = await response.json();
+    setCreating(false);
+    if (!response.ok) {
+      setError(body.error || "Unable to create course.");
+      return;
+    }
+    router.push(`/academy/courses/${body.course.id}`);
+  }
+
   return (
     <div className="flex flex-1 flex-col">
       <PageHeader
@@ -70,7 +88,19 @@ export default function AcademyCoursesPage() {
           </Button>
         }
       />
-      <div className="px-4 py-6 sm:px-6 md:px-8">
+      <div className="space-y-4 px-4 py-6 sm:px-6 md:px-8">
+        {error ? <p className="text-sm text-destructive">{error}</p> : null}
+        <div className="flex flex-wrap gap-2">
+          <input
+            className="h-10 min-w-[220px] flex-1 rounded-md border border-input bg-background px-3 text-sm"
+            value={newTitle}
+            onChange={(event) => setNewTitle(event.target.value)}
+            aria-label="New course title"
+          />
+          <Button onClick={createCourse} disabled={creating}>
+            Create new course
+          </Button>
+        </div>
         <DataTableShell
           columns={columns}
           rows={rows}

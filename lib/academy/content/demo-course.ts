@@ -7,6 +7,7 @@ const NOW = "2026-12-31T18:00:00.000Z";
 const COURSE_ID = "course-chauffeur-foundation";
 const VERSION_ID = "version-chauffeur-foundation-1";
 const MODULE_ID = "module-vip-discretion";
+const MODULE_RITUALS_ID = "module-service-rituals";
 
 function practice(partial: PracticeDefinition): PracticeDefinition {
   return partial;
@@ -19,6 +20,10 @@ function content(partial: Partial<LessonContent>): LessonContent {
     instructions: partial.instructions ?? [],
     comparison: partial.comparison ?? null,
     practice: partial.practice ?? null,
+    conversation: partial.conversation ?? null,
+    checklist: partial.checklist ?? null,
+    timeline: partial.timeline ?? null,
+    policy: partial.policy ?? null,
   };
 }
 
@@ -289,6 +294,152 @@ const lessons: LessonRecord[] = [
     createdAt: NOW,
     updatedAt: NOW,
   },
+  {
+    id: "lesson-arrival-conversation",
+    moduleId: MODULE_RITUALS_ID,
+    courseVersionId: VERSION_ID,
+    title: "Arrival conversation",
+    template: "conversation_simulation",
+    minutes: 3,
+    icon: "message-circle-more",
+    mediaId: PLACEHOLDER_MEDIA_ID,
+    sortOrder: 1,
+    content: content({
+      statement: "Open the journey with a calm, professional greeting.",
+      conversation: {
+        setting: "The passenger has just entered the vehicle after an airport pickup.",
+        turns: [
+          { id: "arrival-1", speaker: "Chauffeur", text: "Good afternoon. Welcome to Vantage Lane. May I confirm the destination with you?" },
+          { id: "arrival-2", speaker: "Passenger", text: "Yes, the hotel in Mayfair, please." },
+          { id: "arrival-3", speaker: "Chauffeur", text: "Thank you. The journey is about thirty-five minutes. Please let me know if you would like the temperature adjusted." },
+          { id: "arrival-4", speaker: "Passenger", text: "That is fine. I need to take a call." },
+          { id: "arrival-5", speaker: "Chauffeur", text: "Of course. I will keep the cabin quiet." },
+        ],
+      },
+    }),
+    createdAt: NOW,
+    updatedAt: NOW,
+  },
+  {
+    id: "lesson-vehicle-presentation-checklist",
+    moduleId: MODULE_RITUALS_ID,
+    courseVersionId: VERSION_ID,
+    title: "Vehicle presentation before pickup",
+    template: "interactive_checklist",
+    minutes: 3,
+    icon: "shield",
+    mediaId: null,
+    sortOrder: 2,
+    content: content({
+      statement: "The vehicle is ready only when every required check is complete.",
+      checklist: {
+        items: [
+          {
+            id: "present-1",
+            title: "Cabin presentation",
+            body: "Confirm the cabin is clean, odour-free and set to a comfortable temperature.",
+            required: true,
+          },
+          {
+            id: "present-2",
+            title: "Passenger amenities",
+            body: "Check water, tissues and charging cables are available and presented neatly.",
+            required: true,
+          },
+          {
+            id: "present-3",
+            title: "Route readiness",
+            body: "Confirm the pickup point, destination and any authorised notes before leaving.",
+            required: true,
+          },
+          {
+            id: "present-4",
+            title: "Personal appearance",
+            body: "Confirm uniform, identification and a professional appearance before meeting the passenger.",
+            required: true,
+          },
+        ],
+      },
+    }),
+    createdAt: NOW,
+    updatedAt: NOW,
+  },
+  {
+    id: "lesson-meet-and-greet-timeline",
+    moduleId: MODULE_RITUALS_ID,
+    courseVersionId: VERSION_ID,
+    title: "Meet and greet process",
+    template: "process_timeline",
+    minutes: 3,
+    icon: "briefcase-business",
+    mediaId: PLACEHOLDER_MEDIA_ID,
+    sortOrder: 3,
+    content: content({
+      statement: "Follow the same arrival sequence on every assignment.",
+      timeline: {
+        steps: [
+          {
+            id: "meet-1",
+            title: "Arrive early and confirm the meeting point",
+            body: "Be in position before the booked time and use only the authorised pickup instructions.",
+          },
+          {
+            id: "meet-2",
+            title: "Identify the passenger discreetly",
+            body: "Use the booking name only as needed. Do not call attention to the passenger in a public area.",
+          },
+          {
+            id: "meet-3",
+            title: "Assist with luggage and open the door",
+            body: "Offer practical help, then allow the passenger to settle before moving off.",
+          },
+          {
+            id: "meet-4",
+            title: "Confirm the destination and begin the journey",
+            body: "Confirm the destination once, then drive without unnecessary conversation.",
+          },
+        ],
+      },
+    }),
+    createdAt: NOW,
+    updatedAt: NOW,
+  },
+  {
+    id: "lesson-cabin-conduct-policy",
+    moduleId: MODULE_RITUALS_ID,
+    courseVersionId: VERSION_ID,
+    title: "Cabin conduct rules",
+    template: "rules_policy",
+    minutes: 3,
+    icon: "lock-keyhole",
+    mediaId: null,
+    sortOrder: 4,
+    content: content({
+      statement: "The cabin remains a private professional space.",
+      policy: {
+        rules: [
+          {
+            id: "policy-1",
+            title: "No personal recording",
+            body: "Do not photograph, film or record the passenger, the conversation or the journey.",
+          },
+          {
+            id: "policy-2",
+            title: "No unsolicited conversation",
+            body: "Speak when the passenger begins the conversation or when a safety or journey detail requires it.",
+          },
+          {
+            id: "policy-3",
+            title: "No commercial solicitation",
+            body: "Do not offer personal services, cards or direct booking arrangements during a Vantage Lane assignment.",
+          },
+        ],
+        closing: "If a situation is unclear, pause and follow the authorised Vantage Lane instruction.",
+      },
+    }),
+    createdAt: NOW,
+    updatedAt: NOW,
+  },
 ];
 
 export const DEMO_COURSE_ID = COURSE_ID;
@@ -322,7 +473,7 @@ export function createDemoAcademySnapshot(): AcademyStoreSnapshot {
         coverMediaId: PLACEHOLDER_MEDIA_ID,
         category: "Foundation",
         audience: "vl_chauffeur",
-        estimatedDurationMinutes: 20,
+        estimatedDurationMinutes: 32,
         required: true,
         language: "en-GB",
         status: "draft",
@@ -344,7 +495,7 @@ export function createDemoAcademySnapshot(): AcademyStoreSnapshot {
         coverMediaId: PLACEHOLDER_MEDIA_ID,
         category: "Foundation",
         audience: "vl_chauffeur",
-        estimatedDurationMinutes: 20,
+        estimatedDurationMinutes: 32,
         required: true,
         language: "en-GB",
         contentHash: null,
@@ -361,6 +512,13 @@ export function createDemoAcademySnapshot(): AcademyStoreSnapshot {
         summary:
           "Professional discretion, confidentiality, and the approved handling of future booking requests.",
         sortOrder: 1,
+      },
+      {
+        id: MODULE_RITUALS_ID,
+        courseVersionId: VERSION_ID,
+        title: "Service Rituals & Cabin Conduct",
+        summary: "Arrival conversation, vehicle presentation, meet and greet, and cabin rules.",
+        sortOrder: 2,
       },
     ],
     lessons,

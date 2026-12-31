@@ -25,7 +25,7 @@ function page(title: string, body: string) {
 <html lang="en-GB">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>${title}</title>
   <style>
     html, body { margin: 0; background: #faf9f7; }
@@ -50,6 +50,10 @@ const lessons = [
   "lesson-no-unauthorised-photographs",
   "lesson-client-confidentiality",
   "lesson-no-direct-bookings",
+  "lesson-arrival-conversation",
+  "lesson-vehicle-presentation-checklist",
+  "lesson-meet-and-greet-timeline",
+  "lesson-cabin-conduct-policy",
 ];
 
 for (const lessonId of lessons) {

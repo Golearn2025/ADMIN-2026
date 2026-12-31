@@ -1,4 +1,4 @@
-import { isAcademyLocalEnabled } from "../gate";
+import { shouldPersistAcademyFixtures } from "../gate";
 import { createMemoryAcademyRepository } from "./memory";
 import type { AcademyRepository } from "./types";
 
@@ -12,7 +12,7 @@ export function setAcademyRepositoryForTests(repository: AcademyRepository | nul
 export function getAcademyRepository(): AcademyRepository {
   if (testRepository) return testRepository;
   if (!runtimeRepository) {
-    runtimeRepository = createMemoryAcademyRepository({ persist: isAcademyLocalEnabled() });
+    runtimeRepository = createMemoryAcademyRepository({ persist: shouldPersistAcademyFixtures() });
   }
   return runtimeRepository;
 }

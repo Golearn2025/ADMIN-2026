@@ -5,7 +5,14 @@
 
 import type { CourseAudience, CourseLanguage, CourseStatus, CourseVersionStatus, LessonProgressStatus } from "./statuses";
 import type { LessonTemplateId } from "./templates";
-import type { InstructionBlock, PracticeDefinition } from "./domain";
+import type {
+  ChecklistItem,
+  ConversationTurn,
+  InstructionBlock,
+  PolicyRule,
+  PracticeDefinition,
+  TimelineStep,
+} from "./domain";
 
 export type MediaView = {
   id: string;
@@ -46,6 +53,15 @@ export type CourseBuilderView = {
     sortOrder: number;
     lessons: LessonSummaryView[];
   }>;
+  versions: Array<{
+    id: string;
+    versionNumber: number;
+    status: CourseVersionStatus;
+    title: string;
+    contentHash: string | null;
+    publishedAt: string | null;
+    lessonCount: number;
+  }>;
   mediaLibrary: MediaView[];
   canEdit: boolean;
 };
@@ -75,6 +91,10 @@ export type LessonBuilderView = {
         dontItems: Array<{ id: string; title: string; body: string }>;
       } | null;
       practice: PracticeDefinition | null;
+      conversation: { setting: string; turns: ConversationTurn[] } | null;
+      checklist: { items: ChecklistItem[] } | null;
+      timeline: { steps: TimelineStep[] } | null;
+      policy: { rules: PolicyRule[]; closing: string | null } | null;
     };
     courseId: string;
     courseTitle: string;
@@ -112,6 +132,10 @@ export type PlayerLessonView = {
     doItems: Array<{ id: string; title: string; body: string }>;
     dontItems: Array<{ id: string; title: string; body: string }>;
   } | null;
+  conversation: { setting: string; turns: ConversationTurn[] } | null;
+  checklist: { items: ChecklistItem[] } | null;
+  timeline: { steps: TimelineStep[] } | null;
+  policy: { rules: PolicyRule[]; closing: string | null } | null;
   media: MediaView | null;
   practice: PlayerPracticeView | null;
   progress: CourseProgressView;
@@ -170,6 +194,7 @@ export type CourseWriteInput = {
   estimatedDurationMinutes?: unknown;
   required?: unknown;
   language?: unknown;
+  code?: unknown;
 };
 
 export type LessonWriteInput = {
@@ -183,6 +208,10 @@ export type LessonWriteInput = {
   instructions?: unknown;
   comparison?: unknown;
   practice?: unknown;
+  conversation?: unknown;
+  checklist?: unknown;
+  timeline?: unknown;
+  policy?: unknown;
 };
 
 export type ModuleWriteInput = {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import type { PlayerLessonView, PracticeFeedbackView } from "@/lib/academy/contracts";
 import { AcademyAnswerOption } from "./AcademyAnswerOption";
 import { AcademyFeedback } from "./AcademyFeedback";
@@ -29,8 +29,14 @@ export function AcademyLessonPlayer({
   const [selected, setSelected] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<PracticeFeedbackView | null>(null);
   const [busy, setBusy] = useState(false);
+  const [checkedItems, setCheckedItems] = useState<Record<string, boolean>>({});
   const needsAnswer = Boolean(lesson.practice);
-  const canContinue = !needsAnswer || Boolean(feedback);
+  const requiredChecks = useMemo(
+    () => (lesson.checklist?.items ?? []).filter((item) => item.required).map((item) => item.id),
+    [lesson.checklist]
+  );
+  const checklistComplete = requiredChecks.every((id) => checkedItems[id]);
+  const canContinue = (!needsAnswer || Boolean(feedback?.correct)) && checklistComplete;
 
   async function checkAnswer() {
     if (!selected) return;
@@ -42,7 +48,13 @@ export function AcademyLessonPlayer({
     }
   }
 
+  function retryAnswer() {
+    setFeedback(null);
+    setSelected(null);
+  }
+
   async function continueLesson() {
+    if (!canContinue) return;
     setBusy(true);
     try {
       await onComplete();
@@ -82,6 +94,58 @@ export function AcademyLessonPlayer({
             </section>
           </div>
         ) : null}
+        {lesson.conversation ? (
+          <section className="academy-c-conversation">
+            {lesson.conversation.setting ? <p className="support">{lesson.conversation.setting}</p> : null}
+            {lesson.conversation.turns.map((turn) => (
+              <article key={turn.id} className="academy-c-turn">
+                <strong>{turn.speaker}</strong>
+                <p>{turn.text}</p>
+              </article>
+            ))}
+          </section>
+        ) : null}
+        {lesson.checklist ? (
+          <section className="academy-c-checklist">
+            {lesson.checklist.items.map((item) => (
+              <label key={item.id} className="academy-c-check-item">
+                <input
+                  type="checkbox"
+                  checked={Boolean(checkedItems[item.id])}
+                  onChange={(event) => setCheckedItems({ ...checkedItems, [item.id]: event.target.checked })}
+                />
+                <span>
+                  <strong>{item.title}</strong>
+                  {item.body ? <em>{item.body}</em> : null}
+                </span>
+              </label>
+            ))}
+          </section>
+        ) : null}
+        {lesson.timeline ? (
+          <ol className="academy-c-timeline">
+            {lesson.timeline.steps.map((step, index) => (
+              <li key={step.id}>
+                <span>{index + 1}</span>
+                <div>
+                  <strong>{step.title}</strong>
+                  <p>{step.body}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        ) : null}
+        {lesson.policy ? (
+          <section className="academy-c-policy">
+            {lesson.policy.rules.map((rule) => (
+              <article key={rule.id}>
+                <strong>{rule.title}</strong>
+                <p>{rule.body}</p>
+              </article>
+            ))}
+            {lesson.policy.closing ? <p className="support">{lesson.policy.closing}</p> : null}
+          </section>
+        ) : null}
         {lesson.practice && !feedback ? (
           <>
             <AcademyScenario
@@ -106,6 +170,10 @@ export function AcademyLessonPlayer({
           {lesson.practice && !feedback ? (
             <AcademyPrimaryButton disabled={!selected || busy} onClick={checkAnswer}>
               Check answer
+            </AcademyPrimaryButton>
+          ) : feedback && !feedback.correct ? (
+            <AcademyPrimaryButton disabled={busy} onClick={retryAnswer}>
+              Try again
             </AcademyPrimaryButton>
           ) : (
             <AcademyPrimaryButton disabled={!canContinue || busy} onClick={continueLesson}>
