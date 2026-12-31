@@ -316,6 +316,19 @@ test("authority conflict opens PCO and PHV together instead of a stale MOT docum
   );
 });
 
+test("normalised authority mismatch opens PCO and PHV together", () => {
+  assert.equal(
+    workQueueHref({
+      driverId: "driver-vl-00002",
+      vehicleId: "vehicle-02",
+      restrictionReasons: ["Driver and vehicle licensing authorities do not match after normalisation."],
+      primaryProblemDocumentId: "mot-doc-02",
+      primaryProblemDocumentType: "mot_certificate",
+    }).includes("documentType=pco_licence"),
+    true
+  );
+});
+
 test("unmapped problems do not fall back to the first available document", () => {
   assert.equal(
     workQueueHref({

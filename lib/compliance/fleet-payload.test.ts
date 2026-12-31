@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { compactFleetApiPayload, filterWorkQueueRows, paginateRows } from "./fleet-payload";
+import { compactFleetApiPayload, filterWorkQueueRows, paginateRows, toIndividualDriverStatus } from "./fleet-payload";
 import type { DriverFleetStatus } from "./fleet-driver-status";
 
 function row(overrides: Partial<DriverFleetStatus> = {}): DriverFleetStatus {
@@ -120,4 +120,8 @@ test("work queue payload is compact and paginated", () => {
   assert.equal(payload.total, 30);
   assert.equal(paginateRows(drivers, 2, 25).rows.length, 5);
   assert.equal(filterWorkQueueRows(drivers, { quick: "authority" }).length, 30);
+  const individual = toIndividualDriverStatus(row());
+  assert.equal(individual.documentsApproved, true);
+  assert.equal(individual.vehicleColour, "Black");
+  assert.equal(individual.liveRestrictionReasons.length, 0);
 });

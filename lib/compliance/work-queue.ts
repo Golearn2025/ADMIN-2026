@@ -48,7 +48,10 @@ export type ProblemMapping = {
 
 export function mapProblemToDocument(reason: string): Omit<ProblemMapping, "documentId"> {
   const text = reason.toLowerCase();
-  if (text.includes("authority") && (text.includes("conflict") || text.includes("must be verified") || text.includes("licensing"))) {
+  if (
+    (text.includes("authority") || text.includes("authorities")) &&
+    (text.includes("conflict") || text.includes("must be verified") || text.includes("licensing") || text.includes("do not match") || text.includes("normalis"))
+  ) {
     return { documentType: "pco_licence", field: "issuing_authority", compareDocumentTypes: ["pco_licence", "phv_licence"], mapped: true };
   }
   if (text.includes("registration") && (text.includes("mismatch") || text.includes("does not match") || text.includes("conflict"))) {
