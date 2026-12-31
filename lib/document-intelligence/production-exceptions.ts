@@ -8,6 +8,7 @@ import { ADMIN_QUEUES, dataCheckStatus, primaryQueue, queuesForExceptions, type 
 import { CORRECTION_REASONS } from "./shadow/types";
 import { loadProductionExceptionDecisions, productionExceptionReviewStatus } from "./production-exception-review";
 import { loadFleetDriverStatuses, type DriverFleetStatus } from "@/lib/compliance/fleet-driver-status";
+import { compactFieldsFromUnknown, FLEET_FIELD_SET_SELECT } from "@/lib/compliance/fleet-field-sets";
 
 export type ProductionExceptionFilters = {
   documentType?: string;
@@ -73,7 +74,7 @@ async function loadUniverse() {
   const [fieldSets, driverDocs, vehicleDocs, vehicles, reviewAudits] = await Promise.all([
     fetchAll(
       "document_field_sets",
-      "driver_id, vehicle_id, document_id, document_type, layer, fields, extracted_at"
+      `${FLEET_FIELD_SET_SELECT}, extracted_at`
     ),
     fetchAll("driver_documents", "id, driver_id, document_type, status, file_url, mime_type"),
     fetchAll("vehicle_documents", "id, vehicle_id, document_type, status, file_url, mime_type"),
@@ -104,7 +105,11 @@ async function loadUniverse() {
   for (const row of vehicleDocs) docs.set(row.id, { ...row, entityType: "vehicle_document" });
 
   const byDoc = new Map<string, Record<string, FieldSetRow>>();
-  for (const row of fieldSets as FieldSetRow[]) {
+  for (const raw of fieldSets as Array<FieldSetRow & Record<string, unknown>>) {
+    const row: FieldSetRow = {
+      ...raw,
+      fields: compactFieldsFromUnknown(raw.fields || raw) as FieldSetRow["fields"],
+    };
     if (!row.document_id) continue;
     if (!byDoc.has(row.document_id)) byDoc.set(row.document_id, {});
     byDoc.get(row.document_id)![row.layer] = row;

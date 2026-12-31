@@ -39,6 +39,22 @@ export async function createSignedStoredPreviewUrl(
   return data.signedUrl;
 }
 
+const signedPreviewCache = new Map<string, { url: string; expiresAt: number }>();
+
+export async function getCachedSignedStoredPreviewUrl(fileUrl: string, size: string, expiresIn = 60) {
+  const key = `${fileUrl}:${size}`;
+  const cached = signedPreviewCache.get(key);
+  if (cached && cached.expiresAt > Date.now()) return cached.url;
+  const signed = await createSignedStoredPreviewUrl(fileUrl, size, expiresIn);
+  if (!signed) return null;
+  signedPreviewCache.set(key, { url: signed, expiresAt: Date.now() + Math.min(45_000, expiresIn * 1000 - 5_000) });
+  if (signedPreviewCache.size > 80) {
+    const oldest = signedPreviewCache.keys().next().value;
+    if (oldest) signedPreviewCache.delete(oldest);
+  }
+  return signed;
+}
+
 export async function writeStoredPreviewFile(
   fileUrl: string,
   size: string,

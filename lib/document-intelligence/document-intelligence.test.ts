@@ -413,6 +413,8 @@ test("licence authority text maps to TfL or council buckets without inventing a 
   assert.equal(normalizeLicenceAuthority("Hertsmere"), "Hertsmere");
   assert.equal(normalizeLicenceAuthority("Castle Point Borough Council"), "Castle Point");
   assert.equal(normalizeLicenceAuthority("Please note the following important"), "unclear");
+  assert.equal(normalizeLicenceAuthority("LARA VI"), "unclear");
+  assert.equal(readableLicenceAuthority("LARA VI"), null);
   assert.equal(normalizeLicenceAuthority(""), "missing");
   assert.equal(driverAuthorityBucket("TfL", "Needs checking"), "TfL");
   assert.equal(

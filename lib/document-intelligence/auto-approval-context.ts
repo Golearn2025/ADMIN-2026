@@ -171,6 +171,7 @@ export async function loadAutoApprovalContext(
     vehicleAuthority: text(phvOcr.issuing_authority) || text(phvDoc?.issuing_authority),
     vehiclePlate: text(vehicle?.license_plate),
     firstRegistrationDate: text(v5cOcr.first_registration_date),
+    licenceGrantDate: text(phvOcr.grant_date),
     declaredVehicleYear: text(vehicle?.year),
     drivingLicenceSatisfiesIdentity: dlReady,
     today,

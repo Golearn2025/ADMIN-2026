@@ -27,6 +27,9 @@ import {
 import { buildDocumentSummary } from "@/lib/features/drivers/fleet-table";
 import type { ShadowException } from "@/lib/document-intelligence/shadow/types";
 import type { StructuredFields } from "@/lib/document-intelligence/types";
+import { VEHICLE_MODEL_LABELS } from "@/lib/vehicles/catalog";
+import { compactFieldSetRow, compactFieldsFromUnknown, FLEET_FIELD_SET_SELECT } from "@/lib/compliance/fleet-field-sets";
+import { readableLicenceAuthority } from "@/lib/document-intelligence/authority";
 
 type Json = Record<string, unknown>;
 
@@ -162,10 +165,7 @@ function text(value: unknown) {
 }
 
 function fieldsOf(row: Json | undefined): StructuredFields {
-  const raw = (row?.fields || {}) as Record<string, unknown>;
-  const next: StructuredFields = {};
-  for (const [key, value] of Object.entries(raw)) next[key] = value == null ? null : String(value);
-  return next;
+  return compactFieldsFromUnknown(row?.fields);
 }
 
 function parseExceptions(fields: StructuredFields): ShadowException[] {
@@ -187,17 +187,74 @@ function presentField(fields: StructuredFields, key: string) {
   return Boolean(value && String(value).trim() && !looksUnreadable(String(value)));
 }
 
-async function fetchAll(table: string, columns: string) {
+async function fetchAll(table: string, columns: string, filter?: { column: string; value: string }) {
   const supabase = createAdminClient();
   if (!supabase) throw new Error("Supabase is not configured");
   const rows: Json[] = [];
   for (let from = 0; from < 40000; from += 1000) {
-    const { data, error } = await supabase.from(table).select(columns).range(from, from + 999);
+    let query = supabase.from(table).select(columns).range(from, from + 999);
+    if (filter) query = query.eq(filter.column, filter.value);
+    const { data, error } = await query;
     if (error) throw new Error(error.message);
     rows.push(...(((data || []) as unknown) as Json[]));
     if (!data || data.length < 1000) break;
   }
   return rows;
+}
+
+async function fetchCompactFieldSets(scope?: { driverId?: string; vehicleIds?: string[] }) {
+  const supabase = createAdminClient();
+  if (!supabase) throw new Error("Supabase is not configured");
+  const rows: Json[] = [];
+  for (let from = 0; from < 40000; from += 1000) {
+    let query = supabase.from("document_field_sets").select(FLEET_FIELD_SET_SELECT).range(from, from + 999);
+    if (scope?.driverId && scope.vehicleIds?.length) {
+      query = query.or(`driver_id.eq.${scope.driverId},vehicle_id.in.(${scope.vehicleIds.join(",")})`);
+    } else if (scope?.driverId) {
+      query = query.eq("driver_id", scope.driverId);
+    }
+    const { data, error } = await query;
+    if (error) {
+      const fallback = await supabase.from("document_field_sets").select("document_id, driver_id, vehicle_id, document_type, layer, fields").range(from, from + 999);
+      if (fallback.error) throw new Error(error.message);
+      rows.push(
+        ...(((fallback.data || []) as unknown) as Json[]).map((row) => ({
+          ...row,
+          fields: compactFieldsFromUnknown(row.fields),
+        }))
+      );
+      if (!fallback.data || fallback.data.length < 1000) break;
+      continue;
+    }
+    rows.push(...(((data || []) as unknown) as Json[]).map(compactFieldSetRow));
+    if (!data || data.length < 1000) break;
+  }
+  return rows;
+}
+
+function displayAuthority(value: string | null | undefined) {
+  return readableLicenceAuthority(value);
+}
+
+function looksLikeOcrFragment(value: string | null | undefined) {
+  const text = String(value || "").trim();
+  if (!text) return false;
+  if (/\b(sure the|sure that|please note|the following)\b/i.test(text)) return true;
+  return text.split(/\s+/).length >= 4 && !VEHICLE_MODEL_LABELS[text];
+}
+
+function catalogueVehicleLabel(vehicle: Json | null) {
+  if (!vehicle) return { make: null as string | null, model: null as string | null, makeModel: null as string | null };
+  const catalog = vehicle.model_id ? VEHICLE_MODEL_LABELS[String(vehicle.model_id)] || null : null;
+  if (catalog) {
+    return { make: catalog.split(" ")[0] || null, model: catalog, makeModel: catalog };
+  }
+  const rawMake = text(vehicle.make);
+  const rawModel = text(vehicle.model);
+  const make = looksLikeOcrFragment(rawMake) ? null : rawMake;
+  const model = looksLikeOcrFragment(rawModel) ? null : rawModel;
+  const makeModel = [make, model].filter(Boolean).join(" ") || null;
+  return { make, model, makeModel };
 }
 
 function asDoc(row: Json, layers: Map<string, Record<string, Json>>): OperationalDocument {
@@ -284,8 +341,13 @@ function contradictions(confirmed: StructuredFields, ocr: StructuredFields) {
   });
 }
 
-let fleetStatusCache: { at: number; rows: DriverFleetStatus[] } | null = null;
+let fleetStatusCache: { at: number; orgKey: string; rows: DriverFleetStatus[] } | null = null;
+let fleetStatusInflight: Promise<DriverFleetStatus[]> | null = null;
 const FLEET_STATUS_CACHE_MS = 60_000;
+
+function fleetCacheKey() {
+  return String(process.env.ADMIN_ORGANIZATION_ID || "admin");
+}
 
 export function invalidateFleetDriverStatusCache() {
   fleetStatusCache = null;
@@ -383,11 +445,47 @@ async function loadSqlFleetEligibility(): Promise<Map<string, SqlFleetRow> | nul
   );
 }
 
+async function loadSqlDriverEligibility(driverId: string): Promise<SqlFleetRow | null> {
+  const supabase = createAdminClient();
+  if (!supabase) return null;
+  const { data, error } = await supabase.rpc("driver_job_eligibility", {
+    p_driver_id: driverId,
+    p_vehicle_id: null,
+    p_leg_id: null,
+  });
+  if (error || !data || typeof data !== "object") return null;
+  const payload = data as Record<string, unknown>;
+  return {
+    driver_id: driverId,
+    account_status: (payload.account_status as SqlFleetRow["account_status"]) || "Approved / Active",
+    compliance_status: (payload.compliance_status as SqlFleetRow["compliance_status"]) || "Needs Review",
+    job_eligibility: (payload.job_eligibility as SqlFleetRow["job_eligibility"]) || "Restricted",
+    currently_compliant: payload.currently_compliant === true,
+    restriction_reasons: payload.restriction_reasons || payload.reasons,
+  };
+}
+
 export async function loadFleetDriverStatuses(): Promise<DriverFleetStatus[]> {
-  if (fleetStatusCache && Date.now() - fleetStatusCache.at < FLEET_STATUS_CACHE_MS) {
+  const orgKey = fleetCacheKey();
+  if (fleetStatusCache && fleetStatusCache.orgKey === orgKey && Date.now() - fleetStatusCache.at < FLEET_STATUS_CACHE_MS) {
     return fleetStatusCache.rows;
   }
+  if (fleetStatusInflight) return fleetStatusInflight;
+  fleetStatusInflight = computeFleetDriverStatuses()
+    .then((rows) => {
+      fleetStatusCache = { at: Date.now(), orgKey, rows };
+      return rows;
+    })
+    .finally(() => {
+      fleetStatusInflight = null;
+    });
+  return fleetStatusInflight;
+}
+
+async function computeFleetDriverStatuses(scopeDriverId?: string): Promise<DriverFleetStatus[]> {
   const today = londonToday();
+  const driverFilter = scopeDriverId ? { column: "id", value: scopeDriverId } : undefined;
+  const driverIdFilter = scopeDriverId ? { column: "driver_id", value: scopeDriverId } : undefined;
   const [
     drivers,
     driverDocs,
@@ -405,22 +503,26 @@ export async function loadFleetDriverStatuses(): Promise<DriverFleetStatus[]> {
     dvlaChecks,
     motRegister,
   ] = await Promise.all([
-    fetchAll("drivers", "id, status, is_active, is_approved, first_name, last_name, email, phone, driver_code, profile_photo_status, profile_photo_url, deleted_at"),
-    fetchAll("driver_documents", "id, driver_id, document_type, status, file_url, licence_number, issuing_authority, expiry_date"),
+    fetchAll("drivers", "id, status, is_active, is_approved, first_name, last_name, email, phone, driver_code, profile_photo_status, profile_photo_url, deleted_at", driverFilter),
+    fetchAll("driver_documents", "id, driver_id, document_type, status, file_url, licence_number, issuing_authority, expiry_date", driverIdFilter),
     fetchAll("vehicle_documents", "id, vehicle_id, document_type, status, file_url, licence_number, issuing_authority, expiry_date"),
-    fetchAll("document_field_sets", "document_id, driver_id, vehicle_id, document_type, layer, fields"),
-    fetchAll("compliance_driver_register", "driver_id, date_of_birth, address, postcode"),
-    fetchAll("driver_profile_extended", "driver_id, date_of_birth, home_address, deleted_at"),
-    fetchAll("vehicles", "id, driver_id, license_plate, make, model, year, status, deleted_at, updated_at, first_registration_date, color_id, category_id, allowed_categories"),
+    fetchCompactFieldSets(),
+    fetchAll("compliance_driver_register", "driver_id, date_of_birth, address, postcode", driverIdFilter),
+    fetchAll("driver_profile_extended", "driver_id, date_of_birth, home_address, deleted_at", driverIdFilter),
+    fetchAll("vehicles", "id, driver_id, license_plate, make, model, model_id, year, status, deleted_at, updated_at, first_registration_date, color_id, category_id, allowed_categories", driverIdFilter),
     fetchAll("vehicle_colors", "id, name"),
     fetchAll("vehicle_categories", "id, name"),
-    fetchAll("driver_compliance_v3", "driver_id, can_receive_jobs, compliance_status"),
-    fetchAll("chauffeur_profiles", "driver_id, current_status"),
-    fetchAll("driver_app_vehicle", "driver_id, can_receive_jobs"),
-    fetchAll("driver_eligibility", "id, can_receive_jobs"),
-    fetchAll("dvla_licence_checks", "driver_id, used_at, verification_result"),
-    fetchAll("admin_vehicle_register_v1", "vehicle_id, driver_id, mot_exempt, mot_operator_due, mot_certificate_expiry"),
+    fetchAll("driver_compliance_v3", "driver_id, can_receive_jobs, compliance_status", driverIdFilter),
+    fetchAll("chauffeur_profiles", "driver_id, current_status", driverIdFilter),
+    fetchAll("driver_app_vehicle", "driver_id, can_receive_jobs", driverIdFilter),
+    fetchAll("driver_eligibility", "id, can_receive_jobs", scopeDriverId ? { column: "id", value: scopeDriverId } : undefined),
+    fetchAll("dvla_licence_checks", "driver_id, used_at, verification_result", driverIdFilter),
+    fetchAll("admin_vehicle_register_v1", "vehicle_id, driver_id, mot_exempt, mot_operator_due, mot_certificate_expiry", driverIdFilter),
   ]);
+  const scopedVehicleIds = new Set(vehicles.map((row) => String(row.id)));
+  const scopedVehicleDocs = scopeDriverId
+    ? vehicleDocs.filter((row) => scopedVehicleIds.has(String(row.vehicle_id)))
+    : vehicleDocs;
   const motByVehicle = new Map(
     motRegister.map((row) => [
       String(row.vehicle_id),
@@ -465,7 +567,7 @@ export async function loadFleetDriverStatuses(): Promise<DriverFleetStatus[]> {
     const ocr = fieldsOf(layers.get(String(doc.id))?.ocr_extracted);
     if (Object.keys(ocr).length) ocrByDriverType.set(`${doc.driver_id}:${doc.document_type}`, ocr);
   }
-  for (const doc of vehicleDocs) {
+  for (const doc of scopedVehicleDocs) {
     const ocr = fieldsOf(layers.get(String(doc.id))?.ocr_extracted);
     if (Object.keys(ocr).length) ocrByVehicleType.set(`${doc.vehicle_id}:${doc.document_type}`, ocr);
   }
@@ -480,7 +582,7 @@ export async function loadFleetDriverStatuses(): Promise<DriverFleetStatus[]> {
       .filter((row) => String(row.driver_id) === driverId && !row.deleted_at && String(row.status) === "active")
       .sort((left, right) => {
         const legalCount = (vehicleId: unknown) =>
-          vehicleDocs.filter(
+          scopedVehicleDocs.filter(
             (doc) =>
               String(doc.vehicle_id) === String(vehicleId) &&
               doc.file_url &&
@@ -506,7 +608,7 @@ export async function loadFleetDriverStatuses(): Promise<DriverFleetStatus[]> {
         year: vehicle.year == null ? null : Number(vehicle.year),
         plate: text(vehicle.license_plate),
         firstRegistrationDate: text(vehicle.first_registration_date),
-        documents: vehicleDocs.filter((row) => String(row.vehicle_id) === String(vehicle.id)).map((row) => {
+        documents: scopedVehicleDocs.filter((row) => String(row.vehicle_id) === String(vehicle.id)).map((row) => {
           const doc = asDoc(row, layers);
           if (doc.documentType === "v5c_logbook" && !doc.firstRegistrationDate) {
             doc.firstRegistrationDate = resolveOperationalDate({
@@ -520,7 +622,7 @@ export async function loadFleetDriverStatuses(): Promise<DriverFleetStatus[]> {
     });
 
     const vehicle = driverVehicles[0] || null;
-    const vdocs = vehicle ? vehicleDocs.filter((row) => String(row.vehicle_id) === String(vehicle.id)) : [];
+    const vdocs = vehicle ? scopedVehicleDocs.filter((row) => String(row.vehicle_id) === String(vehicle.id)) : [];
     const dl = currentFile(docsForDriver, "driving_licence");
     const identity = currentFile(docsForDriver, "proof_of_identity");
     const identityReviewed = identityDocumentReviewed(dl, identity, layers);
@@ -644,13 +746,14 @@ export async function loadFleetDriverStatuses(): Promise<DriverFleetStatus[]> {
           ocr: phv?.issuing_authority,
           table: text(
             vehicle
-              ? vehicleDocs.find((row) => String(row.vehicle_id) === String(vehicle.id) && row.document_type === "phv_licence")
+              ? scopedVehicleDocs.find((row) => String(row.vehicle_id) === String(vehicle.id) && row.document_type === "phv_licence")
                   ?.issuing_authority
               : null
           ),
         }).value,
         vehiclePlate: text(vehicle?.license_plate),
         firstRegistrationDate: text(v5c?.first_registration_date),
+        licenceGrantDate: text(phv?.grant_date),
         declaredVehicleYear: text(vehicle?.year),
         drivingLicenceSatisfiesIdentity: dlReady,
         today,
@@ -823,9 +926,10 @@ export async function loadFleetDriverStatuses(): Promise<DriverFleetStatus[]> {
     });
 
     const fullName = [text(driver.first_name), text(driver.last_name)].filter(Boolean).join(" ") || null;
-    const vehicleMake = text(vehicle?.make);
-    const vehicleModel = text(vehicle?.model);
-    const vehicleMakeModel = [vehicleMake, vehicleModel].filter(Boolean).join(" ") || null;
+    const catalogue = catalogueVehicleLabel(vehicle);
+    const vehicleMake = catalogue.make;
+    const vehicleModel = catalogue.model;
+    const vehicleMakeModel = catalogue.makeModel;
     statuses.push({
       driverId,
       driverCode: text(driver.driver_code),
@@ -894,20 +998,24 @@ export async function loadFleetDriverStatuses(): Promise<DriverFleetStatus[]> {
       complianceStatus: unified.complianceStatus,
       jobEligibility: unified.jobEligibility,
       assessmentAccepted,
-      driverAuthority: resolveDocumentAuthority({
-        official: fieldsOf(layers.get(String(docsForDriver.find((row) => row.document_type === "pco_licence")?.id))?.officially_verified).issuing_authority,
-        confirmed: fieldsOf(layers.get(String(docsForDriver.find((row) => row.document_type === "pco_licence")?.id))?.admin_confirmed).issuing_authority,
-        declared: fieldsOf(layers.get(String(docsForDriver.find((row) => row.document_type === "pco_licence")?.id))?.declared).issuing_authority,
-        table: text(docsForDriver.find((row) => row.document_type === "pco_licence")?.issuing_authority),
-        ocr: ocrByDriverType.get(`${driverId}:pco_licence`)?.issuing_authority,
-      }).value,
-      vehicleAuthority: resolveDocumentAuthority({
-        official: vehicle ? fieldsOf(layers.get(String(vdocs.find((row) => row.document_type === "phv_licence")?.id))?.officially_verified).issuing_authority : null,
-        confirmed: vehicle ? fieldsOf(layers.get(String(vdocs.find((row) => row.document_type === "phv_licence")?.id))?.admin_confirmed).issuing_authority : null,
-        declared: vehicle ? fieldsOf(layers.get(String(vdocs.find((row) => row.document_type === "phv_licence")?.id))?.declared).issuing_authority : null,
-        table: text(vdocs.find((row) => row.document_type === "phv_licence")?.issuing_authority),
-        ocr: vehicle ? ocrByVehicleType.get(`${vehicle.id}:phv_licence`)?.issuing_authority : null,
-      }).value,
+      driverAuthority: displayAuthority(
+        resolveDocumentAuthority({
+          official: fieldsOf(layers.get(String(docsForDriver.find((row) => row.document_type === "pco_licence")?.id))?.officially_verified).issuing_authority,
+          confirmed: fieldsOf(layers.get(String(docsForDriver.find((row) => row.document_type === "pco_licence")?.id))?.admin_confirmed).issuing_authority,
+          declared: fieldsOf(layers.get(String(docsForDriver.find((row) => row.document_type === "pco_licence")?.id))?.declared).issuing_authority,
+          table: text(docsForDriver.find((row) => row.document_type === "pco_licence")?.issuing_authority),
+          ocr: ocrByDriverType.get(`${driverId}:pco_licence`)?.issuing_authority,
+        }).value
+      ),
+      vehicleAuthority: displayAuthority(
+        resolveDocumentAuthority({
+          official: vehicle ? fieldsOf(layers.get(String(vdocs.find((row) => row.document_type === "phv_licence")?.id))?.officially_verified).issuing_authority : null,
+          confirmed: vehicle ? fieldsOf(layers.get(String(vdocs.find((row) => row.document_type === "phv_licence")?.id))?.admin_confirmed).issuing_authority : null,
+          declared: vehicle ? fieldsOf(layers.get(String(vdocs.find((row) => row.document_type === "phv_licence")?.id))?.declared).issuing_authority : null,
+          table: text(vdocs.find((row) => row.document_type === "phv_licence")?.issuing_authority),
+          ocr: vehicle ? ocrByVehicleType.get(`${vehicle.id}:phv_licence`)?.issuing_authority : null,
+        }).value
+      ),
       workQueueBucket: workQueueBucketFor({
         nextAction,
         needsAdminIntervention,
@@ -926,7 +1034,23 @@ export async function loadFleetDriverStatuses(): Promise<DriverFleetStatus[]> {
     });
   }
 
-  const sqlFleet = process.env.PHASE6_SKIP_SQL_OVERLAY === "1" ? null : await loadSqlFleetEligibility();
+  const sqlFleet =
+    process.env.PHASE6_SKIP_SQL_OVERLAY === "1"
+      ? null
+      : scopeDriverId
+        ? new Map(
+            [[scopeDriverId, await loadSqlDriverEligibility(scopeDriverId)]].filter(
+              (entry): entry is [string, SqlFleetRow] => Boolean(entry[1])
+            )
+          )
+        : await loadSqlFleetEligibility();
+  const docsByDriver = new Map<string, Json[]>();
+  for (const doc of driverDocs) {
+    const id = String(doc.driver_id);
+    const list = docsByDriver.get(id) || [];
+    list.push(doc);
+    docsByDriver.set(id, list);
+  }
   const overlaid = statuses.map((row) => {
     const sql = sqlFleet?.get(row.driverId);
     const sqlReasons = sqlRestrictionMessages(sql?.restriction_reasons);
@@ -958,14 +1082,18 @@ export async function loadFleetDriverStatuses(): Promise<DriverFleetStatus[]> {
           ]),
         }
       : row;
-    const primaryType = pickPrimaryProblemDocument({
+    const overlayVehicleDocs = row.vehicleId
+      ? scopedVehicleDocs.filter((doc) => String(doc.vehicle_id) === String(row.vehicleId))
+      : [];
+    const primary = pickPrimaryProblemDocument({
       reasons: next.restrictionReasons,
-      driverDocs: [],
-      vehicleDocs: [],
-    }).documentType;
+      driverDocs: docsByDriver.get(row.driverId) || [],
+      vehicleDocs: overlayVehicleDocs,
+    });
     return {
       ...next,
-      primaryProblemDocumentType: primaryType || next.primaryProblemDocumentType,
+      primaryProblemDocumentId: primary.documentId || next.primaryProblemDocumentId,
+      primaryProblemDocumentType: primary.documentType || next.primaryProblemDocumentType,
       workQueueBucket: workQueueBucketFor({
         nextAction: next.nextAction,
         needsAdminIntervention: next.needsAdminIntervention,
@@ -983,9 +1111,7 @@ export async function loadFleetDriverStatuses(): Promise<DriverFleetStatus[]> {
     };
   });
 
-  const rows = overlaid.sort(compareWorkQueueRows);
-  fleetStatusCache = { at: Date.now(), rows };
-  return rows;
+  return overlaid.sort(compareWorkQueueRows);
 }
 
 export function summarizeFleet(statuses: DriverFleetStatus[]): FleetStatusSummary {
@@ -1028,6 +1154,10 @@ export function summarizeFleet(statuses: DriverFleetStatus[]): FleetStatusSummar
 }
 
 export async function loadDriverFleetStatus(driverId: string) {
-  const statuses = await loadFleetDriverStatuses();
-  return statuses.find((row) => row.driverId === driverId) || null;
+  const orgKey = fleetCacheKey();
+  if (fleetStatusCache && fleetStatusCache.orgKey === orgKey && Date.now() - fleetStatusCache.at < FLEET_STATUS_CACHE_MS) {
+    return fleetStatusCache.rows.find((row) => row.driverId === driverId) || null;
+  }
+  const rows = await computeFleetDriverStatuses(driverId);
+  return rows.find((row) => row.driverId === driverId) || null;
 }

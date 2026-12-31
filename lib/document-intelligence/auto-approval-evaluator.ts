@@ -28,6 +28,7 @@ export type AutoApprovalContext = {
   vehicleAuthority: string | null;
   vehiclePlate: string | null;
   firstRegistrationDate: string | null;
+  licenceGrantDate: string | null;
   declaredVehicleYear: string | null;
   drivingLicenceSatisfiesIdentity: boolean;
   today?: string;
@@ -362,6 +363,7 @@ export function evaluateAutoApproval(input: AutoApprovalContext): AutoApprovalEv
       testDate,
       certificateExpiry: expiry,
       firstRegistrationDate: input.firstRegistrationDate,
+      licenceGrantDate: input.licenceGrantDate,
       today,
     });
     if (motDue.needsDateCheck || !motDue.complianceDue) {

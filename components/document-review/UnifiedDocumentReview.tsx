@@ -117,6 +117,10 @@ export function UnifiedDocumentReview({
   onReplace,
   onHistory,
   onSaved,
+  fleetProblem: fleetProblemProp,
+  fleetJobEligibility: fleetJobEligibilityProp,
+  blocksJobs,
+  remainingBlockers,
 }: {
   driverId: string;
   driverName: string | null;
@@ -133,6 +137,10 @@ export function UnifiedDocumentReview({
   onReplace?: () => void;
   onHistory?: () => void;
   onSaved?: () => void;
+  fleetProblem?: string | null;
+  fleetJobEligibility?: string | null;
+  blocksJobs?: boolean | null;
+  remainingBlockers?: string[];
 }) {
   const [values, setValues] = useState<Record<string, string>>({});
   const [issuesOnly, setIssuesOnly] = useState(false);
@@ -146,8 +154,8 @@ export function UnifiedDocumentReview({
   const [menuOpen, setMenuOpen] = useState(false);
   const [rejectOpen, setRejectOpen] = useState(false);
   const [rejectReason, setRejectReason] = useState("");
-  const [fleetProblem, setFleetProblem] = useState<string | null>(null);
-  const [fleetJobEligibility, setFleetJobEligibility] = useState<string | null>(null);
+  const fleetProblem = fleetProblemProp || null;
+  const fleetJobEligibility = fleetJobEligibilityProp || null;
 
   const structured = isStructuredDocumentType(record.documentType);
   const dimensions = record.statusDimensions || resolveDocumentStatusDimensions({
@@ -171,20 +179,6 @@ export function UnifiedDocumentReview({
   );
 
   useEffect(() => {
-    void fetch(`/api/admin/drivers/${driverId}/fleet-status`, { cache: "no-store" })
-      .then(async (response) => {
-        if (!response.ok) return;
-        const payload = await response.json();
-        setFleetProblem(payload.status?.restrictionReasons?.[0] || payload.status?.nextAction || null);
-        setFleetJobEligibility(payload.status?.jobEligibility || null);
-      })
-      .catch(() => {
-        setFleetProblem(null);
-        setFleetJobEligibility(null);
-      });
-  }, [driverId]);
-
-  useEffect(() => {
     const next: Record<string, string> = {};
     const nextConfirm: Record<string, boolean> = {};
     for (const field of record.fields) {
@@ -199,7 +193,11 @@ export function UnifiedDocumentReview({
     setLocalNote(null);
     setRejectOpen(false);
     setRejectReason("");
-    setIssuesOnly(false);
+    const hasIssue = record.fields.some((field) => {
+      const state = field.reviewState || fieldReviewState(field, { notApplicable: field.notApplicable });
+      return state === "MISMATCH" || state === "MISSING" || state === "NEEDS_REVIEW" || Boolean(field.conflict);
+    });
+    setIssuesOnly(Boolean(highlightedField) || hasIssue);
     setMenuOpen(false);
   }, [record, highlightedField]);
 
@@ -393,8 +391,11 @@ export function UnifiedDocumentReview({
                     : "Confirm or correct the compared values, then approve or reject."}
             </p>
             <p className="text-xs text-muted-foreground">
-              Blocks jobs: {documentReviewBlocksJobs(record, fleetProblem, fleetJobEligibility) ? "Yes" : "No"}
+              Blocks jobs: {(blocksJobs ?? documentReviewBlocksJobs(record, fleetProblem, fleetJobEligibility)) ? "Yes" : "No"}
             </p>
+            {remainingBlockers && remainingBlockers.length > 1 ? (
+              <p className="text-xs text-muted-foreground">Other remaining blockers: {remainingBlockers.slice(1, 4).join(" · ")}</p>
+            ) : null}
             <p className="text-xs text-muted-foreground">Compared values are listed with declared, OCR and confirmed fields.</p>
           </div>
           <Button
@@ -660,6 +661,12 @@ export function UnifiedDocumentReview({
                                 {state === "MISMATCH" || field.conflict ? (
                                   <div className="text-xs text-destructive">
                                     {field.mismatchReason || "Conflicting evidence"}
+                                    {field.declared || field.extracted ? (
+                                      <span>
+                                        {" "}
+                                        Declared {field.declared ? displayInput(field.declared) : "—"} · OCR {field.extracted ? displayInput(field.extracted) : "—"}
+                                      </span>
+                                    ) : null}
                                   </div>
                                 ) : null}
                                 {requirement === "optional" && state === "MISSING" ? (
@@ -822,9 +829,15 @@ export function UnifiedDocumentReview({
                 <Button type="button" variant="outline" disabled={busy || !structured} onClick={() => void saveChanges()}>
                   Save review
                 </Button>
-                <Button type="button" disabled={busy || (!record.documentId && record.documentType !== "profile_photo")} onClick={() => void approveAndNext()}>
-                  Approve & Next
-                </Button>
+                {record.status === "approved" && (highlightedField || fleetProblem) ? (
+                  <Button type="button" disabled={busy} onClick={() => void saveChanges()}>
+                    Save and next problem
+                  </Button>
+                ) : (
+                  <Button type="button" disabled={busy || (!record.documentId && record.documentType !== "profile_photo")} onClick={() => void approveAndNext()}>
+                    Approve & Next
+                  </Button>
+                )}
                 <div className="relative col-span-2 sm:col-span-1 sm:ml-auto">
                   <Button type="button" variant="outline" className="w-full sm:w-auto" onClick={() => setMenuOpen((value) => !value)}>
                     More Actions

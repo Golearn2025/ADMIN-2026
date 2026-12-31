@@ -27,6 +27,7 @@ function ctx(overrides: Partial<AutoApprovalContext> = {}): AutoApprovalContext 
     vehicleAuthority: "Transport for London",
     vehiclePlate: "AB12CDE",
     firstRegistrationDate: "2020-01-10",
+    licenceGrantDate: "2024-01-10",
     declaredVehicleYear: "2020",
     drivingLicenceSatisfiesIdentity: false,
     today,

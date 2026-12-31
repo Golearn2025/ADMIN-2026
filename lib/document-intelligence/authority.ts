@@ -39,7 +39,7 @@ export function normalizeLicenceAuthority(
 
   const looksLikeCouncil =
     raw.length <= 40 &&
-    raw.split(/\s+/).length >= 2 &&
+    /\b(council|borough|district|licensing|authority)\b/i.test(raw) &&
     /^[A-Za-z][A-Za-z .'-]+$/.test(raw) &&
     !/\b(the|this|please|licence|vehicle|holder|note|following|further|important)\b/i.test(raw);
   if (looksLikeCouncil) return "Other";

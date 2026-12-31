@@ -32,6 +32,7 @@ export type AutoReviewInput = {
   driverAuthority?: string | null;
   vehicleAuthority?: string | null;
   firstRegistrationDate?: string | null;
+  licenceGrantDate?: string | null;
   today?: string;
 };
 
@@ -127,6 +128,7 @@ export function decideDocumentAutoReview(input: AutoReviewInput): AutoReviewDeci
       testDate: field(input.extracted, "test_date"),
       certificateExpiry: expiryDate,
       firstRegistrationDate: input.firstRegistrationDate,
+      licenceGrantDate: input.licenceGrantDate || field(input.extracted, "grant_date"),
       today,
     });
     if (motDue.needsDateCheck || !motDue.complianceDue) {
