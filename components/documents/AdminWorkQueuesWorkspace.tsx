@@ -107,6 +107,7 @@ export function AdminWorkQueuesWorkspace() {
   const [problemType, setProblemType] = useState("");
   const [actionOwner, setActionOwner] = useState("");
   const [historicalConflict, setHistoricalConflict] = useState("");
+  const [severity, setSeverity] = useState("");
   const [page, setPage] = useState(1);
   const pageSize = 25;
 
@@ -159,7 +160,7 @@ export function AdminWorkQueuesWorkspace() {
         if (authority && ![row.driverAuthority, row.vehicleAuthority].some((value) => String(value || "").toLowerCase().includes(authority.toLowerCase()))) {
           return false;
         }
-        if (documentType && row.primaryProblemDocumentType !== documentType) return false;
+        if (documentType && !String(row.primaryProblemDocumentType || "").toLowerCase().includes(documentType.toLowerCase())) return false;
         if (jobEligibility && row.jobEligibility !== jobEligibility) return false;
         if (blockerCount === "1" && (row.remainingAdminItems || 0) !== 1) return false;
         if (blockerCount === "2-3" && !([2, 3].includes(row.remainingAdminItems || 0))) return false;
@@ -172,9 +173,10 @@ export function AdminWorkQueuesWorkspace() {
         if (actionOwner === "official" && row.workQueueBucket !== "Official Verification Required") return false;
         if (actionOwner === "system" && row.workQueueBucket !== "System Issues") return false;
         if (historicalConflict === "yes" && row.historicalApprovalConflict !== true) return false;
+        if (severity && workQueueSeverity(row) !== severity) return false;
         return true;
       }),
-    [allRows, bucket, search, authority, documentType, jobEligibility, blockerCount, problemType, actionOwner, historicalConflict]
+    [allRows, bucket, search, authority, documentType, jobEligibility, blockerCount, problemType, actionOwner, historicalConflict, severity]
   );
   const pageCount = Math.max(1, Math.ceil(queue.length / pageSize));
   const rows = useMemo(() => queue.slice((page - 1) * pageSize, page * pageSize), [queue, page]);
@@ -241,6 +243,7 @@ export function AdminWorkQueuesWorkspace() {
         <Input className="h-9 max-w-[12rem]" value={problemType} onChange={(event) => { setProblemType(event.target.value); setPage(1); }} placeholder="Problem type" aria-label="Filter by problem type" />
         <Input className="h-9 max-w-[10rem]" value={actionOwner} onChange={(event) => { setActionOwner(event.target.value); setPage(1); }} placeholder="Owner admin/driver/official/system" aria-label="Filter by action owner" />
         <Input className="h-9 max-w-[12rem]" value={historicalConflict} onChange={(event) => { setHistoricalConflict(event.target.value); setPage(1); }} placeholder="Historical conflict yes" aria-label="Filter by historical approval conflict" />
+        <Input className="h-9 max-w-[12rem]" value={severity} onChange={(event) => { setSeverity(event.target.value); setPage(1); }} placeholder="Severity critical/high/medium/low" aria-label="Filter by severity" />
       </div>
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
       {loading ? <p className="text-sm text-muted-foreground">Loading work queue…</p> : null}
@@ -313,6 +316,15 @@ export function AdminWorkQueuesWorkspace() {
       </div>
     </div>
   );
+}
+
+function workQueueSeverity(row: FleetRow): "critical" | "high" | "medium" | "low" {
+  if (row.liveCanReceiveJobs && row.jobEligibility && row.jobEligibility !== "Ready") return "critical";
+  if (row.jobEligibility === "Restricted" || row.jobEligibility === "Not Eligible") return "high";
+  if (row.workQueueBucket === "Official Verification Required" || row.workQueueBucket === "Admin Review Required") {
+    return "medium";
+  }
+  return "low";
 }
 
 function Stat({ label, value, unit }: { label: string; value?: number; unit?: string }) {

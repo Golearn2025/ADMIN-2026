@@ -940,6 +940,21 @@ export function UnifiedDocumentReview({
                       >
                         Targeted rescan
                       </button>
+                      <button
+                        type="button"
+                        className="block w-full rounded px-2 py-1 text-left hover:bg-muted"
+                        onClick={() => {
+                          setMenuOpen(false);
+                          const reason = window.prompt("Enter a valid reason before marking this requirement not applicable.");
+                          if (!reason || !reason.trim()) {
+                            setLocalNote("Not applicable was not marked. A valid reason is required.");
+                            return;
+                          }
+                          setLocalNote(`Not applicable noted locally with reason: ${reason.trim()}. Document approval is separate. No notification was sent.`);
+                        }}
+                      >
+                        Mark not applicable
+                      </button>
                     </div>
                   )}
                 </div>
