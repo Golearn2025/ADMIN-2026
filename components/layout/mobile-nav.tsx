@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { X } from "lucide-react";
 import { useMessagesUnreadBadge } from "@/lib/features/communications";
 import { BrandLogo } from "@/components/brand/BrandLogo";
-import { bottomNavItems, navConfig } from "@/lib/nav";
+import { bottomNavItems, getNavConfig } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 
@@ -17,6 +17,7 @@ interface MobileNavProps {
 export function MobileNav({ open, onClose }: MobileNavProps) {
   const pathname = usePathname();
   const { unread } = useMessagesUnreadBadge();
+  const navConfig = getNavConfig();
 
   if (!open) return null;
 

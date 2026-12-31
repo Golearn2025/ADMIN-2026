@@ -6,6 +6,7 @@ import {
     Calendar,
     Car,
     CreditCard,
+    GraduationCap,
     DollarSign,
     FileText,
     ClipboardList,
@@ -28,6 +29,7 @@ import {
     Zap,
     type LucideIcon
 } from "lucide-react";
+import { isAcademyLocalEnabled } from "@/lib/academy/gate";
 
 export interface NavItem {
   title: string;
@@ -242,6 +244,24 @@ export const navConfig: NavGroup[] = [
     ],
   },
 ];
+
+const academyNavGroup: NavGroup = {
+  title: "Academy",
+  icon: GraduationCap,
+  items: [
+    {
+      title: "Academy",
+      href: "/academy",
+      icon: GraduationCap,
+      badge: "Local",
+    },
+  ],
+};
+
+export function getNavConfig(): NavGroup[] {
+  if (!isAcademyLocalEnabled()) return navConfig;
+  return [...navConfig, academyNavGroup];
+}
 
 export const bottomNavItems: NavItem[] = [
   {

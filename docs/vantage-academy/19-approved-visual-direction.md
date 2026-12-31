@@ -1,7 +1,7 @@
 # Direcție vizuală aprobată — Concept C, Vantage Lane Signature
 
 **Status:** direcție selectată de owner pentru experiența șoferului și Vantage Academy.  
-**Fază:** 1A.2, prototip izolat. Phase 1B nu a început.  
+**Fază:** 1A.2 a aprobat Concept C. Phase 1B implementează această direcție în aplicația Next.js locală. Prototipul static rămâne referință, nu runtime.  
 **Admin:** design system-ul de producție rămâne neschimbat.
 
 ## Decizie

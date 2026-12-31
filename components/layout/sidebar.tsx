@@ -9,7 +9,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { useMessagesUnreadBadge } from "@/lib/features/communications";
 import { BrandLogo } from "@/components/brand/BrandLogo";
-import { bottomNavItems, navConfig } from "@/lib/nav";
+import { bottomNavItems, getNavConfig } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 import { useUIStore } from "@/stores/ui-store";
 import { ChevronLeft } from "lucide-react";
@@ -27,6 +27,7 @@ export function Sidebar() {
   const pathname = usePathname();
   const { sidebarCollapsed, toggleSidebar } = useUIStore();
   const { unread: unreadMessages } = useMessagesUnreadBadge();
+  const navConfig = getNavConfig();
 
   return (
     <div
