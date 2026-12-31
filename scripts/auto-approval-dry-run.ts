@@ -175,6 +175,7 @@ async function main() {
       vehicleAuthority: text(phv?.issuing_authority),
       vehiclePlate: text(vehicle?.license_plate),
       firstRegistrationDate: text(v5c?.first_registration_date),
+      licenceGrantDate: text(phv?.grant_date),
       declaredVehicleYear: text(vehicle?.year),
       drivingLicenceSatisfiesIdentity: dlReady,
       today: "2026-12-30",
