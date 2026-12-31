@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Vantage Academy — Phase 1A.1 Visual Review</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Source+Sans+3:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #faf9f6;
+      --surface: #ffffff;
+      --ink: #242424;
+      --soft: #5c5a56;
+      --gold: #c9ad78;
+      --deep: #6b5428;
+      --line: rgba(36, 36, 36, 0.12);
+      --sand: #ede8df;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; background: var(--bg); color: var(--ink); font-family: "Source Sans 3", "Segoe UI", sans-serif; }
+    a { color: var(--deep); }
+    header, main { width: min(1180px, 100%); margin: 0 auto; padding: 24px 20px; }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand img { width: 28px; height: auto; }
+    h1, h2 { font-family: "Cormorant Garamond", Georgia, serif; font-weight: 600; margin: 0; }
+    h1 { font-size: clamp(32px, 5vw, 48px); }
+    .lede { color: var(--soft); max-width: 62ch; }
+    nav.links { display: flex; flex-wrap: wrap; gap: 10px 16px; margin: 18px 0 8px; }
+    nav.jump { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 8px; }
+    nav.jump a {
+      text-decoration: none;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--ink);
+      border-radius: 999px;
+      padding: 8px 12px;
+      min-height: 40px;
+    }
+    section { margin: 36px 0; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
+    figure {
+      margin: 0;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+    figure img { display: block; width: 100%; height: 420px; object-fit: cover; object-position: top center; background: var(--sand); cursor: zoom-in; }
+    figcaption { padding: 10px 12px 12px; font-size: 14px; color: var(--soft); }
+    .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 18px; }
+    .lightbox {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(18, 18, 18, 0.92);
+      padding: 24px;
+      z-index: 20;
+      overflow: auto;
+    }
+    .lightbox.open { display: grid; place-items: start center; }
+    .lightbox img { max-width: min(100%, 1440px); height: auto; }
+    .lightbox button {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      min-height: 44px;
+      padding: 8px 14px;
+      border: 0;
+      background: #faf9f6;
+      color: #242424;
+      font: inherit;
+      cursor: pointer;
+    }
+    @media (max-width: 720px) {
+      .compare { grid-template-columns: 1fr; }
+      figure img { height: 360px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <img src="../assets/vantage-lane-symbol.png" alt="Vantage Lane" />
+      <p style="margin:0;letter-spacing:.12em;text-transform:uppercase;font-size:12px;color:var(--deep);">Vantage Academy</p>
+    </div>
+    <h1>Phase 1A.1 visual review</h1>
+    <p class="lede">Isolated prototype gallery. Fictional chauffeur data only. Open any screenshot at full resolution. Phase 1B has not started.</p>
+    <nav class="links" aria-label="Prototype links">
+      <a href="http://127.0.0.1:4173/">Prototype hub</a>
+      <a href="http://127.0.0.1:4173/driver/">Driver prototype</a>
+      <a href="http://127.0.0.1:4173/admin/">Admin prototype</a>
+      <a href="http://127.0.0.1:4173/gallery/">Visual review gallery</a>
+    </nav>
+    <nav class="jump" aria-label="Gallery sections">
+      <a href="#driver-mobile">Driver Mobile</a>
+      <a href="#driver-desktop">Driver Desktop</a>
+      <a href="#admin-mobile">Admin Mobile</a>
+      <a href="#admin-desktop">Admin Desktop</a>
+      <a href="#before-after">Before and After</a>
+    </nav>
+  </header>
+  <main>
+    <section id="driver-mobile">
+      <h2>Driver Mobile</h2>
+      <p class="lede">Concept A and Concept B on phone widths, including 390px and 430px.</p>
+      <div class="grid">
+        <figure><img src="../screenshots/driver-welcome-a-390.png" alt="Welcome Concept A at 390px" /><figcaption>Welcome · Concept A · 390px</figcaption></figure>
+        <figure><img src="../screenshots/driver-welcome-b-390.png" alt="Welcome Concept B at 390px" /><figcaption>Welcome · Concept B · 390px</figcaption></figure>
+        <figure><img src="../screenshots/driver-welcome-a-430.png" alt="Welcome Concept A at 430px" /><figcaption>Welcome · Concept A · 430px</figcaption></figure>
+        <figure><img src="../screenshots/driver-journey-390.png" alt="Onboarding journey at 390px" /><figcaption>Onboarding progress · 390px</figcaption></figure>
+        <figure><img src="../screenshots/driver-journey-b-390.png" alt="Journey Concept B at 390px" /><figcaption>Onboarding progress · Concept B · 390px</figcaption></figure>
+        <figure><img src="../screenshots/driver-question-390.png" alt="Questionnaire at 390px" /><figcaption>Questionnaire · 390px</figcaption></figure>
+        <figure><img src="../screenshots/driver-question-a-430.png" alt="Questionnaire at 430px" /><figcaption>Questionnaire · 430px</figcaption></figure>
+        <figure><img src="../screenshots/driver-question-b-390.png" alt="Questionnaire Concept B at 390px" /><figcaption>Questionnaire · Concept B · 390px</figcaption></figure>
+        <figure><img src="../screenshots/driver-question-error-390.png" alt="Questionnaire validation error at 390px" /><figcaption>Validation error · 390px</figcaption></figure>
+        <figure><img src="../screenshots/driver-rates-a-390.png" alt="Requested rates at 390px" /><figcaption>Requested rates · 390px</figcaption></figure>
+        <figure><img src="../screenshots/driver-rates-a-390-hourly.png" alt="Hourly services rates at 390px" /><figcaption>Hourly services · 390px</figcaption></figure>
+        <figure><img src="../screenshots/driver-rates-a-430.png" alt="Requested rates at 430px" /><figcaption>Requested rates · 430px</figcaption></figure>
+        <figure><img src="../screenshots/driver-rates-b-390.png" alt="Requested rates Concept B at 390px" /><figcaption>Requested rates · Concept B · 390px</figcaption></figure>
+        <figure><img src="../screenshots/driver-airports-390.png" alt="Airport groups at 390px" /><figcaption>Airport knowledge · 390px</figcaption></figure>
+        <figure><img src="../screenshots/driver-airports-390-open.png" alt="Heathrow terminals at 390px" /><figcaption>Heathrow terminals · 390px</figcaption></figure>
+        <figure><img src="../screenshots/driver-availability-390.png" alt="Weekly availability at 390px" /><figcaption>Weekly availability · 390px</figcaption></figure>
+        <figure><img src="../screenshots/driver-integrity-a-390.png" alt="Integrity scenario Concept A at 390px" /><figcaption>Integrity scenario · Concept A · 390px</figcaption></figure>
+        <figure><img src="../screenshots/driver-integrity-b-390.png" alt="Integrity scenario Concept B at 390px" /><figcaption>Integrity scenario · Concept B · 390px</figcaption></figure>
+        <figure><img src="../screenshots/driver-integrity-a-430.png" alt="Integrity scenario at 430px" /><figcaption>Integrity scenario · 430px</figcaption></figure>
+        <figure><img src="../screenshots/driver-complete-a-390.png" alt="Completion Concept A at 390px" /><figcaption>Completion · Concept A · 390px</figcaption></figure>
+        <figure><img src="../screenshots/driver-complete-a-390-next.png" alt="Completion next steps at 390px" /><figcaption>Completion · next steps · 390px</figcaption></figure>
+        <figure><img src="../screenshots/driver-complete-b-390.png" alt="Completion Concept B at 390px" /><figcaption>Completion · Concept B · 390px</figcaption></figure>
+      </div>
+    </section>
+
+    <section id="driver-desktop">
+      <h2>Driver Desktop</h2>
+      <p class="lede">Tablet at 768px and desktop at 1440px.</p>
+      <div class="grid">
+        <figure><img src="../screenshots/driver-welcome-a-768.png" alt="Welcome at 768px" /><figcaption>Welcome · Concept A · 768px</figcaption></figure>
+        <figure><img src="../screenshots/driver-welcome-a-1440.png" alt="Welcome Concept A at 1440px" /><figcaption>Welcome · Concept A · 1440px</figcaption></figure>
+        <figure><img src="../screenshots/driver-welcome-b-1440.png" alt="Welcome Concept B at 1440px" /><figcaption>Welcome · Concept B · 1440px</figcaption></figure>
+        <figure><img src="../screenshots/driver-journey-1440.png" alt="Journey at 1440px" /><figcaption>Onboarding progress · 1440px</figcaption></figure>
+        <figure><img src="../screenshots/driver-journey-b-1440.png" alt="Journey Concept B at 1440px" /><figcaption>Onboarding progress · Concept B · 1440px</figcaption></figure>
+        <figure><img src="../screenshots/driver-question-768.png" alt="Questionnaire at 768px" /><figcaption>Questionnaire · 768px</figcaption></figure>
+        <figure><img src="../screenshots/driver-question-a-1440.png" alt="Questionnaire Concept A at 1440px" /><figcaption>Questionnaire · Concept A · 1440px</figcaption></figure>
+        <figure><img src="../screenshots/driver-question-b-1440.png" alt="Questionnaire Concept B at 1440px" /><figcaption>Questionnaire · Concept B · 1440px</figcaption></figure>
+        <figure><img src="../screenshots/driver-rates-a-768.png" alt="Requested rates at 768px" /><figcaption>Requested rates · 768px</figcaption></figure>
+        <figure><img src="../screenshots/driver-rates-a-1440.png" alt="Requested rates Concept A at 1440px" /><figcaption>Requested rates · Concept A · 1440px</figcaption></figure>
+        <figure><img src="../screenshots/driver-rates-b-1440.png" alt="Requested rates Concept B at 1440px" /><figcaption>Requested rates · Concept B · 1440px</figcaption></figure>
+        <figure><img src="../screenshots/driver-airports-a-1440.png" alt="Airport knowledge at 1440px" /><figcaption>Airport knowledge · 1440px</figcaption></figure>
+        <figure><img src="../screenshots/driver-availability-a-1440.png" alt="Availability at 1440px" /><figcaption>Weekly availability · 1440px</figcaption></figure>
+        <figure><img src="../screenshots/driver-integrity-a-1440.png" alt="Integrity Concept A at 1440px" /><figcaption>Integrity scenario · Concept A · 1440px</figcaption></figure>
+        <figure><img src="../screenshots/driver-integrity-b-1440.png" alt="Integrity Concept B at 1440px" /><figcaption>Integrity scenario · Concept B · 1440px</figcaption></figure>
+        <figure><img src="../screenshots/driver-complete-a-1440.png" alt="Completion Concept A at 1440px" /><figcaption>Completion · Concept A · 1440px</figcaption></figure>
+        <figure><img src="../screenshots/driver-complete-b-1440.png" alt="Completion Concept B at 1440px" /><figcaption>Completion · Concept B · 1440px</figcaption></figure>
+      </div>
+    </section>
+
+    <section id="admin-mobile">
+      <h2>Admin Mobile</h2>
+      <p class="lede">Admin remains on the current Admin design system and is usable from a phone.</p>
+      <div class="grid">
+        <figure><img src="../screenshots/admin-list-390.png" alt="Admin list at 390px" /><figcaption>Profile list · 390px</figcaption></figure>
+        <figure><img src="../screenshots/admin-filters-390.png" alt="Admin filters at 390px" /><figcaption>Filter drawer · 390px</figcaption></figure>
+        <figure><img src="../screenshots/admin-detail-390.png" alt="Admin profile at 390px" /><figcaption>Profile detail · 390px</figcaption></figure>
+        <figure><img src="../screenshots/admin-integrity-390.png" alt="Admin integrity at 390px" /><figcaption>Integrity review · 390px</figcaption></figure>
+        <figure><img src="../screenshots/admin-notes-390.png" alt="Admin notes at 390px" /><figcaption>Internal note · 390px</figcaption></figure>
+        <figure><img src="../screenshots/admin-list-768.png" alt="Admin list at 768px" /><figcaption>Profile list · 768px</figcaption></figure>
+        <figure><img src="../screenshots/admin-detail-768.png" alt="Admin profile at 768px" /><figcaption>Profile detail · 768px</figcaption></figure>
+      </div>
+    </section>
+
+    <section id="admin-desktop">
+      <h2>Admin Desktop</h2>
+      <p class="lede">Professional profile review at 1440px.</p>
+      <div class="grid">
+        <figure><img src="../screenshots/admin-list-1440.png" alt="Admin list at 1440px" /><figcaption>Profile list · 1440px</figcaption></figure>
+        <figure><img src="../screenshots/admin-detail-1440.png" alt="Admin professional summary at 1440px" /><figcaption>Professional summary · 1440px</figcaption></figure>
+        <figure><img src="../screenshots/admin-commercial-1440.png" alt="Admin commercial expectations at 1440px" /><figcaption>Commercial expectations · 1440px</figcaption></figure>
+        <figure><img src="../screenshots/admin-qualifications-1440.png" alt="Admin qualifications at 1440px" /><figcaption>Verified qualifications · 1440px</figcaption></figure>
+        <figure><img src="../screenshots/admin-integrity-1440.png" alt="Admin integrity at 1440px" /><figcaption>Integrity review · 1440px</figcaption></figure>
+        <figure><img src="../screenshots/admin-training-1440.png" alt="Admin recommended training at 1440px" /><figcaption>Recommended training · 1440px</figcaption></figure>
+        <figure><img src="../screenshots/admin-history-1440.png" alt="Admin review history at 1440px" /><figcaption>Review history · 1440px</figcaption></figure>
+        <figure><img src="../screenshots/hub-1280.png" alt="Prototype hub" /><figcaption>Prototype hub · 1280px</figcaption></figure>
+      </div>
+    </section>
+
+    <section id="before-after">
+      <h2>Before and After</h2>
+      <p class="lede">The Phase 1A presentation is preserved for comparison with the Phase 1A.1 redesign.</p>
+      <div class="compare">
+        <figure><img src="../screenshots/before/driver-welcome-375.png" alt="Before welcome" /><figcaption>Before · Driver welcome</figcaption></figure>
+        <figure><img src="../screenshots/driver-welcome-a-390.png" alt="After welcome" /><figcaption>After · Driver welcome · Concept A</figcaption></figure>
+      </div>
+      <div class="compare">
+        <figure><img src="../screenshots/before/driver-journey-375.png" alt="Before journey" /><figcaption>Before · Journey</figcaption></figure>
+        <figure><img src="../screenshots/driver-journey-390.png" alt="After journey" /><figcaption>After · Journey</figcaption></figure>
+      </div>
+      <div class="compare">
+        <figure><img src="../screenshots/before/driver-rates-390.png" alt="Before rates" /><figcaption>Before · Requested rates</figcaption></figure>
+        <figure><img src="../screenshots/driver-rates-a-390.png" alt="After rates" /><figcaption>After · Requested rates</figcaption></figure>
+      </div>
+      <div class="compare">
+        <figure><img src="../screenshots/before/driver-integrity-390.png" alt="Before integrity" /><figcaption>Before · Integrity</figcaption></figure>
+        <figure><img src="../screenshots/driver-integrity-a-390.png" alt="After integrity" /><figcaption>After · Integrity</figcaption></figure>
+      </div>
+      <div class="compare">
+        <figure><img src="../screenshots/before/admin-list-1280.png" alt="Before admin list" /><figcaption>Before · Admin list</figcaption></figure>
+        <figure><img src="../screenshots/admin-list-1440.png" alt="After admin list" /><figcaption>After · Admin list</figcaption></figure>
+      </div>
+      <div class="compare">
+        <figure><img src="../screenshots/before/admin-detail-1440.png" alt="Before admin detail" /><figcaption>Before · Admin detail</figcaption></figure>
+        <figure><img src="../screenshots/admin-detail-1440.png" alt="After admin detail" /><figcaption>After · Admin detail</figcaption></figure>
+      </div>
+      <div class="compare">
+        <figure><img src="../screenshots/before/hub-1280.png" alt="Before hub" /><figcaption>Before · Hub</figcaption></figure>
+        <figure><img src="../screenshots/hub-1280.png" alt="After hub" /><figcaption>After · Hub</figcaption></figure>
+      </div>
+    </section>
+  </main>
+  <div class="lightbox" id="lightbox" hidden>
+    <button type="button" id="close">Close</button>
+    <img id="full" alt="" />
+  </div>
+  <script>
+    const lightbox = document.getElementById("lightbox");
+    const full = document.getElementById("full");
+    document.querySelectorAll("figure img").forEach((image) => {
+      image.addEventListener("click", () => {
+        full.src = image.src;
+        full.alt = image.alt;
+        lightbox.hidden = false;
+        lightbox.classList.add("open");
+      });
+    });
+    function close() {
+      lightbox.classList.remove("open");
+      lightbox.hidden = true;
+      full.removeAttribute("src");
+    }
+    document.getElementById("close").onclick = close;
+    lightbox.addEventListener("click", (event) => { if (event.target === lightbox) close(); });
+    document.addEventListener("keydown", (event) => { if (event.key === "Escape") close(); });
+  </script>
+</body>
+</html>

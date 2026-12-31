@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Vantage Lane Chauffeur Programme — Phase 1A.1 Prototype</title>
+  <link rel="stylesheet" href="./css/admin.css" />
+</head>
+<body class="admin">
+  <header class="page-header">
+    <div class="brand-row">
+      <img src="./assets/vantage-lane-symbol.png" alt="Vantage Lane" />
+      <div>
+        <h1>Vantage Lane Chauffeur Programme</h1>
+        <p>Phase 1A.2 isolated prototype. Concept C is the default chauffeur experience. Fictional data only. Not connected to production.</p>
+      </div>
+    </div>
+  </header>
+  <main class="shell">
+    <div class="stat" style="margin-bottom:16px">
+      <strong>Demonstration scenarios</strong>
+      <p>Choose a scenario, then open the Driver or Admin prototype. Switching resets local mock state.</p>
+      <div class="toolbar">
+        <button class="btn" data-scenario="new">New chauffeur</button>
+        <button class="btn outline" data-scenario="existing">Existing chauffeur, partial v1</button>
+        <button class="btn outline" id="reset">Reset mock state</button>
+      </div>
+      <p id="status"></p>
+    </div>
+    <p><a href="./driver/?theme=concept-c">Open Concept C Driver experience</a></p>
+    <p><a href="./driver/?theme=concept-c&amp;review=academy-home&amp;fresh=1">Open My Academy</a></p>
+    <p><a href="./driver/?theme=concept-c&amp;review=academy-lesson&amp;fresh=1">Open VIP discretion lesson</a></p>
+    <p><a href="./driver/?theme=concept-c&amp;review=academy-practice&amp;fresh=1">Open interactive practice</a></p>
+    <p><a href="./driver/?theme=concept-a">Open Concept A for comparison</a></p>
+    <p><a href="./driver/?theme=concept-b">Open Concept B for comparison</a></p>
+    <p><a href="./admin/">Open Admin prototype</a></p>
+    <p><a href="./gallery/">Open visual review gallery</a></p>
+    <p><a href="./gallery/photography.html">Open photography review gallery</a></p>
+  </main>
+  <script type="module">
+    import { loadState, resetState } from "./js/store.mjs";
+    import { prefillFromV1 } from "./js/prefill.mjs";
+
+    const status = document.getElementById("status");
+    function render() {
+      const state = loadState();
+      status.textContent = `Current scenario: ${state.scenarioId}. Local store only.`;
+    }
+    document.querySelectorAll("[data-scenario]").forEach((button) => {
+      button.addEventListener("click", () => {
+        const scenarioId = button.getAttribute("data-scenario");
+        const state = resetState(scenarioId);
+        if (scenarioId === "existing") {
+          state.driverSession.answers = prefillFromV1(state.driverSession.v1Answers);
+          state.driverSession.view = "welcome";
+          localStorage.setItem("vantage.academy.phase1a.mock", JSON.stringify(state));
+        }
+        render();
+      });
+    });
+    document.getElementById("reset").addEventListener("click", () => {
+      resetState(loadState().scenarioId || "new");
+      render();
+    });
+    if (!localStorage.getItem("vantage.academy.phase1a.mock")) resetState("new");
+    render();
+  </script>
+</body>
+</html>

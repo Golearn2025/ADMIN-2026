@@ -1,0 +1,625 @@
+@font-face {
+  font-family: "Manrope";
+  src: url("../assets/fonts/Manrope-Variable.ttf") format("truetype");
+  font-weight: 200 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+body.driver[data-theme="concept-c"] {
+  --c-bg: #faf9f7;
+  --c-surface: #ffffff;
+  --c-ink: #211f20;
+  --c-ink-soft: #756961;
+  --c-muted: #81756d;
+  --c-gold: #c6a15b;
+  --c-gold-deep: #8d7040;
+  --c-button: #dfc18a;
+  --c-button-ink: #171513;
+  --c-selected-bg: #fbf5ea;
+  --c-selected-border: #b78c3b;
+  --c-quote: #f7efe1;
+  --c-divider: #e5dfd9;
+  --c-progress-idle: #e9e4df;
+  --c-success: #6f8344;
+  --c-warning: #b85d38;
+  --c-radius-photo: 16px;
+  --c-radius-answer: 14px;
+  --c-radius-button: 14px;
+  --c-pad: 16px;
+  --c-action: 54px;
+  --c-touch: 48px;
+  --c-shadow: none;
+  --c-motion: 180ms ease;
+  --vl-bg: var(--c-bg);
+  --vl-surface: var(--c-surface);
+  --vl-ink: var(--c-ink);
+  --vl-ink-soft: var(--c-ink-soft);
+  --vl-line: var(--c-divider);
+  --vl-gold: var(--c-gold);
+  --vl-gold-deep: var(--c-gold-deep);
+  --vl-focus: #8d7040;
+  --vl-sans: "Manrope", "Segoe UI", sans-serif;
+  --vl-serif: "Manrope", "Segoe UI", sans-serif;
+  --vl-radius: 12px;
+  --vl-touch: var(--c-touch);
+  color: var(--c-ink);
+  background: var(--c-bg);
+  font-family: "Manrope", "Segoe UI", sans-serif;
+  font-weight: 500;
+  font-size: 16px;
+  line-height: 1.45;
+}
+
+body.driver[data-theme="concept-c"] .review-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  width: min(430px, 100%);
+  margin: 0 auto;
+  padding: 8px var(--c-pad) 0;
+  color: var(--c-muted);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+body.driver[data-theme="concept-c"] .review-bar button {
+  min-width: 36px;
+  min-height: 36px;
+  border: 1px solid var(--c-divider);
+  background: var(--c-surface);
+  color: var(--c-ink);
+  border-radius: 999px;
+  font: inherit;
+  font-size: 12px;
+}
+body.driver[data-theme="concept-c"] .review-bar button[aria-pressed="true"] {
+  background: var(--c-ink);
+  color: #fff;
+  border-color: var(--c-ink);
+}
+
+body.driver[data-theme="concept-c"] .shell,
+body.driver[data-theme="concept-c"] .academy-shell {
+  width: min(430px, 100%);
+  padding: calc(8px + env(safe-area-inset-top)) var(--c-pad) 28px;
+}
+
+body.driver[data-theme="concept-c"] .academy-header {
+  display: grid;
+  align-items: center;
+  min-height: 56px;
+  margin-bottom: 18px;
+}
+body.driver[data-theme="concept-c"] .academy-header-home {
+  grid-template-columns: 1fr auto;
+}
+body.driver[data-theme="concept-c"] .academy-header-lesson {
+  grid-template-columns: 48px 1fr 88px;
+}
+body.driver[data-theme="concept-c"] .brand-lockup-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+body.driver[data-theme="concept-c"] .brand-lockup-row span {
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  color: var(--c-ink);
+}
+body.driver[data-theme="concept-c"] .brand-monogram {
+  width: 22px;
+  height: 34px;
+  object-fit: contain;
+}
+body.driver[data-theme="concept-c"] .brand-monogram-centre {
+  justify-self: center;
+}
+body.driver[data-theme="concept-c"] .avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #f3eee6;
+  color: var(--c-ink);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+body.driver[data-theme="concept-c"] .icon-button,
+body.driver[data-theme="concept-c"] .text-exit {
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--c-ink);
+  font: inherit;
+  padding: 0;
+}
+body.driver[data-theme="concept-c"] .text-exit {
+  justify-self: end;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--c-ink);
+}
+body.driver[data-theme="concept-c"] .text-link {
+  border: 0;
+  background: transparent;
+  color: var(--c-gold-deep);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  padding: 0;
+  min-height: 44px;
+}
+
+body.driver[data-theme="concept-c"] h1,
+body.driver[data-theme="concept-c"] h2,
+body.driver[data-theme="concept-c"] .serif {
+  font-family: "Manrope", "Segoe UI", sans-serif;
+  letter-spacing: -0.03em;
+}
+body.driver[data-theme="concept-c"] .page-title {
+  font-size: clamp(32px, 8.4vw, 36px);
+  font-weight: 800;
+  line-height: 1.05;
+  margin: 0 0 6px;
+}
+body.driver[data-theme="concept-c"] .lesson-title-main,
+body.driver[data-theme="concept-c"] h1 {
+  font-size: clamp(30px, 8vw, 34px);
+  font-weight: 800;
+  line-height: 1.08;
+  margin: 6px 0 14px;
+}
+body.driver[data-theme="concept-c"] .section-title,
+body.driver[data-theme="concept-c"] h2 {
+  font-size: 22px;
+  font-weight: 700;
+  margin: 22px 0 8px;
+}
+body.driver[data-theme="concept-c"] .support,
+body.driver[data-theme="concept-c"] .lede {
+  margin: 0 0 16px;
+  color: var(--c-ink-soft);
+  font-size: 16px;
+  font-weight: 500;
+}
+body.driver[data-theme="concept-c"] .kicker,
+body.driver[data-theme="concept-c"] .eyebrow {
+  margin: 10px 0 0;
+  color: var(--c-muted);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+body.driver[data-theme="concept-c"] .statement {
+  margin: 16px 0 6px;
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+}
+
+body.driver[data-theme="concept-c"] .academy-hero {
+  margin: 10px 0 16px;
+  border-radius: var(--c-radius-photo);
+  overflow: hidden;
+  background: #efeae3;
+}
+body.driver[data-theme="concept-c"] .academy-hero img {
+  display: block;
+  width: 100%;
+  height: 196px;
+  object-fit: cover;
+  object-position: 42% 28%;
+}
+body.driver[data-theme="concept-c"] .academy-hero-home img {
+  height: 212px;
+  object-position: 46% 28%;
+}
+body.driver[data-theme="concept-c"] .academy-hero-interior img {
+  object-position: 38% 46%;
+  height: 200px;
+}
+
+body.driver[data-theme="concept-c"] .course-block { margin: 4px 0 8px; }
+body.driver[data-theme="concept-c"] .course-meta {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 12px;
+  align-items: end;
+}
+body.driver[data-theme="concept-c"] .course-meta h2 {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+body.driver[data-theme="concept-c"] .course-meta p {
+  margin: 0;
+  grid-column: 1;
+  color: var(--c-ink-soft);
+  font-size: 15px;
+  font-weight: 500;
+}
+body.driver[data-theme="concept-c"] .course-meta strong {
+  grid-column: 2;
+  grid-row: 2;
+  align-self: center;
+  color: var(--c-ink-soft);
+  font-size: 15px;
+  font-weight: 600;
+}
+body.driver[data-theme="concept-c"] .academy-progress,
+body.driver[data-theme="concept-c"] .progress {
+  height: 8px;
+  background: var(--c-progress-idle);
+  border-radius: 99px;
+  overflow: hidden;
+  margin: 10px 0 0;
+}
+body.driver[data-theme="concept-c"] .academy-progress > span,
+body.driver[data-theme="concept-c"] .progress > span {
+  display: block;
+  height: 100%;
+  background: var(--c-gold);
+  border-radius: 99px;
+}
+body.driver[data-theme="concept-c"] .segmented-progress {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 7px;
+  margin: 2px 0 10px;
+}
+body.driver[data-theme="concept-c"] .segmented-progress span {
+  height: 7px;
+  border-radius: 99px;
+  background: var(--c-progress-idle);
+}
+body.driver[data-theme="concept-c"] .segmented-progress span.is-filled {
+  background: var(--c-gold);
+}
+
+body.driver[data-theme="concept-c"] .lesson-list { display: grid; }
+body.driver[data-theme="concept-c"] .lesson-row {
+  display: grid;
+  grid-template-columns: 28px 1fr 20px;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 6px 0;
+  border: 0;
+  border-bottom: 1px solid var(--c-divider);
+  background: transparent;
+  color: var(--c-ink);
+  font: inherit;
+  text-align: left;
+}
+body.driver[data-theme="concept-c"] .lesson-title {
+  font-size: 17px;
+  font-weight: 700;
+}
+body.driver[data-theme="concept-c"] .lesson-icon { color: var(--c-gold); }
+body.driver[data-theme="concept-c"] .lesson-row .icon-support { color: var(--c-muted); }
+
+body.driver[data-theme="concept-c"] .instruction-list { margin-top: 8px; }
+body.driver[data-theme="concept-c"] .instruction {
+  display: grid;
+  grid-template-columns: 30px 1fr;
+  gap: 12px;
+  padding: 16px 0;
+  border-top: 1px solid var(--c-divider);
+}
+body.driver[data-theme="concept-c"] .instruction strong {
+  display: block;
+  font-size: 17px;
+  font-weight: 700;
+}
+body.driver[data-theme="concept-c"] .instruction p {
+  margin: 4px 0 0;
+  max-width: 28ch;
+  color: var(--c-ink-soft);
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.35;
+}
+body.driver[data-theme="concept-c"] .instruction-positive .instruction-icon { color: var(--c-success); }
+body.driver[data-theme="concept-c"] .instruction-negative .instruction-icon { color: var(--c-warning); }
+
+body.driver[data-theme="concept-c"] .academy-quote {
+  display: grid;
+  grid-template-columns: 32px 1fr;
+  gap: 6px;
+  align-items: start;
+  margin: 10px 0 16px;
+  padding: 14px 16px 16px 12px;
+  background: var(--c-quote);
+  border-radius: 16px;
+}
+body.driver[data-theme="concept-c"] .academy-quote-mark {
+  color: var(--c-gold);
+  font-size: 48px;
+  font-weight: 700;
+  line-height: 0.7;
+}
+body.driver[data-theme="concept-c"] .academy-quote p {
+  margin: 4px 0 0;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+body.driver[data-theme="concept-c"] .academy-prompt {
+  margin: 0 0 14px;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+body.driver[data-theme="concept-c"] .answer-list { display: grid; gap: 10px; }
+body.driver[data-theme="concept-c"] .answer-option,
+body.driver[data-theme="concept-c"] .choice,
+body.driver[data-theme="concept-c"] .option {
+  display: grid;
+  grid-template-columns: 1fr 22px;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 64px;
+  margin: 0;
+  padding: 16px 16px;
+  border: 1px solid var(--c-divider);
+  border-radius: var(--c-radius-answer);
+  background: var(--c-surface);
+  color: var(--c-ink);
+  font: inherit;
+  font-size: 17px;
+  font-weight: 600;
+  text-align: left;
+  box-shadow: none;
+}
+body.driver[data-theme="concept-c"] .choice,
+body.driver[data-theme="concept-c"] .option {
+  min-height: 52px;
+  margin: 4px 0;
+  padding: 12px 16px;
+  font-size: 16px;
+}
+body.driver[data-theme="concept-c"]:has(.integrity-note) h1 {
+  font-size: 28px;
+  margin-bottom: 6px;
+}
+body.driver[data-theme="concept-c"]:has(.integrity-note) .lede {
+  margin-bottom: 8px;
+}
+body.driver[data-theme="concept-c"]:has(.integrity-note) .panel {
+  margin: 8px 0;
+  padding: 12px 14px;
+}
+body.driver[data-theme="concept-c"]:has(.integrity-note) .academy-header {
+  margin-bottom: 8px;
+  min-height: 48px;
+}
+body.driver[data-theme="concept-c"]:has(.integrity-note) .option {
+  min-height: 48px;
+  padding: 10px 14px;
+}
+body.driver[data-theme="concept-c"] .answer-radio,
+body.driver[data-theme="concept-c"] .choice::after,
+body.driver[data-theme="concept-c"] .option::after {
+  content: "";
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid #cfc6bc;
+  border-radius: 50%;
+  justify-self: end;
+}
+body.driver[data-theme="concept-c"] .answer-option[aria-pressed="true"],
+body.driver[data-theme="concept-c"] .choice[aria-pressed="true"],
+body.driver[data-theme="concept-c"] .option[aria-pressed="true"] {
+  background: var(--c-selected-bg);
+  border-color: var(--c-selected-border);
+  box-shadow: none;
+}
+body.driver[data-theme="concept-c"] .answer-option[aria-pressed="true"] .answer-radio,
+body.driver[data-theme="concept-c"] .choice[aria-pressed="true"]::after,
+body.driver[data-theme="concept-c"] .option[aria-pressed="true"]::after {
+  border-color: var(--c-gold);
+  background: radial-gradient(circle, var(--c-gold) 0 5px, transparent 5.5px);
+}
+
+body.driver[data-theme="concept-c"] .choice,
+body.driver[data-theme="concept-c"] .option,
+body.driver[data-theme="concept-c"] .answer-option,
+body.driver[data-theme="concept-c"] .chip,
+body.driver[data-theme="concept-c"] details.block,
+body.driver[data-theme="concept-c"] .journey-step,
+body.driver[data-theme="concept-c"] .stage,
+body.driver[data-theme="concept-c"] .group-title,
+body.driver[data-theme="concept-c"] .integrity-note,
+body.driver[data-theme="concept-c"] .panel {
+  scroll-margin-bottom: calc(196px + env(safe-area-inset-bottom));
+}
+body.driver[data-theme="concept-c"] .dock:has(.ghost) .primary,
+body.driver[data-theme="concept-c"] .dock:has(.ghost) .ghost {
+  white-space: nowrap;
+  font-size: 16px;
+  padding-inline: 10px;
+}
+body.driver[data-theme="concept-c"] .academy-primary,
+body.driver[data-theme="concept-c"] .primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: var(--c-action);
+  border: 0;
+  border-radius: var(--c-radius-button);
+  background: var(--c-button);
+  color: var(--c-button-ink);
+  font: inherit;
+  font-size: 18px;
+  font-weight: 700;
+}
+body.driver[data-theme="concept-c"] .academy-primary:disabled,
+body.driver[data-theme="concept-c"] .primary:disabled {
+  opacity: 0.42;
+}
+body.driver[data-theme="concept-c"] .academy-secondary,
+body.driver[data-theme="concept-c"] .ghost {
+  width: 100%;
+  min-height: var(--c-action);
+  border: 1px solid var(--c-divider);
+  border-radius: var(--c-radius-button);
+  background: transparent;
+  color: var(--c-ink);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+}
+body.driver[data-theme="concept-c"] .academy-inline-action,
+body.driver[data-theme="concept-c"] .feedback-actions { display: none; margin-top: 22px; }
+body.driver[data-theme="concept-c"] .fine-print,
+body.driver[data-theme="concept-c"] .small {
+  color: var(--c-muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+body.driver[data-theme="concept-c"] .academy-feedback {
+  margin-top: 8px;
+  padding: 18px 0 8px;
+}
+body.driver[data-theme="concept-c"] .academy-feedback h2 {
+  margin: 10px 0 8px;
+  font-size: 24px;
+}
+body.driver[data-theme="concept-c"] .academy-feedback p { color: var(--c-ink-soft); }
+body.driver[data-theme="concept-c"] .is-correct .feedback-mark { color: var(--c-success); }
+body.driver[data-theme="concept-c"] .is-review .feedback-mark { color: var(--c-warning); }
+body.driver[data-theme="concept-c"] .approved-reply {
+  margin-top: 14px;
+  padding: 14px 16px;
+  background: var(--c-quote);
+  border-radius: 12px;
+  color: var(--c-ink);
+}
+body.driver[data-theme="concept-c"] .approved-reply strong {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--c-muted);
+}
+body.driver[data-theme="concept-c"] .feedback-actions { gap: 10px; }
+body.driver[data-theme="concept-c"] .feedback-secondary { display: grid; gap: 10px; margin-top: 18px; }
+
+body.driver[data-theme="concept-c"] .icon {
+  display: inline-block;
+  background: currentColor;
+  -webkit-mask: var(--icon) center / contain no-repeat;
+  mask: var(--icon) center / contain no-repeat;
+}
+body.driver[data-theme="concept-c"] .icon-nav { width: 24px; height: 24px; }
+body.driver[data-theme="concept-c"] .icon-lesson { width: 26px; height: 26px; }
+body.driver[data-theme="concept-c"] .icon-support { width: 20px; height: 20px; }
+body.driver[data-theme="concept-c"] .icon-status { width: 28px; height: 28px; }
+body.driver[data-theme="concept-c"] .icon-shield { --icon: url("../assets/icons/shield.svg"); }
+body.driver[data-theme="concept-c"] .icon-message-circle-more { --icon: url("../assets/icons/message-circle-more.svg"); }
+body.driver[data-theme="concept-c"] .icon-briefcase-business { --icon: url("../assets/icons/briefcase-business.svg"); }
+body.driver[data-theme="concept-c"] .icon-circle-check { --icon: url("../assets/icons/circle-check.svg"); }
+body.driver[data-theme="concept-c"] .icon-circle-x { --icon: url("../assets/icons/circle-x.svg"); }
+body.driver[data-theme="concept-c"] .icon-chevron-left { --icon: url("../assets/icons/chevron-left.svg"); }
+body.driver[data-theme="concept-c"] .icon-chevron-right { --icon: url("../assets/icons/chevron-right.svg"); }
+body.driver[data-theme="concept-c"] .icon-arrow-right { --icon: url("../assets/icons/arrow-right.svg"); }
+body.driver[data-theme="concept-c"] .icon-user-round { --icon: url("../assets/icons/user-round.svg"); }
+body.driver[data-theme="concept-c"] .icon-files { --icon: url("../assets/icons/files.svg"); }
+body.driver[data-theme="concept-c"] .icon-car-front { --icon: url("../assets/icons/car-front.svg"); }
+body.driver[data-theme="concept-c"] .icon-languages { --icon: url("../assets/icons/languages.svg"); }
+body.driver[data-theme="concept-c"] .icon-plane { --icon: url("../assets/icons/plane.svg"); }
+body.driver[data-theme="concept-c"] .icon-plane-takeoff { --icon: url("../assets/icons/plane-takeoff.svg"); }
+body.driver[data-theme="concept-c"] .icon-calendar-days { --icon: url("../assets/icons/calendar-days.svg"); }
+body.driver[data-theme="concept-c"] .icon-clock-3 { --icon: url("../assets/icons/clock-3.svg"); }
+body.driver[data-theme="concept-c"] .icon-coins { --icon: url("../assets/icons/coins.svg"); }
+body.driver[data-theme="concept-c"] .icon-lock-keyhole { --icon: url("../assets/icons/lock-keyhole.svg"); }
+body.driver[data-theme="concept-c"] .icon-graduation-cap { --icon: url("../assets/icons/graduation-cap.svg"); }
+body.driver[data-theme="concept-c"] .icon-award { --icon: url("../assets/icons/award.svg"); }
+body.driver[data-theme="concept-c"] .icon-medal { --icon: url("../assets/icons/medal.svg"); }
+body.driver[data-theme="concept-c"] .icon-settings { --icon: url("../assets/icons/settings.svg"); }
+body.driver[data-theme="concept-c"] .icon-circle-help { --icon: url("../assets/icons/circle-help.svg"); }
+
+body.driver[data-theme="concept-c"] .app-bar { display: none; }
+body.driver[data-theme="concept-c"] .logo-plate { display: none; }
+body.driver[data-theme="concept-c"] .panel,
+body.driver[data-theme="concept-c"] .stage,
+body.driver[data-theme="concept-c"] details.block {
+  box-shadow: none;
+  border-color: var(--c-divider);
+  background: var(--c-surface);
+}
+body.driver[data-theme="concept-c"] .chip {
+  border-radius: 12px;
+  border-color: var(--c-divider);
+  font-weight: 600;
+}
+body.driver[data-theme="concept-c"] .chip[aria-pressed="true"] {
+  background: var(--c-selected-bg);
+  border-color: var(--c-selected-border);
+  box-shadow: none;
+}
+body.driver[data-theme="concept-c"] .dock {
+  background: var(--c-bg);
+  border-top: 0;
+  padding: 8px var(--c-pad) calc(18px + env(safe-area-inset-bottom));
+}
+body.driver[data-theme="concept-c"] .academy-dock {
+  background: var(--c-bg);
+  border-top: 0;
+}
+body.driver[data-theme="concept-c"] .academy-dock-inner { grid-template-columns: 1fr; }
+body.driver[data-theme="concept-c"] .metric strong { font-family: "Manrope", sans-serif; font-weight: 800; }
+
+@media (max-width: 767px) {
+  body.driver[data-theme="concept-c"] .academy-dock { display: block; }
+  body.driver[data-theme="concept-c"] { padding-bottom: calc(156px + env(safe-area-inset-bottom)); }
+  body.driver[data-theme="concept-c"]:has(.academy-dock) { padding-bottom: calc(124px + env(safe-area-inset-bottom)); }
+  body.driver[data-theme="concept-c"]:has(.welcome-dock),
+  body.driver[data-theme="concept-c"]:has(.journey-dock),
+  body.driver[data-theme="concept-c"]:has(.complete-dock),
+  body.driver[data-theme="concept-c"]:has(.dock .ghost) { padding-bottom: calc(188px + env(safe-area-inset-bottom)); }
+}
+
+@media (min-width: 768px) {
+  body.driver[data-theme="concept-c"] .shell,
+  body.driver[data-theme="concept-c"] .academy-shell,
+  body.driver[data-theme="concept-c"] .review-bar,
+  body.driver[data-theme="concept-c"] .dock-inner {
+    width: min(560px, 100%);
+  }
+  body.driver[data-theme="concept-c"] .academy-inline-action,
+  body.driver[data-theme="concept-c"] .feedback-actions { display: grid; gap: 10px; }
+  body.driver[data-theme="concept-c"] .academy-dock { display: none; }
+  body.driver[data-theme="concept-c"] .academy-hero img { height: 220px; }
+  body.driver[data-theme="concept-c"] .academy-hero-home img { height: 220px; }
+  body.driver[data-theme="concept-c"] .academy-hero-interior img { height: 220px; }
+}
+
+@media (max-width: 360px) {
+  body.driver[data-theme="concept-c"] { --c-pad: 16px; }
+  body.driver[data-theme="concept-c"] .page-title { font-size: 30px; }
+  body.driver[data-theme="concept-c"] .answer-option,
+  body.driver[data-theme="concept-c"] .choice,
+  body.driver[data-theme="concept-c"] .option { font-size: 15px; padding: 12px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.driver[data-theme="concept-c"] * { transition: none !important; }
+}

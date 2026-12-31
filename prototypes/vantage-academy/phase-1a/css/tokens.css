@@ -1,0 +1,48 @@
+:root {
+  /* Production Admin tokens — unchanged from the current Admin design system. */
+  color-scheme: dark;
+  --background: 215 24% 7%;
+  --foreground: 216 25% 91%;
+  --card: 216 24% 10%;
+  --card-foreground: 216 25% 91%;
+  --primary: 42 55% 61%;
+  --primary-foreground: 215 24% 7%;
+  --secondary: 216 20% 15%;
+  --muted: 216 20% 15%;
+  --muted-foreground: 216 15% 65%;
+  --border: 216 20% 18%;
+  --ring: 42 55% 61%;
+  --radius: 0.5rem;
+  --gold: #c9ad7f;
+
+  /* Shared semantic tokens. Driver themes override these. */
+  --vl-bg: #faf9f6;
+  --vl-surface: #ffffff;
+  --vl-surface-soft: #ede8df;
+  --vl-ink: #242424;
+  --vl-ink-soft: #5c5a56;
+  --vl-line: rgba(36, 36, 36, 0.12);
+  --vl-gold: #c9ad78;
+  --vl-gold-deep: #6b5428;
+  --vl-focus: #6b5428;
+  --vl-danger: #8a3b32;
+  --vl-ok: #2f5d45;
+  --vl-shadow: 0 10px 30px rgba(36, 36, 36, 0.05);
+  --vl-serif: "Cormorant Garamond", "Iowan Old Style", Georgia, serif;
+  --vl-sans: "Source Sans 3", "Segoe UI", sans-serif;
+  --vl-radius: 14px;
+  --vl-touch: 48px;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; max-width: 100%; overflow-x: hidden; }
+img, svg, input, select, textarea, button { max-width: 100%; }
+button, a, input, select, textarea { touch-action: manipulation; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

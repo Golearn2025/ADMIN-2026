@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Vantage Academy — Phase 1A.2 Visual Review</title>
+  <style>
+    @font-face { font-family: "Manrope"; src: url("../assets/fonts/Manrope-Variable.ttf") format("truetype"); font-weight: 200 800; }
+    :root { --bg:#faf9f7; --surface:#fff; --ink:#211f20; --soft:#756961; --gold:#c6a15b; --deep:#8d7040; --line:#e5dfd9; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; background: var(--bg); color: var(--ink); font-family: Manrope, sans-serif; }
+    a { color: var(--deep); }
+    header, main { width: min(1180px, 100%); margin: 0 auto; padding: 24px 20px; }
+    h1 { font-size: clamp(32px, 5vw, 44px); letter-spacing: -0.03em; margin: 8px 0; }
+    h2 { font-size: 24px; }
+    .lede { color: var(--soft); max-width: 70ch; }
+    nav.links, nav.jump { display: flex; flex-wrap: wrap; gap: 10px 16px; margin: 16px 0; }
+    nav.jump a { text-decoration: none; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 999px; padding: 8px 12px; }
+    section { margin: 36px 0; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
+    figure { margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+    figure img { display: block; width: 100%; height: auto; background: #efeae3; cursor: zoom-in; }
+    figcaption { padding: 10px 12px 12px; font-size: 14px; color: var(--soft); }
+    .compare { display: grid; grid-template-columns: 1fr; gap: 16px; margin-bottom: 18px; }
+    .note { padding: 14px 16px; background: #f7efe1; border-radius: 12px; }
+    .lightbox { display: none; position: fixed; inset: 0; background: rgba(18,18,18,.92); padding: 24px; z-index: 20; overflow: auto; }
+    .lightbox.open { display: grid; place-items: start center; }
+    .lightbox img { max-width: min(100%, 1440px); height: auto; }
+    .lightbox button { position: fixed; top: 16px; right: 16px; min-height: 44px; padding: 8px 14px; border: 0; background: #faf9f7; }
+  </style>
+</head>
+<body>
+  <header>
+    <p style="letter-spacing:.14em;text-transform:uppercase;font-size:12px;font-weight:700;color:var(--deep);">Vantage Lane</p>
+    <h1>Phase 1A.2 visual review</h1>
+    <p class="lede">Concept C is the default chauffeur experience. The approved reference is shown beside the rendered prototype, without operating-system chrome. Phase 1B has not started.</p>
+    <p class="note">Generated photographs remain the current default. Supplied owner photographs are alternatives for comparison. No photograph has been selected as final.</p>
+    <nav class="links" aria-label="Prototype links">
+      <a href="http://127.0.0.1:4173/">Prototype hub</a>
+      <a href="http://127.0.0.1:4173/driver/?theme=concept-c">Concept C Driver experience</a>
+      <a href="http://127.0.0.1:4173/driver/?theme=concept-c&amp;review=academy-home&amp;fresh=1">My Academy</a>
+      <a href="http://127.0.0.1:4173/driver/?theme=concept-c&amp;review=academy-lesson&amp;fresh=1">VIP discretion lesson</a>
+      <a href="http://127.0.0.1:4173/driver/?theme=concept-c&amp;review=academy-practice&amp;fresh=1">Interactive practice</a>
+      <a href="http://127.0.0.1:4173/admin/">Admin prototype</a>
+      <a href="http://127.0.0.1:4173/gallery/">Visual review gallery</a>
+      <a href="./photography.html">Photography review</a>
+      <a href="http://127.0.0.1:4173/review/concept-c-visual-review.zip">Download screenshot ZIP</a>
+      <a href="./phase-1a1.html">Phase 1A.1 gallery</a>
+    </nav>
+    <nav class="jump" aria-label="Gallery sections">
+      <a href="#reference">Approved reference</a>
+      <a href="#academy">Academy screens</a>
+      <a href="#photos">Photographs</a>
+      <a href="#driver-mobile">Driver Mobile</a>
+      <a href="#driver-desktop">Driver Desktop</a>
+      <a href="#admin-mobile">Admin Mobile</a>
+      <a href="#admin-desktop">Admin Desktop</a>
+      <a href="#before-after">Before and After</a>
+    </nav>
+  </header>
+  <main>
+    <section id="reference">
+      <h2>Approved reference</h2>
+      <p class="lede">Original approved owner reference, 1536 × 1024. Operating-system chrome is excluded from the side-by-side boards.</p>
+      <figure><img src="../assets/reference/00-approved-layout.png" alt="Approved three-screen Concept C mockup" /><figcaption>Approved visual reference · three mobile screens</figcaption></figure>
+    </section>
+
+    <section id="academy">
+      <h2>Academy screens</h2>
+      <div class="compare">
+        <figure><img src="../review/compare-1-my-academy.png" alt="Reference and implemented My Academy" /><figcaption>My Academy · reference and implementation · 390px</figcaption></figure>
+        <figure><img src="../review/compare-2-vip-discretion.png" alt="Reference and implemented VIP discretion lesson" /><figcaption>VIP discretion · reference and implementation · 390px</figcaption></figure>
+        <figure><img src="../review/compare-3-interactive-practice.png" alt="Reference and implemented interactive practice" /><figcaption>Interactive practice · second reply selected for comparison · 390px</figcaption></figure>
+      </div>
+      <div class="grid">
+        <figure><img src="../screenshots/c-academy-practice-390.png" alt="Interactive practice with no answer selected" /><figcaption>Interactive practice · no answer selected · 390px</figcaption></figure>
+        <figure><img src="../screenshots/c-academy-correct-390.png" alt="Correct answer feedback" /><figcaption>Correct answer · 390px</figcaption></figure>
+        <figure><img src="../screenshots/c-academy-incorrect-390.png" alt="Incorrect answer feedback" /><figcaption>Incorrect answer · 390px</figcaption></figure>
+      </div>
+    </section>
+
+    <section id="photos">
+      <h2>Photographs</h2>
+      <figure><img src="../review/compare-photographs.png" alt="Generated photographs beside supplied owner photographs" /><figcaption>Generated set and supplied alternatives at the same crop size</figcaption></figure>
+    </section>
+
+    <section id="driver-mobile">
+      <h2>Driver Mobile</h2>
+      <figure><img src="../review/compare-onboarding.png" alt="Redesigned Concept C onboarding screens" /><figcaption>Welcome, journey, questionnaire and integrity · 390px</figcaption></figure>
+      <div class="grid">
+        <figure><img src="../screenshots/c-welcome-390.png" alt="Concept C welcome at 390px" /><figcaption>Welcome · 390px</figcaption></figure>
+        <figure><img src="../screenshots/c-journey-390.png" alt="Concept C journey at 390px" /><figcaption>Onboarding progress · 390px</figcaption></figure>
+        <figure><img src="../screenshots/c-question-390.png" alt="Concept C questionnaire at 390px" /><figcaption>Questionnaire · 390px</figcaption></figure>
+        <figure><img src="../screenshots/c-rates-390.png" alt="Concept C rates at 390px" /><figcaption>Requested rates · 390px</figcaption></figure>
+        <figure><img src="../screenshots/c-integrity-390.png" alt="Concept C integrity at 390px" /><figcaption>Professional integrity · 390px</figcaption></figure>
+        <figure><img src="../screenshots/c-academy-home-430.png" alt="My Academy at 430px" /><figcaption>My Academy · 430px</figcaption></figure>
+        <figure><img src="../screenshots/c-academy-practice-320.png" alt="Practice at 320px" /><figcaption>Interactive practice · 320px</figcaption></figure>
+      </div>
+    </section>
+
+    <section id="driver-desktop">
+      <h2>Driver Desktop</h2>
+      <div class="grid">
+        <figure><img src="../screenshots/c-academy-home-768.png" alt="My Academy at 768px" /><figcaption>My Academy · 768px</figcaption></figure>
+        <figure><img src="../screenshots/c-academy-home-1440.png" alt="My Academy at 1440px" /><figcaption>My Academy · 1440px</figcaption></figure>
+        <figure><img src="../screenshots/c-welcome-1440.png" alt="Welcome at 1440px" /><figcaption>Welcome · 1440px</figcaption></figure>
+        <figure><img src="../screenshots/c-question-1440.png" alt="Questionnaire at 1440px" /><figcaption>Questionnaire · 1440px</figcaption></figure>
+      </div>
+    </section>
+
+    <section id="admin-mobile">
+      <h2>Admin Mobile</h2>
+      <p class="lede">Admin remains on the current Admin design system.</p>
+      <div class="grid">
+        <figure><img src="../screenshots/admin-list-390.png" alt="Admin list at 390px" /><figcaption>Profile list · 390px</figcaption></figure>
+        <figure><img src="../screenshots/admin-detail-390.png" alt="Admin profile at 390px" /><figcaption>Profile detail · 390px</figcaption></figure>
+      </div>
+    </section>
+
+    <section id="admin-desktop">
+      <h2>Admin Desktop</h2>
+      <div class="grid">
+        <figure><img src="../screenshots/admin-list-1440.png" alt="Admin list at 1440px" /><figcaption>Profile list · 1440px</figcaption></figure>
+        <figure><img src="../screenshots/admin-detail-1440.png" alt="Admin detail at 1440px" /><figcaption>Professional summary · 1440px</figcaption></figure>
+      </div>
+    </section>
+
+    <section id="before-after">
+      <h2>Before and After</h2>
+      <div class="grid">
+        <figure><img src="../screenshots/before-reference/before-academy-home-390.png" alt="My Academy before reference comparison" /><figcaption>Before · My Academy · 390px</figcaption></figure>
+        <figure><img src="../screenshots/c-academy-home-390.png" alt="My Academy after reference comparison" /><figcaption>After · My Academy · 390px</figcaption></figure>
+        <figure><img src="../screenshots/before-reference/before-academy-lesson-390.png" alt="VIP discretion before reference comparison" /><figcaption>Before · VIP discretion · 390px</figcaption></figure>
+        <figure><img src="../screenshots/c-academy-lesson-390.png" alt="VIP discretion after reference comparison" /><figcaption>After · VIP discretion · 390px</figcaption></figure>
+        <figure><img src="../screenshots/before-reference/before-academy-practice-selected-390.png" alt="Practice before reference comparison" /><figcaption>Before · Practice · 390px</figcaption></figure>
+        <figure><img src="../screenshots/c-academy-practice-selected-390.png" alt="Practice after reference comparison" /><figcaption>After · Practice · 390px</figcaption></figure>
+      </div>
+    </section>
+  </main>
+  <div class="lightbox" id="lightbox" hidden>
+    <button type="button" id="close">Close</button>
+    <img id="full" alt="" />
+  </div>
+  <script>
+    const lightbox = document.getElementById("lightbox");
+    const full = document.getElementById("full");
+    document.querySelectorAll("figure img").forEach((image) => {
+      image.addEventListener("click", () => {
+        full.src = image.src; full.alt = image.alt;
+        lightbox.hidden = false; lightbox.classList.add("open");
+      });
+    });
+    function close() { lightbox.classList.remove("open"); lightbox.hidden = true; full.removeAttribute("src"); }
+    document.getElementById("close").onclick = close;
+    lightbox.addEventListener("click", (event) => { if (event.target === lightbox) close(); });
+    document.addEventListener("keydown", (event) => { if (event.key === "Escape") close(); });
+  </script>
+</body>
+</html>

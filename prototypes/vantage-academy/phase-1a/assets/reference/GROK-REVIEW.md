@@ -1,0 +1,9 @@
+# Phase 1A.2 — Concept C visual review only
+
+Work only in the isolated Academy prototype. Check the current worktree and preserve uncommitted changes. No production edits, database access, new dependencies, Git writes, deployment or Phase 1B.
+
+1. Open all three PNGs. Report actual names and dimensions before proceeding. The 1536 by 1024 board is the approved UI reference. The other files are alternative AI photo candidates. Preserve the existing Grok photos for comparison. No new generation. Never use a screenshot as the UI.
+2. Render My Academy, VIP discretion and Practice at 390 by 844 with bare=1. Compare each screen with its own reference panel scaled to the same width, excluding OS chrome. For comparison select the second reply by tapping it. Normal practice must start unselected. Keep Manrope, Lucide, official monogram, champagne buttons and matching layout. Compare margins, type, line breaks, image crops, button alignment, spacing and contrast. Fix discrepancies only in Concept C. Keep course progress separate from lesson progress. Ensure the footer never obscures controls or focused content, including on Welcome.
+3. Show both photo sets at identical crop sizes in the gallery, clearly labelled. Preserve the current default until the owner selects. Show actual before and after screenshots beside the reference.
+4. Retest the updated Concept C in browser at 320, 375, 390, 430, 768 and 1440 CSS px, including long answers, sticky footer, scroll, retry, save and resume. Confirm 8/25 becomes 9/25 only once after success. Rerun the existing test suite.
+5. Return the visual comparison as an attached PNG or PDF and a ZIP with screenshots and photo comparisons. Include working plain-text local URLs with full paths and port. Report in Romanian what was actually tested, outstanding visual differences and changed files. Stop for owner review.
