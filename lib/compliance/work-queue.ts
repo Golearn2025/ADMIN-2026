@@ -38,36 +38,83 @@ function documentIdForType(
   return match?.id ? String(match.id) : null;
 }
 
+export type ProblemMapping = {
+  documentId: string | null;
+  documentType: string | null;
+  field: string | null;
+  compareDocumentTypes: string[];
+  mapped: boolean;
+};
+
+export function mapProblemToDocument(reason: string): Omit<ProblemMapping, "documentId"> {
+  const text = reason.toLowerCase();
+  if (text.includes("authority") && (text.includes("conflict") || text.includes("must be verified") || text.includes("licensing"))) {
+    return { documentType: "pco_licence", field: "issuing_authority", compareDocumentTypes: ["pco_licence", "phv_licence"], mapped: true };
+  }
+  if (text.includes("registration") && (text.includes("mismatch") || text.includes("does not match") || text.includes("conflict"))) {
+    return { documentType: "v5c_logbook", field: "vehicle_registration", compareDocumentTypes: ["v5c_logbook", "phv_licence", "mot_certificate", "insurance_certificate"], mapped: true };
+  }
+  if (text.includes("mot") && (text.includes("exempt") || text.includes("not required"))) {
+    return { documentType: "mot_certificate", field: "first_registration_date", compareDocumentTypes: ["mot_certificate", "v5c_logbook"], mapped: true };
+  }
+  if (text.includes("first registration") || (text.includes("cannot be calculated") && text.includes("mot"))) {
+    return { documentType: "v5c_logbook", field: "first_registration_date", compareDocumentTypes: ["v5c_logbook"], mapped: true };
+  }
+  if (text.includes("grant")) {
+    return { documentType: "phv_licence", field: "grant_date", compareDocumentTypes: ["phv_licence", "mot_certificate"], mapped: true };
+  }
+  if (text.includes("hire and reward") || text.includes("hire & reward") || text.includes("permitted use")) {
+    return { documentType: "insurance_certificate", field: "permitted_use", compareDocumentTypes: ["insurance_certificate"], mapped: true };
+  }
+  if (text.includes("profile photo") || text.includes("profile photograph")) {
+    return { documentType: "profile_photo", field: null, compareDocumentTypes: ["profile_photo", "driving_licence", "pco_licence"], mapped: true };
+  }
+  if (text.includes("mot") && !text.includes("cannot be calculated")) {
+    return { documentType: "mot_certificate", field: text.includes("expir") ? "expiry_date" : "test_date", compareDocumentTypes: ["mot_certificate"], mapped: true };
+  }
+  if (text.includes("driving licence") || text.includes("official driving")) {
+    return { documentType: "driving_licence", field: text.includes("expir") ? "expiry_date" : null, compareDocumentTypes: ["driving_licence"], mapped: true };
+  }
+  if (text.includes("pco")) {
+    return { documentType: "pco_licence", field: text.includes("expir") ? "expiry_date" : null, compareDocumentTypes: ["pco_licence"], mapped: true };
+  }
+  if (text.includes("insurance")) {
+    return { documentType: "insurance_certificate", field: text.includes("expir") ? "expiry_date" : null, compareDocumentTypes: ["insurance_certificate"], mapped: true };
+  }
+  if (text.includes("phv")) {
+    return { documentType: "phv_licence", field: text.includes("expir") ? "expiry_date" : null, compareDocumentTypes: ["phv_licence"], mapped: true };
+  }
+  if (text.includes("counterpart")) {
+    return { documentType: "electronic_counterpart", field: null, compareDocumentTypes: ["electronic_counterpart"], mapped: true };
+  }
+  if (text.includes("v5c")) {
+    return { documentType: "v5c_logbook", field: null, compareDocumentTypes: ["v5c_logbook"], mapped: true };
+  }
+  if (text.includes("identity")) {
+    return { documentType: "proof_of_identity", field: null, compareDocumentTypes: ["proof_of_identity", "driving_licence"], mapped: true };
+  }
+  if (text.includes("address")) {
+    return { documentType: "proof_of_address", field: null, compareDocumentTypes: ["proof_of_address"], mapped: true };
+  }
+  if (text.includes("bank")) {
+    return { documentType: "bank_statement", field: null, compareDocumentTypes: ["bank_statement"], mapped: true };
+  }
+  if (text.includes("photo")) {
+    return { documentType: "vehicle_photo_exterior_front", field: null, compareDocumentTypes: ["vehicle_photo_exterior_front", "vehicle_photo_exterior_rear", "vehicle_photo_interior_front", "vehicle_photo_interior_rear"], mapped: true };
+  }
+  return { documentType: null, field: null, compareDocumentTypes: [], mapped: false };
+}
+
 export function pickPrimaryProblemDocument(input: {
   reasons: string[];
   driverDocs: ProblemDocumentRef[];
   vehicleDocs: ProblemDocumentRef[];
 }): { documentId: string | null; documentType: string | null } {
-  const reason = (input.reasons[0] || "").toLowerCase();
-  let documentType: string | null = null;
-  if (reason.includes("mot") && !reason.includes("cannot be calculated")) {
-    documentType = "mot_certificate";
-  } else if (reason.includes("cannot be calculated") || reason.includes("first registration")) {
-    documentType = "v5c_logbook";
-  } else if (reason.includes("driving licence") || reason.includes("official driving")) {
-    documentType = "driving_licence";
-  } else if (reason.includes("pco")) {
-    documentType = "pco_licence";
-  } else if (reason.includes("insurance")) {
-    documentType = "insurance_certificate";
-  } else if (reason.includes("phv")) {
-    documentType = "phv_licence";
-  } else if (reason.includes("counterpart")) {
-    documentType = "electronic_counterpart";
-  } else if (reason.includes("v5c")) {
-    documentType = "v5c_logbook";
-  } else if (reason.includes("identity")) {
-    documentType = "proof_of_identity";
-  } else if (reason.includes("address")) {
-    documentType = "proof_of_address";
-  } else if (reason.includes("bank")) {
-    documentType = "bank_statement";
-  } else if (reason.includes("photo")) {
+  const mapped = mapProblemToDocument(input.reasons[0] || "");
+  if (!mapped.mapped) {
+    return { documentId: null, documentType: null };
+  }
+  if ((input.reasons[0] || "").toLowerCase().includes("photo") && !(input.reasons[0] || "").toLowerCase().includes("profile")) {
     const photos = [...input.driverDocs, ...input.vehicleDocs].filter(
       (doc) => String(doc.document_type || "").includes("photo") && doc.file_url
     );
@@ -75,12 +122,12 @@ export function pickPrimaryProblemDocument(input: {
     const photo = pending || photos[0];
     return {
       documentId: photo?.id ? String(photo.id) : null,
-      documentType: photo?.document_type ? String(photo.document_type) : "vehicle_photo_exterior_front",
+      documentType: photo?.document_type ? String(photo.document_type) : mapped.documentType,
     };
   }
   return {
-    documentId: documentType ? documentIdForType(input.driverDocs, input.vehicleDocs, documentType) : null,
-    documentType,
+    documentId: mapped.documentType ? documentIdForType(input.driverDocs, input.vehicleDocs, mapped.documentType) : null,
+    documentType: mapped.documentType,
   };
 }
 
@@ -92,19 +139,18 @@ function withDocumentQuery(path: string, row: WorkQueueHrefRow): string {
   }
   params.set("driver", row.driverId);
   if (row.vehicleId) params.set("vehicle", row.vehicleId);
-  if (row.primaryProblemDocumentId) params.set("document", row.primaryProblemDocumentId);
+  const mapped = mapProblemToDocument(String(row.primaryReasonCode || row.restrictionReasons?.[0] || ""));
+  const mappedType = mapped.documentType;
+  const storedType = row.primaryProblemDocumentType || null;
+  const typeMatches = !mappedType || !storedType || storedType === mappedType;
+  if (row.primaryProblemDocumentId && typeMatches) params.set("document", row.primaryProblemDocumentId);
   if (row.primaryReasonCode) params.set("reason", row.primaryReasonCode);
   else if (row.restrictionReasons?.[0]) params.set("reason", row.restrictionReasons[0]);
-  const reason = String(row.primaryReasonCode || row.restrictionReasons?.[0] || "").toLowerCase();
-  if (reason.includes("first registration") || reason.includes("cannot be calculated")) {
-    params.set("field", "first_registration_date");
-  } else if (reason.includes("grant")) {
-    params.set("field", "grant_date");
-  } else if (reason.includes("expir")) {
-    params.set("field", "expiry_date");
-  } else if (reason.includes("hire and reward") || reason.includes("hire & reward")) {
-    params.set("field", "hire_and_reward");
-  }
+  if (mappedType) params.set("documentType", mappedType);
+  else if (storedType) params.set("documentType", storedType);
+  if (mapped.field) params.set("field", mapped.field);
+  if (mapped.compareDocumentTypes.length > 1) params.set("compare", mapped.compareDocumentTypes.join(","));
+  if (!mapped.mapped) params.set("unmapped", "1");
   return `${base}?${params.toString()}`;
 }
 

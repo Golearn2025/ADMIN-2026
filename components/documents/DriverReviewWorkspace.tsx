@@ -86,8 +86,11 @@ export function DriverReviewWorkspace() {
   const router = useRouter();
   const driverId = searchParams.get("driver") || "";
   const documentId = searchParams.get("document");
+  const documentTypeParam = searchParams.get("documentType");
   const reason = searchParams.get("reason");
   const field = searchParams.get("field");
+  const unmapped = searchParams.get("unmapped") === "1";
+  const compare = searchParams.get("compare");
   const [fleet, setFleet] = useState<DriverFleetStatus | null>(null);
   const [payload, setPayload] = useState<DriverCompliancePayload | null>(null);
   const [selected, setSelected] = useState<DocumentComplianceRecord | null>(null);
@@ -103,51 +106,31 @@ export function DriverReviewWorkspace() {
     }
     let cancelled = false;
     setLoading(true);
-    Promise.all([
-      fetch(`/api/admin/drivers/${driverId}/document-compliance`, { cache: "no-store" }).then(async (response) => {
+    fetch(`/api/admin/drivers/${driverId}/document-compliance`, { cache: "no-store" })
+      .then(async (response) => {
         const body = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(body.error || "Document review could not be loaded");
         return body as DriverCompliancePayload;
-      }),
-      fetch(`/api/admin/drivers/fleet-status?driver=${encodeURIComponent(driverId)}`, { cache: "no-store" }).then(async (response) => {
-        const body = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(body.error || "Fleet status could not be loaded");
-        return body as { driver?: DriverFleetStatus | null; nextDriverId?: string | null; queueDriverIds?: string[] };
-      }),
-    ])
-      .then(([compliance, fleetPayload]) => {
+      })
+      .then((compliance) => {
         if (cancelled) return;
-        const row = fleetPayload.driver || null;
-        setFleet(row);
         setPayload(compliance);
         const documents = compliance.documents || [];
-        const reasonText = String(reason || "").toLowerCase();
         const match =
           (documentId ? documents.find((item) => item.documentId === documentId) : null) ||
-          documents.find((item) => {
-            if (reasonText.includes("mot")) return item.documentType === "mot_certificate";
-            if (reasonText.includes("cannot be calculated") || reasonText.includes("v5c")) return item.documentType === "v5c_logbook";
-            if (reasonText.includes("insurance")) return item.documentType === "insurance_certificate";
-            if (reasonText.includes("phv")) return item.documentType === "phv_licence";
-            if (reasonText.includes("bank")) return item.documentType === "bank_statement";
-            if (reasonText.includes("pco")) return item.documentType === "pco_licence";
-            if (reasonText.includes("driving licence") || reasonText.includes("official driving")) return item.documentType === "driving_licence";
-            return false;
-          }) ||
-          documents.find((item) => item.documentType === row?.primaryProblemDocumentType) ||
-          documents.find((item) => item.status !== "approved" && documentGroup(item.documentType) === "mandatory") ||
-          documents.find((item) => documentGroup(item.documentType) === "mandatory") ||
+          (documentTypeParam ? documents.find((item) => item.documentType === documentTypeParam) : null) ||
           null;
-        setSelected(match);
+        setSelected(unmapped ? null : match);
         try {
           const stored = JSON.parse(sessionStorage.getItem(QUEUE_STATE_KEY) || "{}") as QueueState;
-          const ids = stored.driverIds || fleetPayload.queueDriverIds || [];
+          const ids = stored.driverIds || [];
           const index = ids.indexOf(driverId);
-          setNextDriverId(index >= 0 ? ids[index + 1] || null : fleetPayload.nextDriverId || ids[0] || null);
+          setNextDriverId(index >= 0 ? ids[index + 1] || null : ids[0] || null);
         } catch {
-          setNextDriverId(fleetPayload.nextDriverId || null);
+          setNextDriverId(null);
         }
         setError(null);
+        setLoading(false);
       })
       .catch((loadError: unknown) => {
         if (!cancelled) setError(loadError instanceof Error ? loadError.message : "Review could not be loaded");
@@ -155,10 +138,19 @@ export function DriverReviewWorkspace() {
       .finally(() => {
         if (!cancelled) setLoading(false);
       });
+    void fetch(`/api/admin/drivers/${driverId}/fleet-status`, { cache: "no-store" })
+      .then(async (response) => {
+        if (!response.ok) return;
+        const body = (await response.json()) as { status?: DriverFleetStatus | null };
+        if (!cancelled) setFleet(body.status || null);
+      })
+      .catch(() => {
+        if (!cancelled) setFleet(null);
+      });
     return () => {
       cancelled = true;
     };
-  }, [driverId, documentId, reason]);
+  }, [driverId, documentId, documentTypeParam, reason, unmapped]);
 
   const grouped = useMemo(() => {
     const documents = payload?.documents || [];
@@ -179,9 +171,9 @@ export function DriverReviewWorkspace() {
     setPayload(body);
     const current = body.documents.find((item) => item.documentId === selected?.documentId && item.documentType === selected?.documentType);
     setSelected(current || selected);
-    const fleetResponse = await fetch(`/api/admin/drivers/fleet-status?driver=${encodeURIComponent(driverId)}`, { cache: "no-store" });
-    const fleetBody = (await fleetResponse.json()) as { driver?: DriverFleetStatus | null };
-    setFleet(fleetBody.driver || null);
+    const fleetResponse = await fetch(`/api/admin/drivers/${driverId}/fleet-status`, { cache: "no-store" });
+    const fleetBody = (await fleetResponse.json()) as { status?: DriverFleetStatus | null };
+    setFleet(fleetBody.status || null);
   }
 
   function openDocument(record: DocumentComplianceRecord) {
@@ -256,6 +248,12 @@ export function DriverReviewWorkspace() {
               : `Still needed for Job Ready: ${fleet.restrictionReasons.join(" · ") || "administrator review"}`}
           </p>
           {reason ? <p className="mt-1 text-sm">Opened problem: {reason}</p> : null}
+          {compare ? <p className="text-sm text-muted-foreground">Compare documents: {compare.replace(/_/g, " ")}</p> : null}
+          {unmapped ? (
+            <p className="mt-1 text-sm text-destructive">
+              This problem is not mapped to a document. Review the restriction reasons and open the relevant document from the list.
+            </p>
+          ) : null}
         </div>
       ) : null}
       <div className="grid gap-4 xl:grid-cols-[240px_minmax(0,1fr)]">
@@ -322,6 +320,10 @@ export function DriverReviewWorkspace() {
               phone={fleet?.phone}
               record={selected}
               highlightedField={field}
+              fleetJobEligibility={fleet?.jobEligibility || null}
+              fleetProblem={reason || fleet?.restrictionReasons?.[0] || fleet?.nextAction || null}
+              blocksJobs={fleet ? fleet.jobEligibility !== "Ready" : null}
+              remainingBlockers={fleet?.restrictionReasons || []}
               queue={grouped}
               onClose={() => router.push("/documents?filter=queues")}
               onNavigate={(next) => openDocument(next)}

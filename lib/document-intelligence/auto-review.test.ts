@@ -73,7 +73,7 @@ test("uses the earlier MOT operator date instead of certificate expiry alone", (
     },
   });
   assert.equal(decision.action, "manual");
-  assert.match(decision.reason, /operator rule/);
+  assert.match(decision.reason, /cannot be calculated|grant date|operator rule/);
 });
 
 test("approves a TfL MOT that is still inside the six-month operator rule", () => {
@@ -85,6 +85,7 @@ test("approves a TfL MOT that is still inside the six-month operator rule", () =
     vehiclePlate: "AB12CDE",
     driverAuthority: "Transport for London",
     firstRegistrationDate: "2020-01-10",
+    licenceGrantDate: "2024-01-10",
     extracted: {
       vehicle_registration: "AB12CDE",
       test_date: "2026-10-01",

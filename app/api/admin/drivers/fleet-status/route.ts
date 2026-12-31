@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireDocumentStaff } from "@/lib/auth/document-staff";
-import { loadFleetDriverStatuses, summarizeFleet } from "@/lib/compliance/fleet-driver-status";
+import { loadDriverFleetStatus, loadFleetDriverStatuses, summarizeFleet } from "@/lib/compliance/fleet-driver-status";
+import { compactFleetApiPayload, toWorkQueueListRow } from "@/lib/compliance/fleet-payload";
 
 export const runtime = "nodejs";
 
@@ -9,43 +10,48 @@ export const dynamic = "force-dynamic";
 export async function GET(request: NextRequest) {
   const staff = await requireDocumentStaff();
   if (!staff.ok) return staff.response;
-  const drivers = await loadFleetDriverStatuses();
-  const source = drivers[0]?.eligibilitySource || "fleet-driver-status";
-  if (request.nextUrl.searchParams.get("summary") === "1") {
+  const params = request.nextUrl.searchParams;
+  const driverId = params.get("driver");
+  if (params.get("summary") === "1") {
+    const drivers = await loadFleetDriverStatuses();
     return NextResponse.json({
-      source,
+      source: drivers[0]?.eligibilitySource || "fleet-driver-status",
       enforcementEnabled: false,
       liveEligibilityUsesLegacyRules: true,
       summary: summarizeFleet(drivers),
     });
   }
-  const driverId = request.nextUrl.searchParams.get("driver");
   if (driverId) {
-    const driver = drivers.find((row) => row.driverId === driverId) || null;
-    const index = drivers.findIndex((row) => row.driverId === driverId);
+    const driver = await loadDriverFleetStatus(driverId);
     return NextResponse.json({
-      source,
+      source: driver?.eligibilitySource || "fleet-driver-status",
       enforcementEnabled: false,
       liveEligibilityUsesLegacyRules: true,
-      summary: summarizeFleet(drivers),
-      driver,
-      nextDriverId: index >= 0 ? drivers[index + 1]?.driverId || null : null,
-      queueDriverIds: drivers.map((row) => row.driverId),
+      driver: driver ? toWorkQueueListRow(driver) : null,
     });
   }
-  return NextResponse.json({
-    source,
-    enforcementEnabled: false,
-    liveEligibilityUsesLegacyRules: true,
-    summary: summarizeFleet(drivers),
-    drivers,
-    queue: drivers.filter((row) => row.workQueueBucket !== "No Action Required"),
-    groups: {
-      adminReview: drivers.filter((row) => row.workQueueBucket === "Admin Review Required"),
-      driverAction: drivers.filter((row) => row.workQueueBucket === "Driver Action Required"),
-      officialVerification: drivers.filter((row) => row.workQueueBucket === "Official Verification Required"),
-      systemIssues: drivers.filter((row) => row.workQueueBucket === "System Issues"),
-      noAction: drivers.filter((row) => row.workQueueBucket === "No Action Required"),
-    },
-  });
+  const drivers = await loadFleetDriverStatuses();
+  return NextResponse.json(
+    compactFleetApiPayload({
+      source: drivers[0]?.eligibilitySource || "fleet-driver-status",
+      summary: summarizeFleet(drivers),
+      drivers,
+      page: Number(params.get("page") || "1"),
+      pageSize: Number(params.get("pageSize") || "25"),
+      filters: {
+        bucket: params.get("bucket") || undefined,
+        search: params.get("search") || undefined,
+        jobEligibility: params.get("jobEligibility") || undefined,
+        complianceStatus: params.get("complianceStatus") || undefined,
+        authority: params.get("authority") || undefined,
+        documentType: params.get("documentType") || undefined,
+        problemType: params.get("problemType") || undefined,
+        severity: params.get("severity") || undefined,
+        actionOwner: params.get("actionOwner") || undefined,
+        historicalConflict: params.get("historicalConflict") || undefined,
+        blockerCount: params.get("blockerCount") || undefined,
+        quick: params.get("quick") || undefined,
+      },
+    })
+  );
 }

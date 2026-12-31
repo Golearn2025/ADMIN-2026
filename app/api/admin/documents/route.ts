@@ -420,11 +420,21 @@ export async function GET(request: NextRequest) {
         source_document_id?: string | null;
         extracted_at?: string | null;
         confirmed_at?: string | null;
+        issuing_authority?: string | null;
+        expiry_date?: string | null;
+        licence_number?: string | null;
+        vehicle_registration?: string | null;
+        _classified_as?: string | null;
+        _classification_mismatch?: string | null;
+        _extraction_status?: string | null;
+        surname?: string | null;
+        date_of_birth?: string | null;
+        document_number?: string | null;
       }> = [];
       for (const chunk of chunkDocumentIds(documentIds)) {
         const { data, error: fieldSetError } = await (admin as any)
           .from("document_field_sets")
-          .select("document_id, layer, fields, source_document_id, extracted_at, confirmed_at")
+          .select("document_id, layer, source_document_id, extracted_at, confirmed_at, issuing_authority:fields->>issuing_authority, expiry_date:fields->>expiry_date, licence_number:fields->>licence_number, vehicle_registration:fields->>vehicle_registration, _classified_as:fields->>_classified_as, _classification_mismatch:fields->>_classification_mismatch, _extraction_status:fields->>_extraction_status, surname:fields->>surname, date_of_birth:fields->>date_of_birth, document_number:fields->>document_number")
           .in("document_id", chunk)
           .in("layer", ["declared", "ocr_extracted", "admin_confirmed", "officially_verified"]);
         if (fieldSetError) {
@@ -437,10 +447,18 @@ export async function GET(request: NextRequest) {
       const confirmedById: Record<string, StructuredFields> = {};
       for (const row of fieldSets) {
         if (!row.document_id) continue;
-        const fields =
-          row.fields && typeof row.fields === "object" && !Array.isArray(row.fields)
-            ? (row.fields as StructuredFields)
-            : {};
+        const fields: StructuredFields = {
+          issuing_authority: row.issuing_authority ?? null,
+          expiry_date: row.expiry_date ?? null,
+          licence_number: row.licence_number ?? null,
+          vehicle_registration: row.vehicle_registration ?? null,
+          _classified_as: row._classified_as ?? null,
+          _classification_mismatch: row._classification_mismatch ?? null,
+          _extraction_status: row._extraction_status ?? null,
+          surname: row.surname ?? null,
+          date_of_birth: row.date_of_birth ?? null,
+          document_number: row.document_number ?? null,
+        };
         if (row.layer === "declared") declaredById[row.document_id] = fields;
         if (row.layer === "ocr_extracted") {
           extractedById[row.document_id] = fields;

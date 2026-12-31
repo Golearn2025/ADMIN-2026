@@ -325,7 +325,7 @@ export default function DocumentsWorkspace() {
   return (
     <div className="min-w-0 max-w-full space-y-4 p-4 md:p-6">
       <PageHeader title="Documents" subtitle="Driver and vehicle document review" />
-      <FleetSsotCounters />
+      {view !== "queues" ? <FleetSsotCounters /> : null}
       <div className="flex flex-wrap gap-2">
         <Button type="button" variant={view === "driver" ? "default" : "outline"} onClick={() => { setView("driver"); setPage(1); }}>
           By Driver

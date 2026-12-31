@@ -29,6 +29,7 @@ export function DocumentPreview({
   const [page, setPage] = useState(1);
   const [fullscreen, setFullscreen] = useState(false);
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
+  const [showOriginal, setShowOriginal] = useState(false);
   const previewUrl = documentPreviewHref({
     entityType,
     documentId,
@@ -51,6 +52,7 @@ export function DocumentPreview({
     setPage(1);
     setFullscreen(false);
     setLoadedKey(null);
+    setShowOriginal(false);
   }, [sessionKey]);
 
   if (!fileUrl || !previewUrl) {
@@ -63,6 +65,7 @@ export function DocumentPreview({
 
   const pdf = isPdfPreview(fileUrl, mimeType);
   const pdfSrc = `${fullUrl || fileUrl}#page=${page}`;
+  const displayUrl = pdf && !showOriginal ? previewUrl : pdf && showOriginal ? pdfSrc : previewUrl;
   const loading = loadedKey !== sessionKey && !failed;
 
   const pane = (
@@ -83,7 +86,12 @@ export function DocumentPreview({
         <Button type="button" size="sm" variant="outline" onClick={() => setFullscreen((value) => !value)}>
           <Maximize2 className="h-4 w-4" />
         </Button>
-        {pdf && (
+        {pdf ? (
+          <Button type="button" size="sm" variant="outline" onClick={() => { setShowOriginal((value) => !value); setLoadedKey(null); }}>
+            {showOriginal ? "Show review preview" : "Open original PDF"}
+          </Button>
+        ) : null}
+        {pdf && showOriginal ? (
           <>
             <Button type="button" size="sm" variant="outline" onClick={() => setPage((value) => Math.max(1, value - 1))}>
               Previous page
@@ -93,7 +101,7 @@ export function DocumentPreview({
               Next page
             </Button>
           </>
-        )}
+        ) : null}
       </div>
       <div className="relative flex min-h-[220px] flex-1 items-center justify-center overflow-auto rounded-lg border border-border bg-muted/20 lg:min-h-[480px]">
         {loading ? (
@@ -101,9 +109,9 @@ export function DocumentPreview({
             Loading preview…
           </div>
         ) : null}
-        {pdf ? (
+        {pdf && showOriginal ? (
           <iframe
-            key={sessionKey}
+            key={`${sessionKey}:original:${page}`}
             title={title}
             src={pdfSrc}
             className={`w-full bg-background ${fullscreen ? "h-[85vh]" : "h-[42dvh] lg:h-[78vh]"}`}
@@ -111,13 +119,13 @@ export function DocumentPreview({
           />
         ) : failed ? (
           <div className="p-4 text-sm text-muted-foreground">
-            This photo could not be shown in the review pane.
+            This document could not be shown in the review pane.
           </div>
         ) : (
           // eslint-disable-next-line @next/next/no-img-element
           <img
             key={sessionKey}
-            src={previewUrl}
+            src={displayUrl || previewUrl}
             alt={title}
             className={`w-full object-contain ${fullscreen ? "max-h-[85vh]" : "max-h-[42dvh] lg:max-h-[78vh]"} ${loading ? "opacity-0" : "opacity-100"}`}
             style={{ transform: `scale(${zoom}) rotate(${rotation}deg)` }}

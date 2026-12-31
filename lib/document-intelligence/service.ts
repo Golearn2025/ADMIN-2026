@@ -63,6 +63,7 @@ import {
 } from "./notify-driver";
 import { expiryState } from "./expiry";
 import { bestRecordField, resolveMotOperatorDue } from "@/lib/compliance/mot-due";
+import { resolveDocumentAuthority } from "@/lib/compliance/evidence-resolution";
 import { VEHICLE_COLOR_LABELS } from "@/lib/vehicles/colors";
 import { VEHICLE_MODELS } from "@/lib/vehicles/catalog";
 import { derivedCommercialCategory, reviewV5cIdentity } from "./v5c-review";
@@ -329,6 +330,18 @@ function attachPhase3ReviewContext(
   }
 }
 
+function resolvedRecordAuthority(record: DocumentComplianceRecord | undefined) {
+  const field = record?.fields.find((item) => item.key === "issuing_authority");
+  return readableLicenceAuthority(
+    resolveDocumentAuthority({
+      official: field?.official,
+      confirmed: field?.confirmed,
+      declared: field?.declared,
+      ocr: field?.extracted,
+    }).value
+  );
+}
+
 function attachMotOperatorDue(documents: DocumentComplianceRecord[]) {
   const pco = documents.find((item) => item.documentType === "pco_licence");
   for (const mot of documents.filter((item) => item.documentType === "mot_certificate")) {
@@ -339,8 +352,8 @@ function attachMotOperatorDue(documents: DocumentComplianceRecord[]) {
       (item) => item.documentType === "v5c_logbook" && item.vehicleId === mot.vehicleId
     );
     mot.motDue = resolveMotOperatorDue({
-      driverAuthority: bestRecordField(pco, "issuing_authority"),
-      vehicleAuthority: bestRecordField(phv, "issuing_authority"),
+      driverAuthority: resolvedRecordAuthority(pco),
+      vehicleAuthority: resolvedRecordAuthority(phv),
       testDate: bestRecordField(mot, "test_date"),
       certificateExpiry: mot.declaredExpiry || bestRecordField(mot, "expiry_date"),
       firstRegistrationDate: bestRecordField(v5c, "first_registration_date"),

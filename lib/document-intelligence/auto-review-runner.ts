@@ -311,6 +311,7 @@ export async function processDocumentAutoReviewQueue(limit = 1) {
 }
 
 export function kickDocumentAutoReview() {
+  if (process.env.ENABLE_AUTO_REVIEW !== "1") return;
   if (process.env.DISABLE_AUTO_REVIEW === "1") return;
   const state = runnerState();
   if (state.running) return;

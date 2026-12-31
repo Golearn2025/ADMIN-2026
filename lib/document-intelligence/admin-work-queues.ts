@@ -268,6 +268,7 @@ export async function loadAdminWorkQueues(filters: { queue?: string; page?: numb
       vehicleAuthority: text(phv?.issuing_authority),
       vehiclePlate: text(vehicle?.license_plate),
       firstRegistrationDate: text(v5c?.first_registration_date),
+      licenceGrantDate: text(phv?.grant_date),
       declaredVehicleYear: text(vehicle?.year),
       drivingLicenceSatisfiesIdentity: dlReady,
       today,
