@@ -1,6 +1,13 @@
 # Academy media storage: provisioning procedure
 
-Status: **awaiting owner approval**. Nothing in this procedure has been run on VL NEW.
+Status: **applied and provisioned** on 1 January 2027 with owner approval. Do not run steps 3 and 5 again.
+
+- Migration: `20270101200650` `academy_media_library`, applied verbatim from commit `e0decc4105ded4b8deda85e533de2390770dd152`.
+- Bucket `academy-media` created through the Storage API. Preflight and post-checks passed.
+- `ACADEMY_MEDIA_STORAGE=1` enabled on the local Academy v1.22 server.
+- The first upload (step 8) is left to the owner. No test photograph was uploaded.
+
+The sections below are kept as reviewed.
 
 Target: Supabase project VL NEW (`ruskhucrvjvuuzwlboqn`).
 

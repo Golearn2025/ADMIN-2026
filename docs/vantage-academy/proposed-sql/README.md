@@ -7,6 +7,7 @@ These files are **not** active migrations.
 - Do not register them in `supabase_migrations.schema_migrations`.
 - Phase 2A is not approved. Phase 2B is not authorised.
 - `003-*` files remain the review copies. The applied history file is `supabase/migrations/20270101160238_academy_atomic_draft_course.sql` and must not be executed again.
+- `004-*` files remain the review copies. The applied history file is `supabase/migrations/20270101200650_academy_media_library.sql` and must not be executed again.
 
 ## Contents
 
@@ -30,7 +31,7 @@ These files are **not** active migrations.
 | `003-academy-atomic-draft-course-recovery.sql` | Non-destructive revoke; drop only if unused |
 | `003-academy-atomic-draft-course-recovery.md` | Recovery plan for the incremental RPC |
 | `003-chauffeur-foundation-draft-payload.json` | Unpublished 12-module Foundation payload. Not executed |
-| `004-academy-media-library.sql` | Phase 2C.2 final media library migration: categories, upload journal, file protection. Not applied |
+| `004-academy-media-library.sql` | Phase 2C.2 final media library migration: categories, upload journal, file protection. Applied as `20270101200650` |
 | `004-academy-media-library-preflight.sql` | Read-only checks before a later approved media apply |
 | `004-academy-media-library-validate.sql` | Read-only checks after a later approved media apply |
 | `004-academy-media-storage-provisioning.md` | Approval and Storage API provisioning procedure for `academy-media` |
