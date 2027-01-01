@@ -48,6 +48,9 @@ export type WorkQueueListRow = Pick<
   | "needsAttentionReasons"
   | "defaultDailyQueue"
   | "photographsReady"
+  | "commercialStandardsReady"
+  | "remainingAdministrativeActions"
+  | "attentionActionOwner"
   | "documentsMandatoryValid"
   | "documentsMandatoryApplicable"
   | "documentsPhotoValid"
@@ -118,6 +121,9 @@ export function toWorkQueueListRow(row: DriverFleetStatus): WorkQueueListRow {
     needsAttentionReasons: row.needsAttentionReasons,
     defaultDailyQueue: row.defaultDailyQueue,
     photographsReady: row.photographsReady,
+    commercialStandardsReady: row.commercialStandardsReady,
+    remainingAdministrativeActions: row.remainingAdministrativeActions,
+    attentionActionOwner: row.attentionActionOwner,
     documentsMandatoryValid: row.documentsMandatoryValid,
     documentsMandatoryApplicable: row.documentsMandatoryApplicable,
     documentsPhotoValid: row.documentsPhotoValid,
@@ -159,6 +165,9 @@ export function toIndividualDriverStatus(row: DriverFleetStatus): DriverFleetSta
     needsAttentionReasons: row.needsAttentionReasons,
     defaultDailyQueue: row.defaultDailyQueue,
     photographsReady: row.photographsReady,
+    commercialStandardsReady: row.commercialStandardsReady,
+    remainingAdministrativeActions: row.remainingAdministrativeActions,
+    attentionActionOwner: row.attentionActionOwner,
     internalRemediationOpen: row.internalRemediationOpen,
   };
 }

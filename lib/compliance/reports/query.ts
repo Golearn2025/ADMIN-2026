@@ -323,29 +323,47 @@ export async function runReport(staff: ComplianceStaff, query: ReportQuery): Pro
   }
 
   if (definition.category === "drivers" || query.reportId === "document-compliance") {
-    const loaded = await loadView(staff, "admin_drivers_list_v4", query, ["first_name", "last_name", "email"], (builder) => {
-      if (query.reportId === "active-drivers") return builder.eq("is_active", true);
-      if (query.reportId === "inactive-drivers") return builder.eq("is_active", false);
-      if (query.reportId === "pending-drivers") return builder.eq("is_approved", false);
-      if (query.reportId === "approved-drivers") return builder.eq("is_approved", true);
-      if (query.reportId === "eligible-drivers") return builder.eq("can_receive_jobs", true);
-      if (query.reportId === "ineligible-drivers") return builder.eq("can_receive_jobs", false);
-      if (query.reportId === "online-drivers") return builder.eq("online_status", "online");
-      if (query.reportId === "drivers-operator-licence") return builder.not("operator_licence_number", "is", null);
-      if (query.reportId === "drivers-missing-docs" || query.reportId === "document-compliance") {
-        return builder.neq("compliance_status", "compliant");
+    const eligibleReport = query.reportId === "eligible-drivers" || query.reportId === "ineligible-drivers";
+    const loaded = await loadView(
+      staff,
+      "admin_drivers_list_v4",
+      eligibleReport ? { ...query, page: 1, pageSize: 5000 } : query,
+      ["first_name", "last_name", "email"],
+      (builder) => {
+        if (query.reportId === "active-drivers") return builder.eq("is_active", true);
+        if (query.reportId === "inactive-drivers") return builder.eq("is_active", false);
+        if (query.reportId === "pending-drivers") return builder.eq("is_approved", false);
+        if (query.reportId === "approved-drivers") return builder.eq("is_approved", true);
+        if (query.reportId === "online-drivers") return builder.eq("online_status", "online");
+        if (query.reportId === "drivers-operator-licence") return builder.not("operator_licence_number", "is", null);
+        if (query.reportId === "drivers-missing-docs" || query.reportId === "document-compliance") {
+          return builder.neq("compliance_status", "compliant");
+        }
+        if (query.reportId === "drivers-expired-docs") return builder.eq("compliance_status", "expired");
+        return builder;
       }
-      if (query.reportId === "drivers-expired-docs") return builder.eq("compliance_status", "expired");
-      return builder;
+    );
+    const { loadFleetDriverStatuses } = await import("@/lib/compliance/fleet-driver-status");
+    const fleet = await loadFleetDriverStatuses({ allowStale: true });
+    const fleetById = new Map(fleet.map((row) => [row.driverId, row]));
+    let rows = loaded.rows.map((row) => {
+      const status = fleetById.get(String(row.id));
+      return {
+        ...row,
+        first_name: `${text(row.first_name)} ${text(row.last_name)}`.trim(),
+        can_receive_jobs: status ? status.jobEligibility === "Ready" : false,
+        compliance_status: status?.complianceStatus || row.compliance_status,
+        job_eligibility: status?.jobEligibility || "Not Eligible",
+      };
     });
+    if (query.reportId === "eligible-drivers") rows = rows.filter((row) => row.can_receive_jobs === true);
+    if (query.reportId === "ineligible-drivers") rows = rows.filter((row) => row.can_receive_jobs !== true);
+    const paged = eligibleReport ? paginateRows(rows, query) : { rows, total: loaded.total };
     return finish(
       ["Driver", "Email", "Active", "Approved", "Eligible", "Compliance", "Operator licence"],
       ["first_name", "last_name", "email", "is_active", "is_approved", "can_receive_jobs", "compliance_status", "operator_licence_number"],
-      loaded.rows.map((row) => ({
-        ...row,
-        first_name: `${text(row.first_name)} ${text(row.last_name)}`.trim(),
-      })),
-      loaded.total
+      paged.rows,
+      paged.total
     );
   }
 

@@ -1,5 +1,6 @@
 import { requireComplianceStaff } from "@/lib/compliance/auth";
 import { loadFleetDriverStatuses, summarizeFleet } from "@/lib/compliance/fleet-driver-status";
+import { isEligibilityEnforcementEnabled } from "@/lib/eligibility/enforcement";
 import { NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
@@ -51,8 +52,8 @@ export async function GET() {
       live_eligible_legacy: liveCapacity.eligible_drivers,
     },
     source: fleet[0]?.eligibilitySource || "fleet-driver-status",
-    enforcementEnabled: false,
-    liveEligibilityUsesLegacyRules: true,
+    enforcementEnabled: isEligibilityEnforcementEnabled(),
+    liveEligibilityUsesLegacyRules: !isEligibilityEnforcementEnabled(),
     generatedAt: new Date().toISOString(),
   });
 }

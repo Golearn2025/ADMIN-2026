@@ -1,4 +1,5 @@
 import type { DriverAccountStatus } from "@/lib/features/drivers/account-status";
+import { decideLegalComplianceStatus } from "@/lib/eligibility/compliance-layers";
 
 export type AccountStatusLabel =
   | "Incomplete"
@@ -49,11 +50,11 @@ export function decideUnifiedEligibility(input: UnifiedEligibilityInput): Unifie
   const accountStatus = accountStatusLabelFromDriver(input);
   const accountReady = accountStatus === "Approved / Active";
   const reasons = [...input.restrictionReasons];
-
-  let complianceStatus: ComplianceStatusLabel = "Non-Compliant";
-  if (input.currentlyCompliant && !input.pendingReview) complianceStatus = "Compliant";
-  else if (input.invalidFailure) complianceStatus = "Non-Compliant";
-  else if (input.pendingReview) complianceStatus = "Needs Review";
+  const complianceStatus = decideLegalComplianceStatus({
+    currentlyCompliant: input.currentlyCompliant,
+    pendingReview: input.pendingReview,
+    invalidFailure: input.invalidFailure,
+  });
 
   let jobEligibility: JobEligibilityLabel = "Not Eligible";
   if (!accountReady) {

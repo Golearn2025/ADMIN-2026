@@ -10,6 +10,13 @@ export type DriverLifecycleCategory =
   | "inactive"
   | "suspended";
 
+export type AttentionActionOwner =
+  | "Admin Action Required"
+  | "Driver Action Required"
+  | "Both"
+  | "Internal Follow-up"
+  | "No Action Required";
+
 export const DRIVER_LIFECYCLE_LABELS: Record<DriverLifecycleCategory, string> = {
   active_ready: "Active & Ready",
   active_not_ready: "Active – Not Ready",
@@ -68,27 +75,87 @@ export function operationalBlockerCount(reasons: string[] | undefined): number {
     if (text.includes("remains in the audit")) return false;
     if (text.includes("administrator review is required")) return false;
     if (text.includes("account is not approved")) return false;
+    if (text.includes("profile is incomplete")) return false;
+    if (text.includes("internal onboarding")) return false;
     return true;
   }).length;
+}
+
+function isInternalFollowUpReason(reason: string) {
+  const text = reason.toLowerCase();
+  return (
+    text.includes("assessment") ||
+    text.includes("official driving licence") ||
+    text.includes("currently not required") ||
+    text.includes("audit trail") ||
+    text.includes("profile is incomplete") ||
+    text.includes("internal onboarding")
+  );
 }
 
 export function needsAttentionReasons(input: {
   restrictionReasons?: string[];
   remainingOfficialItems?: number;
   internalRemediationOpen?: boolean;
+  remainingAdminItems?: number;
+  remainingDriverItems?: number;
+  remainingPhotoItems?: number;
+  actionOwner?: AttentionActionOwner;
 }): string[] {
   const reasons: string[] = [];
   for (const reason of input.restrictionReasons || []) {
-    const text = reason.toLowerCase();
-    if (text.includes("profile is incomplete")) reasons.push(reason);
-    if (text.includes("assessment")) reasons.push(reason);
-    if (text.includes("currently not required") || text.includes("audit trail")) reasons.push(reason);
+    if (isInternalFollowUpReason(reason)) continue;
+    reasons.push(reason);
   }
-  if ((input.remainingOfficialItems || 0) > 0) {
-    reasons.push("Official driving licence verification is outstanding.");
-  }
-  if (input.internalRemediationOpen) {
-    reasons.push("Internal onboarding information is incomplete and does not by itself block jobs.");
-  }
+  if ((input.remainingAdminItems || 0) > 0) reasons.push("Administrator review is still required.");
+  if ((input.remainingDriverItems || 0) > 0) reasons.push("Driver action is still required.");
+  if ((input.remainingPhotoItems || 0) > 0) reasons.push("Photograph review or upload is still required.");
+  if (input.actionOwner === "No Action Required") return [];
   return [...new Set(reasons)];
+}
+
+export function attentionActionOwner(input: {
+  lifecycleCategory: DriverLifecycleCategory;
+  needsAdminIntervention?: boolean;
+  needsDriverUpload?: boolean;
+  needsPhotoUpload?: boolean;
+  pendingReview?: boolean;
+  remainingAdminItems?: number;
+  remainingDriverItems?: number;
+  remainingPhotoItems?: number;
+  remainingOfficialItems?: number;
+  internalRemediationOpen?: boolean;
+  jobEligibility?: string | null;
+}): AttentionActionOwner {
+  if (!isDefaultWorkQueueLifecycle(input.lifecycleCategory) && input.lifecycleCategory !== "active_ready") {
+    return "No Action Required";
+  }
+  const admin =
+    input.needsAdminIntervention === true ||
+    input.pendingReview === true ||
+    (input.remainingAdminItems || 0) > 0 ||
+    ((input.remainingPhotoItems || 0) > 0 && input.needsPhotoUpload !== true);
+  const driver = input.needsDriverUpload === true || input.needsPhotoUpload === true || (input.remainingDriverItems || 0) > 0;
+  if (admin && driver) return "Both";
+  if (admin) return "Admin Action Required";
+  if (driver) return "Driver Action Required";
+  if (
+    (input.remainingOfficialItems || 0) > 0 ||
+    input.internalRemediationOpen === true ||
+    input.lifecycleCategory === "active_ready"
+  ) {
+    return input.lifecycleCategory === "active_ready" && (input.remainingOfficialItems || 0) === 0 && input.internalRemediationOpen !== true
+      ? "No Action Required"
+      : "Internal Follow-up";
+  }
+  if (input.jobEligibility === "Ready") return "No Action Required";
+  return "Internal Follow-up";
+}
+
+export function isDailyAdminDecision(input: {
+  lifecycleCategory: DriverLifecycleCategory;
+  actionOwner: AttentionActionOwner;
+}): boolean {
+  if (!isDefaultWorkQueueLifecycle(input.lifecycleCategory)) return false;
+  return input.actionOwner === "Admin Action Required" || input.actionOwner === "Both";
 }

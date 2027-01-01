@@ -376,6 +376,7 @@ export async function GET(request: NextRequest) {
       return {
         ...next,
         ...display,
+        can_receive_jobs: fleet?.jobEligibility === "Ready",
         fleet_currently_compliant: fleet?.currentlyCompliant,
         fleet_activation_ready: fleet?.activationReady,
         fleet_identity_reviewed: fleet?.identityReviewed,

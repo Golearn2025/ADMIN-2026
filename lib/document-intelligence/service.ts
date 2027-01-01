@@ -1699,15 +1699,19 @@ export async function getOrgDriverReviewQueue(
     .order("driver_name", { ascending: true });
   if (error) throw new Error(error.message);
 
+  const { loadFleetDriverStatuses } = await import("@/lib/compliance/fleet-driver-status");
+  const fleet = await loadFleetDriverStatuses({ allowStale: true });
+  const fleetById = new Map(fleet.map((row) => [row.driverId, row]));
   const mapped = ((data ?? []) as Array<Record<string, unknown>>).map((row) => {
     const driverAuthority = (row.driver_licence_authority as string | null) ?? null;
     const vehicleAuthority = (row.vehicle_licence_authority as string | null) ?? null;
     const authorityBucket = driverAuthorityBucket(driverAuthority, vehicleAuthority);
+    const status = fleetById.get(String(row.driver_id));
     return {
       driverId: String(row.driver_id),
       driverName: (row.driver_name as string | null) || "Driver",
-      canReceiveJobs: Boolean(row.can_receive_jobs),
-      complianceStatus: String(row.compliance_status || "missing"),
+      canReceiveJobs: status ? status.jobEligibility === "Ready" : false,
+      complianceStatus: status?.complianceStatus || String(row.compliance_status || "missing"),
       driverLicenceAuthority: formatAuthorityLabel(normalizeLicenceAuthority(driverAuthority)),
       vehicleLicenceAuthority: formatAuthorityLabel(normalizeLicenceAuthority(vehicleAuthority)),
       authorityBucket,

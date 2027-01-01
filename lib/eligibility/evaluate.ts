@@ -110,7 +110,7 @@ async function liveProductionDecision(
           {
             code: "LIVE_JOB_ACCESS",
             severity: "block",
-            message: "Live production jobs still follow the current access rule until enforcement is authorised.",
+            message: "Eligibility enforcement is off. Live job access is using the emergency rollback rule.",
           },
         ],
   };

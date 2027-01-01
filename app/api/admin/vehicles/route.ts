@@ -82,30 +82,11 @@ export async function GET(request: NextRequest) {
     let total = count || 0;
 
     if (readyOnly) {
-      let readyQuery = supabase
-        .from("admin_drivers_list_v4")
-        .select("id")
-        .eq("can_receive_jobs", true);
-
-      if (isSuperAdmin) {
-        if (currentOrgId) {
-          readyQuery = readyQuery.eq("organization_id", currentOrgId);
-        }
-      } else {
-        readyQuery = readyQuery.eq("organization_id", currentOrgId);
-      }
-
-      const { data: readyDrivers, error: readyError } = await readyQuery;
-
-      if (readyError) {
-        console.error("Error fetching ready drivers:", readyError);
-        return NextResponse.json(
-          { error: "Failed to fetch ready vehicles" },
-          { status: 500 }
-        );
-      }
-
-      const readyDriverIds = new Set((readyDrivers || []).map((driver) => driver.id));
+      const { loadFleetDriverStatuses } = await import("@/lib/compliance/fleet-driver-status");
+      const fleet = await loadFleetDriverStatuses({ allowStale: true });
+      const readyDriverIds = new Set(
+        fleet.filter((row) => row.jobEligibility === "Ready").map((row) => row.driverId)
+      );
       result = (result || []).filter(
         (vehicle) =>
           Boolean(vehicle.driver_id) &&

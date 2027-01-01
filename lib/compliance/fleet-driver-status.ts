@@ -21,12 +21,19 @@ import {
 } from "@/lib/eligibility/unified-decision";
 import {
   classifyDriverLifecycle,
-  isDefaultWorkQueueLifecycle,
+  isDailyAdminDecision,
   needsAttentionReasons,
   operationalBlockerCount,
+  attentionActionOwner,
+  type AttentionActionOwner,
   type DriverLifecycleCategory,
 } from "@/lib/eligibility/driver-lifecycle";
-import { isEligibilityEnforcementEnabled } from "@/lib/eligibility/enforcement";
+import {
+  commercialStandardsReady,
+  decideLegalComplianceStatus,
+  isInvalidLegalFailure,
+  isLegalReviewReason,
+} from "@/lib/eligibility/compliance-layers";
 import {
   compareWorkQueueRows,
   officialVerificationOnlyReady,
@@ -129,6 +136,9 @@ export type DriverFleetStatus = {
   defaultDailyQueue: boolean;
   internalRemediationOpen: boolean;
   photographsReady: boolean;
+  commercialStandardsReady: boolean;
+  remainingAdministrativeActions: number;
+  attentionActionOwner: AttentionActionOwner;
 };
 
 export type WorkQueueBucket =
@@ -442,20 +452,7 @@ function patchFleetCacheRow(row: DriverFleetStatus) {
 }
 
 function isInvalidComplianceFailure(reasons: Array<{ code: string; scope: string; legal: boolean }>) {
-  return reasons.some((reason) => {
-    if (reason.scope === "activation" || reason.scope === "audit") return false;
-    return (
-      reason.code.endsWith("_missing") ||
-      reason.code.endsWith("_expired") ||
-      reason.code.endsWith("_wrong_document") ||
-      reason.code === "mot_overdue" ||
-      reason.code === "authority_mismatch" ||
-      reason.code === "no_vehicle" ||
-      reason.code === "identity_unsatisfied" ||
-      reason.code === "vehicle_year_policy" ||
-      (reason.legal && reason.code.endsWith("_not_currently_compliant"))
-    );
-  });
+  return isInvalidLegalFailure(reasons);
 }
 
 function workQueueBucketFor(input: {
@@ -1026,11 +1023,14 @@ async function computeFleetDriverStatuses(scopeDriverId?: string): Promise<Drive
       else liveRestrictionReasons.push("Live Drivers List / compliance view does not allow jobs.");
     }
 
-    const dateCheckReview = evaluated.reasons.some(
-      (reason) => reason.code === "mot_needs_date_check" || reason.code === "authority_needs_check"
-    );
-    const pendingReview =
-      pendingMandatory.length > 0 || pendingPhotos.length > 0 || classificationReview || dateCheckReview;
+    const selectedVehicleEval = evaluated.vehicles.find((item) => item.vehicleId === String(vehicle?.id));
+    const legalStatusReasons = [
+      ...evaluated.reasons.filter((reason) => reason.scope === "driver" || reason.code === "no_vehicle"),
+      ...(selectedVehicleEval?.reasons || []),
+    ];
+    const legalReview = legalStatusReasons.some((reason) => isLegalReviewReason(reason.code));
+    const pendingReview = pendingMandatory.length > 0 || classificationReview || legalReview;
+    const commercialReview = pendingPhotos.length > 0 || missingPhotoSlots.length > 0 || String(driver.profile_photo_status || "") !== "approved";
     const remainingActions =
       remainingAdminItems + remainingDriverItems + remainingPhotoItems + remainingOfficialItems;
     const mot = vehicle ? motByVehicle.get(String(vehicle.id)) : undefined;
@@ -1050,7 +1050,7 @@ async function computeFleetDriverStatuses(scopeDriverId?: string): Promise<Drive
       motComplianceDue: mot?.exempt === true ? null : mot?.operatorDue || null,
       identitySatisfiedByLicence,
     });
-    const invalidFailure = isInvalidComplianceFailure(evaluated.reasons);
+    const invalidFailure = isInvalidComplianceFailure(legalStatusReasons);
     const systemIssue = [...docsForDriver, ...vdocs].some((doc) => {
       const extraction = String(fieldsOf(layers.get(String(doc.id))?.ocr_extracted)._extraction_status || "").toUpperCase();
       return extraction === "FAILED" || extraction === "ERROR" || extraction === "OCR_FAILED";
@@ -1070,6 +1070,40 @@ async function computeFleetDriverStatuses(scopeDriverId?: string): Promise<Drive
       restrictionReasons,
       photographsReady:
         String(driver.profile_photo_status || "") === "approved" && photosApproved && driverVehicles.length > 0,
+    });
+    const photographsReady =
+      String(driver.profile_photo_status || "") === "approved" && photosApproved && driverVehicles.length > 0;
+    const commercialReady = commercialStandardsReady({
+      photographsReady,
+      profilePhotoApproved: String(driver.profile_photo_status || "") === "approved",
+    });
+    const lifecycleCategory = classifyDriverLifecycle({
+      status: text(driver.status),
+      is_approved: driver.is_approved === true,
+      is_active: driver.is_active === true,
+      jobEligibility: unified.jobEligibility,
+    });
+    const owner = attentionActionOwner({
+      lifecycleCategory,
+      needsAdminIntervention,
+      needsDriverUpload,
+      needsPhotoUpload: missingPhotoSlots.length > 0,
+      pendingReview: pendingReview || commercialReview,
+      remainingAdminItems,
+      remainingDriverItems,
+      remainingPhotoItems,
+      remainingOfficialItems,
+      internalRemediationOpen: evaluated.internalRemediationOpen,
+      jobEligibility: unified.jobEligibility,
+    });
+    const attention = needsAttentionReasons({
+      restrictionReasons,
+      remainingOfficialItems,
+      internalRemediationOpen: evaluated.internalRemediationOpen,
+      remainingAdminItems,
+      remainingDriverItems,
+      remainingPhotoItems,
+      actionOwner: owner,
     });
 
     const fullName = [text(driver.first_name), text(driver.last_name)].filter(Boolean).join(" ") || null;
@@ -1142,7 +1176,11 @@ async function computeFleetDriverStatuses(scopeDriverId?: string): Promise<Drive
       remainingOfficialItems,
       pendingReview,
       accountStatus: unified.accountStatus,
-      complianceStatus: unified.complianceStatus,
+      complianceStatus: decideLegalComplianceStatus({
+        currentlyCompliant: evaluated.currentlyCompliant,
+        pendingReview,
+        invalidFailure,
+      }),
       jobEligibility: unified.jobEligibility,
       assessmentAccepted,
       driverAuthority: displayAuthority(
@@ -1167,7 +1205,7 @@ async function computeFleetDriverStatuses(scopeDriverId?: string): Promise<Drive
         needsDriverUpload,
         needsPhotoUpload: missingPhotoSlots.length > 0,
         needsOfficialVerification,
-        pendingReview,
+        pendingReview: pendingReview || commercialReview,
         systemIssue,
         jobEligibility: unified.jobEligibility,
         currentlyCompliant: evaluated.currentlyCompliant,
@@ -1182,7 +1220,7 @@ async function computeFleetDriverStatuses(scopeDriverId?: string): Promise<Drive
           needsDriverUpload,
           needsPhotoUpload: missingPhotoSlots.length > 0,
           needsOfficialVerification,
-          pendingReview,
+          pendingReview: pendingReview || commercialReview,
           systemIssue,
           jobEligibility: unified.jobEligibility,
           currentlyCompliant: evaluated.currentlyCompliant,
@@ -1199,33 +1237,18 @@ async function computeFleetDriverStatuses(scopeDriverId?: string): Promise<Drive
         nextAction,
       }),
       eligibilitySource: "admin-typescript",
-      lifecycleCategory: classifyDriverLifecycle({
-        status: text(driver.status),
-        is_approved: driver.is_approved === true,
-        is_active: driver.is_active === true,
-        jobEligibility: unified.jobEligibility,
-      }),
+      lifecycleCategory,
       remainingOperationalBlockers: operationalBlockerCount(restrictionReasons),
       nonBlockingProblemCount: Math.max(0, remainingActions - operationalBlockerCount(restrictionReasons)),
-      needsAttention: needsAttentionReasons({
-        restrictionReasons,
-        remainingOfficialItems,
-        internalRemediationOpen: evaluated.internalRemediationOpen,
-      }).length > 0,
-      needsAttentionReasons: needsAttentionReasons({
-        restrictionReasons,
-        remainingOfficialItems,
-        internalRemediationOpen: evaluated.internalRemediationOpen,
-      }),
-      defaultDailyQueue: false,
+      needsAttention: attention.length > 0,
+      needsAttentionReasons: attention,
+      defaultDailyQueue: isDailyAdminDecision({ lifecycleCategory, actionOwner: owner }),
       internalRemediationOpen: evaluated.internalRemediationOpen,
-      photographsReady:
-        String(driver.profile_photo_status || "") === "approved" && photosApproved && driverVehicles.length > 0,
+      photographsReady,
+      commercialStandardsReady: commercialReady,
+      remainingAdministrativeActions: remainingAdminItems + remainingOfficialItems + pendingPhotos.length,
+      attentionActionOwner: owner,
     });
-    const pushed = statuses[statuses.length - 1];
-    pushed.defaultDailyQueue =
-      isDefaultWorkQueueLifecycle(pushed.lifecycleCategory) &&
-      pushed.actionCategory === "Administrator decision required";
   }
 
   const sqlFleet =
@@ -1254,7 +1277,7 @@ async function computeFleetDriverStatuses(scopeDriverId?: string): Promise<Drive
       ? {
           ...row,
           accountStatus: overlayAccount,
-          complianceStatus: sql.compliance_status || row.complianceStatus,
+          complianceStatus: row.complianceStatus,
           jobEligibility: overlayEligibility,
           currentlyCompliant: sql.currently_compliant === true,
           canReceiveJobsIfEnforced: overlayEligibility === "Ready",
@@ -1316,10 +1339,27 @@ async function computeFleetDriverStatuses(scopeDriverId?: string): Promise<Drive
       remainingPhotoItems: next.remainingPhotoItems,
     });
     const remainingOperationalBlockers = operationalBlockerCount(next.restrictionReasons);
+    const owner = attentionActionOwner({
+      lifecycleCategory: next.lifecycleCategory,
+      needsAdminIntervention: next.needsAdminIntervention,
+      needsDriverUpload: next.needsDriverUpload,
+      needsPhotoUpload: next.needsPhotoUpload,
+      pendingReview: next.pendingReview || (next.remainingPhotoItems || 0) > 0,
+      remainingAdminItems: next.remainingAdminItems,
+      remainingDriverItems: next.remainingDriverItems,
+      remainingPhotoItems: next.remainingPhotoItems,
+      remainingOfficialItems: next.remainingOfficialItems,
+      internalRemediationOpen: next.internalRemediationOpen,
+      jobEligibility: next.jobEligibility,
+    });
     const attention = needsAttentionReasons({
       restrictionReasons: next.restrictionReasons,
       remainingOfficialItems: next.remainingOfficialItems,
       internalRemediationOpen: next.internalRemediationOpen,
+      remainingAdminItems: next.remainingAdminItems,
+      remainingDriverItems: next.remainingDriverItems,
+      remainingPhotoItems: next.remainingPhotoItems,
+      actionOwner: owner,
     });
     return {
       ...next,
@@ -1327,18 +1367,9 @@ async function computeFleetDriverStatuses(scopeDriverId?: string): Promise<Drive
       nonBlockingProblemCount: Math.max(0, (next.remainingActions || 0) - remainingOperationalBlockers),
       needsAttention: attention.length > 0,
       needsAttentionReasons: attention,
-      defaultDailyQueue:
-        isDefaultWorkQueueLifecycle(next.lifecycleCategory) &&
-        actionCategoryFor({
-          workQueueBucket,
-          pendingReview: next.pendingReview,
-          needsAdminIntervention: next.needsAdminIntervention,
-          needsDriverUpload: next.needsDriverUpload,
-          needsPhotoUpload: next.needsPhotoUpload,
-          needsOfficialVerification: next.needsOfficialVerification,
-          systemIssue: next.workQueueBucket === "System Issues",
-          nextAction: next.nextAction,
-        }) === "Administrator decision required",
+      defaultDailyQueue: isDailyAdminDecision({ lifecycleCategory: next.lifecycleCategory, actionOwner: owner }),
+      attentionActionOwner: owner,
+      remainingAdministrativeActions: next.remainingAdminItems + next.remainingOfficialItems + (next.remainingPhotoItems || 0),
       primaryProblemDocumentId: primary.documentId || next.primaryProblemDocumentId,
       primaryProblemDocumentType: primary.documentType || next.primaryProblemDocumentType,
       workQueueBucket,

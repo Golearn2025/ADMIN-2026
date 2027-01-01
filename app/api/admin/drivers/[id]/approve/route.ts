@@ -16,26 +16,20 @@ export async function POST(
     const { id } = await params;
     const supabase = await createClient();
 
-    // Check compliance status from driver_compliance_v3
-    const { data: compliance, error: complianceError } = await supabase
-      .from("driver_compliance_v3")
-      .select("compliance_status")
-      .eq("driver_id", id)
-      .single();
-
-    if (complianceError) {
+    const { loadDriverFleetStatus } = await import("@/lib/compliance/fleet-driver-status");
+    const fleet = await loadDriverFleetStatus(id);
+    if (!fleet) {
       return NextResponse.json(
         { error: "Failed to check compliance status" },
         { status: 500 }
       );
     }
 
-    // Validate compliance status
-    if (compliance.compliance_status !== "ok") {
+    if (fleet.complianceStatus === "Non-Compliant") {
       return NextResponse.json(
         {
           error: "Cannot approve driver",
-          message: `Driver compliance status is '${compliance.compliance_status}'. Only drivers with 'ok' compliance can be approved.`,
+          message: `Legal Compliance is '${fleet.complianceStatus}'. Account approval requires current legal documents.`,
         },
         { status: 400 }
       );
