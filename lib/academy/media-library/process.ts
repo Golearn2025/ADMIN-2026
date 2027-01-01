@@ -24,6 +24,9 @@ async function resizeJpeg(bytes: Buffer, maxEdge: number, quality: number) {
   const height = Math.max(1, Math.round(image.height * scale));
   const canvas = createCanvas(width, height);
   const context = canvas.getContext("2d");
+  // Transparent logos get an ivory backdrop in the JPEG derivatives.
+  context.fillStyle = "#faf9f7";
+  context.fillRect(0, 0, width, height);
   context.drawImage(image, 0, 0, width, height);
   return {
     bytes: canvas.toBuffer("image/jpeg", quality),
@@ -34,10 +37,16 @@ async function resizeJpeg(bytes: Buffer, maxEdge: number, quality: number) {
 
 export async function processAcademyMedia(bytes: Buffer, mimeType: string): Promise<ProcessedAcademyMedia> {
   const original = Buffer.from(bytes);
-  const raster = isHeicMime(mimeType)
-    ? Buffer.from(await convert({ buffer: bytes, format: "JPEG", quality: 0.92 }))
-    : bytes;
-  const image = await loadRaster(raster);
+  let raster: Buffer;
+  let image: Awaited<ReturnType<typeof loadRaster>>;
+  try {
+    raster = isHeicMime(mimeType)
+      ? Buffer.from(await convert({ buffer: bytes, format: "JPEG", quality: 0.92 }))
+      : bytes;
+    image = await loadRaster(raster);
+  } catch {
+    throw new Error("This image could not be read. Try another file.");
+  }
   const dimensions = validateAcademyMediaDimensions(image.width, image.height);
   if (!dimensions.ok) {
     throw new Error(dimensions.error);

@@ -67,8 +67,9 @@ export function usageForMedia(snapshot: AcademyStoreSnapshot, mediaId: string): 
   return { courseCovers, lessons };
 }
 
-function fileUrl(mediaId: string, variant: "original" | "display" | "thumb") {
-  return `/api/admin/academy/media/${encodeURIComponent(mediaId)}/file?variant=${variant}`;
+function fileUrl(mediaId: string, variant: "original" | "display" | "thumb", version = "") {
+  const suffix = version ? `&v=${encodeURIComponent(version)}` : "";
+  return `/api/admin/academy/media/${encodeURIComponent(mediaId)}/file?variant=${variant}${suffix}`;
 }
 
 export function toLibraryItem(asset: AcademyMediaAsset, usage: AcademyMediaUsage): AcademyMediaListItem {
@@ -80,9 +81,9 @@ export function toLibraryItem(asset: AcademyMediaAsset, usage: AcademyMediaUsage
   return {
     ...asset,
     durable,
-    thumbUrl: presentationThumb ?? fileUrl(asset.id, "thumb"),
-    displayUrl: presentationDisplay ?? fileUrl(asset.id, "display"),
-    originalUrl: presentationOriginal ?? fileUrl(asset.id, "original"),
+    thumbUrl: presentationThumb ?? fileUrl(asset.id, "thumb", asset.updatedAt),
+    displayUrl: presentationDisplay ?? fileUrl(asset.id, "display", asset.updatedAt),
+    originalUrl: presentationOriginal ?? fileUrl(asset.id, "original", asset.updatedAt),
     objectPosition: objectPositionFromFocal(asset.focalPoint),
     usage,
   };
@@ -94,4 +95,28 @@ export async function loadMediaLibraryContext(organizationId: string, actorUserI
     snapshot,
     hosted: hostedAssetsFromSnapshot(snapshot, organizationId),
   };
+}
+
+/** Fixture mode only: keep the in-memory catalogue in step with local uploads. */
+export function syncLocalMediaToFixtures(asset: AcademyMediaAsset) {
+  if (academyUsesDatabase()) return;
+  const repo = getAcademyRepository();
+  const snapshot = repo.read();
+  const record = {
+    id: asset.id,
+    organizationId: asset.organizationId,
+    key: asset.originalKey,
+    kind: "image" as const,
+    alt: asset.alt,
+    localPublicPath: fileUrl(asset.id, "display", asset.updatedAt),
+    webpPublicPath: null,
+    replaceable: true as const,
+    objectPosition: objectPositionFromFocal(asset.focalPoint),
+    createdAt: asset.createdAt,
+    updatedAt: asset.updatedAt,
+  };
+  const index = snapshot.media.findIndex((item) => item.id === asset.id);
+  if (index >= 0) snapshot.media[index] = record;
+  else snapshot.media.push(record);
+  repo.write(snapshot);
 }

@@ -22,6 +22,7 @@ export type MediaReference = {
   localPublicPath: string | null;
   webpPublicPath: string | null;
   replaceable: true;
+  objectPosition?: string;
   createdAt: string;
   updatedAt: string;
 };

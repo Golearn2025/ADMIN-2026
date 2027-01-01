@@ -2,7 +2,8 @@ import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { createUuid, nowIso } from "../ids";
 import { isAcademyMediaCategory, type AcademyMediaCategory } from "./categories";
-import { presentationAssetForOrg } from "./presentation";
+import { statSync } from "node:fs";
+import { presentationAssetForOrg, presentationPublicUrl } from "./presentation";
 import { processAcademyMedia } from "./process";
 import type { AcademyMediaAsset, AcademyMediaCatalog, AcademyMediaFocalPoint } from "./types";
 import { clampFocalPoint, validateAcademyMediaUpload } from "./validate";
@@ -12,7 +13,7 @@ function mediaRoot() {
 }
 
 function orgDir(organizationId: string) {
-  return join(mediaRoot(), organizationId.replace(/[^a-zA-Z0-9._-]/g, "_"));
+  return join(mediaRoot(), organizationId.replace(/[^a-zA-Z0-9_-]/g, "_"));
 }
 
 function catalogPath(organizationId: string) {
@@ -46,7 +47,10 @@ function writeCatalog(catalog: AcademyMediaCatalog) {
 
 export function listLibraryAssets(organizationId: string, hosted: AcademyMediaAsset[] = []): AcademyMediaAsset[] {
   const local = readLocalCatalog(organizationId).assets;
-  const presentation = presentationAssetForOrg(organizationId);
+  const presentation = presentationAssetForOrg(organizationId).map((asset) => {
+    const file = join(process.cwd(), "public", presentationPublicUrl(asset, "original") ?? "");
+    return { ...asset, byteSize: existsSync(file) ? statSync(file).size : 0 };
+  });
   const seen = new Set<string>();
   const merged: AcademyMediaAsset[] = [];
   for (const asset of [...hosted, ...local, ...presentation]) {
@@ -128,8 +132,7 @@ export async function replaceLocalMedia(input: {
   fileName: string;
   mimeType?: string | null;
 }): Promise<AcademyMediaAsset> {
-  const catalog = readLocalCatalog(input.organizationId);
-  const current = catalog.assets.find((item) => item.id === input.mediaId);
+  const current = readLocalCatalog(input.organizationId).assets.find((item) => item.id === input.mediaId);
   if (!current) throw new Error("Only uploaded Academy photographs can be replaced here.");
   const validated = validateAcademyMediaUpload({
     bytes: input.bytes,
@@ -141,8 +144,9 @@ export async function replaceLocalMedia(input: {
   const folder = assetDir(input.organizationId, current.id);
   mkdirSync(folder, { recursive: true });
   const stamp = nowIso().replace(/[:.]/g, "-");
-  if (existsSync(join(folder, current.originalKey.split("/").pop() || "original.jpg"))) {
-    writeFileSync(join(folder, `original-preserved-${stamp}`), readFileSync(join(orgDir(input.organizationId), current.originalKey)));
+  const previous = join(orgDir(input.organizationId), current.originalKey);
+  if (existsSync(previous)) {
+    writeFileSync(join(folder, `original-preserved-${stamp}-${current.originalKey.split("/").pop()}`), readFileSync(previous));
   }
   const originalExt = validated.mimeType === "image/png" ? "png" : validated.mimeType === "image/webp" ? "webp" : validated.mimeType === "image/heic" ? "heic" : "jpg";
   writeFileSync(join(folder, `original.${originalExt}`), processed.original);
@@ -160,6 +164,7 @@ export async function replaceLocalMedia(input: {
     thumbKey: `${current.id}/thumb.jpg`,
     updatedAt: nowIso(),
   };
+  const catalog = readLocalCatalog(input.organizationId);
   catalog.assets = catalog.assets.map((item) => (item.id === current.id ? next : item));
   writeCatalog(catalog);
   return next;

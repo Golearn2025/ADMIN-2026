@@ -15,6 +15,7 @@ export function toMediaView(media: MediaReference | null | undefined): MediaView
     src,
     webpSrc,
     missing: !src,
+    ...(media.objectPosition ? { objectPosition: media.objectPosition } : {}),
   };
 }
 

@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { academyAccessContext, academyErrorResponse, requireAcademyAdmin } from "@/lib/academy/http";
 import { replaceLocalMedia } from "@/lib/academy/media-library/store";
-import { loadMediaLibraryContext, toLibraryItem, usageForMedia } from "@/lib/academy/media-library/usage";
+import { loadMediaLibraryContext, syncLocalMediaToFixtures, toLibraryItem, usageForMedia } from "@/lib/academy/media-library/usage";
+import { ACADEMY_MEDIA_MAX_BYTES } from "@/lib/academy/media-library/framing";
 import { AcademyServiceError } from "@/lib/academy/services/helpers";
 
 export async function POST(request: NextRequest, context: { params: Promise<{ mediaId: string }> }) {
@@ -13,6 +14,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ me
     const form = await request.formData();
     const file = form.get("file");
     if (!(file instanceof File)) throw new AcademyServiceError("Choose a replacement photograph.", 400);
+    if (file.size > ACADEMY_MEDIA_MAX_BYTES) throw new AcademyServiceError("Photographs must be 12 MB or smaller.", 400);
     const bytes = Buffer.from(await file.arrayBuffer());
     const asset = await replaceLocalMedia({
       organizationId: ctx.organizationId,
@@ -21,6 +23,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ me
       fileName: file.name,
       mimeType: file.type,
     });
+    syncLocalMediaToFixtures(asset);
     const { snapshot } = await loadMediaLibraryContext(ctx.organizationId, ctx.actorUserId);
     return NextResponse.json({ item: toLibraryItem(asset, usageForMedia(snapshot, asset.id)) });
   } catch (error) {

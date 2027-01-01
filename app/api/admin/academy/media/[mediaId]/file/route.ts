@@ -15,8 +15,9 @@ export async function GET(request: NextRequest, context: { params: Promise<{ med
     const { mediaId } = await context.params;
     const variantParam = request.nextUrl.searchParams.get("variant");
     const variant = variantParam === "original" || variantParam === "thumb" ? variantParam : "display";
-    const { hosted } = await loadMediaLibraryContext(ctx.organizationId, ctx.actorUserId);
-    const asset = findLibraryAsset(ctx.organizationId, mediaId, hosted);
+    const asset =
+      findLibraryAsset(ctx.organizationId, mediaId) ??
+      findLibraryAsset(ctx.organizationId, mediaId, (await loadMediaLibraryContext(ctx.organizationId, ctx.actorUserId)).hosted);
     if (!asset) throw new AcademyServiceError("Photograph not found.", 404);
 
     if (asset.source === "presentation") {
@@ -41,6 +42,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ med
     return new NextResponse(readFileSync(file.path), {
       headers: {
         "Content-Type": file.mimeType,
+        "X-Content-Type-Options": "nosniff",
         "Cache-Control": "private, max-age=60",
       },
     });

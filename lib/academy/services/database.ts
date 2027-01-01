@@ -201,10 +201,13 @@ export async function dbCreateCourse(
     estimatedDurationMinutes: input.estimatedDurationMinutes ?? 20,
     required: input.required ?? false,
     language: input.language ?? "en-GB",
-    coverMediaId: input.coverMediaId ?? snapshot.media[0]?.id ?? null,
+    coverMediaId: input.coverMediaId ?? (isAcademyHostedRepositoryEnabled() ? null : snapshot.media[0]?.id ?? null),
   });
   if (!validated.ok) throw new AcademyServiceError("Course details are incomplete.", 400, validated.errors);
-  const coverMediaId = resolveCoverMediaId(snapshot, validated.value.coverMediaId);
+  const coverMediaId =
+    isAcademyHostedRepositoryEnabled() && !validated.value.coverMediaId
+      ? null
+      : resolveCoverMediaId(snapshot, validated.value.coverMediaId);
   if (isAcademyHostedRepositoryEnabled()) {
     const moduleTitle = asTrimmedString(input.moduleTitle) || "Module 1";
     if (moduleTitle.length < 2 || moduleTitle.length > 120) {
@@ -313,7 +316,11 @@ export async function dbUpdateCourse(
       language: version.language,
     });
     if (!validated.ok) throw new AcademyServiceError("Course details are incomplete.", 400, validated.errors);
-    const coverMediaId = resolveCoverMediaId(snapshot, validated.value.coverMediaId);
+    // Hosted courses keep an explicit "no cover" choice.
+    const coverMediaId =
+      isAcademyHostedRepositoryEnabled() && !validated.value.coverMediaId
+        ? null
+        : resolveCoverMediaId(snapshot, validated.value.coverMediaId);
     const stamp = nowIso();
     Object.assign(version, validated.value, { coverMediaId, updatedAt: stamp });
     Object.assign(course, {
@@ -502,8 +509,8 @@ export async function dbAddLesson(
       minutes: input.minutes ?? 2,
       icon: input.icon ?? "shield",
       mediaId: input.mediaId ?? null,
-      statement: input.statement ?? seeded.statement,
-      body: input.body ?? seeded.body,
+      statement: input.statement !== undefined ? input.statement : seeded.statement,
+      body: input.body !== undefined ? input.body : seeded.body,
       instructions: input.instructions ?? seeded.instructions,
       comparison: input.comparison ?? seeded.comparison,
       practice: input.practice ?? seeded.practice,

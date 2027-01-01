@@ -1,6 +1,8 @@
 import { detectMimeType } from "@/lib/document-intelligence/ocr/read-document";
 
-export const ACADEMY_MEDIA_MAX_BYTES = 12 * 1024 * 1024;
+import { ACADEMY_MEDIA_MAX_BYTES } from "./framing";
+
+export { ACADEMY_MEDIA_MAX_BYTES, clampFocalPoint, objectPositionFromFocal } from "./framing";
 export const ACADEMY_MEDIA_MIN_EDGE = 320;
 export const ACADEMY_MEDIA_MAX_EDGE = 8000;
 export const ACADEMY_MEDIA_ALLOWED_MIME = new Set(["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"]);
@@ -18,7 +20,8 @@ export function validateAcademyMediaUpload(input: {
   if (input.bytes.length > ACADEMY_MEDIA_MAX_BYTES) {
     return { ok: false, error: "Photographs must be 12 MB or smaller." };
   }
-  const mimeType = detectMimeType(input.bytes, input.hintedMime);
+  // Only the file signature is trusted. The browser-supplied type is ignored.
+  const mimeType = detectMimeType(input.bytes, null);
   const normalised = mimeType === "image/jpg" ? "image/jpeg" : mimeType;
   if (!ACADEMY_MEDIA_ALLOWED_MIME.has(normalised) && normalised !== "image/heic") {
     return { ok: false, error: "Use a JPEG, PNG, WebP or HEIC photograph." };
@@ -39,16 +42,3 @@ export function validateAcademyMediaDimensions(width: number, height: number): A
   return { ok: true, mimeType: "image/jpeg" };
 }
 
-export function clampFocalPoint(value: unknown): { x: number; y: number } {
-  const record = value && typeof value === "object" ? (value as { x?: unknown; y?: unknown }) : {};
-  const x = typeof record.x === "number" ? record.x : Number(record.x);
-  const y = typeof record.y === "number" ? record.y : Number(record.y);
-  return {
-    x: Number.isFinite(x) ? Math.min(100, Math.max(0, x)) : 50,
-    y: Number.isFinite(y) ? Math.min(100, Math.max(0, y)) : 50,
-  };
-}
-
-export function objectPositionFromFocal(focal: { x: number; y: number }) {
-  return `${Math.round(focal.x)}% ${Math.round(focal.y)}%`;
-}

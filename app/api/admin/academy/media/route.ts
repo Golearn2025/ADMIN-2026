@@ -1,12 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { academyAccessContext, academyErrorResponse, requireAcademyAdmin } from "@/lib/academy/http";
-import { isAcademyMediaCategory } from "@/lib/academy/media-library/categories";
-import { listLibraryAssets, uploadLocalMedia } from "@/lib/academy/media-library/store";
-import { loadMediaLibraryContext, toLibraryItem, usageForMedia } from "@/lib/academy/media-library/usage";
-import { getAcademyRepository } from "@/lib/academy/repository";
 import { academyUsesDatabase } from "@/lib/academy/runtime";
+import { academyAccessContext, academyErrorResponse, requireAcademyAdmin } from "@/lib/academy/http";
+import { ACADEMY_MEDIA_CATEGORIES, isAcademyMediaCategory } from "@/lib/academy/media-library/categories";
+import { listLibraryAssets, uploadLocalMedia } from "@/lib/academy/media-library/store";
+import { loadMediaLibraryContext, syncLocalMediaToFixtures, toLibraryItem, usageForMedia } from "@/lib/academy/media-library/usage";
 import { AcademyServiceError } from "@/lib/academy/services/helpers";
-import { nowIso } from "@/lib/academy/ids";
+import { ACADEMY_MEDIA_MAX_BYTES } from "@/lib/academy/media-library/framing";
 
 export async function GET(request: NextRequest) {
   const gate = await requireAcademyAdmin();
@@ -27,20 +26,8 @@ export async function GET(request: NextRequest) {
       .map((asset) => toLibraryItem(asset, usageForMedia(snapshot, asset.id)));
     return NextResponse.json({
       items,
-      categories: [
-        "Brand Assets",
-        "Chauffeurs",
-        "Fleet",
-        "Vehicle Interior",
-        "Airports",
-        "Hotels & Hospitality",
-        "VIP & Corporate",
-        "Training Scenarios",
-        "Course Covers",
-        "Certificates",
-        "General",
-      ],
-      durableStorageReady: false,
+      categories: ACADEMY_MEDIA_CATEGORIES,
+      durableStorageReady: !academyUsesDatabase(),
     });
   } catch (error) {
     return academyErrorResponse(error);
@@ -52,6 +39,9 @@ export async function POST(request: NextRequest) {
   if ("error" in gate && gate.error) return gate.error;
   try {
     const ctx = academyAccessContext(gate);
+    if (Number(request.headers.get("content-length") ?? 0) > ACADEMY_MEDIA_MAX_BYTES * 2 + 65536) {
+      throw new AcademyServiceError("Photographs must be 12 MB or smaller.", 400);
+    }
     const form = await request.formData();
     const files = form.getAll("files").filter((item): item is File => item instanceof File);
     const single = form.get("file");
@@ -60,6 +50,7 @@ export async function POST(request: NextRequest) {
     const category = String(form.get("category") || "General");
     const uploaded = [];
     for (const file of files) {
+      if (file.size > ACADEMY_MEDIA_MAX_BYTES) throw new AcademyServiceError("Photographs must be 12 MB or smaller.", 400);
       const bytes = Buffer.from(await file.arrayBuffer());
       const asset = await uploadLocalMedia({
         organizationId: ctx.organizationId,
@@ -71,30 +62,11 @@ export async function POST(request: NextRequest) {
         category: isAcademyMediaCategory(category) ? category : "General",
       });
       uploaded.push(asset);
-      if (!academyUsesDatabase()) {
-        const repo = getAcademyRepository();
-        const snapshot = repo.read();
-        if (!snapshot.media.some((item) => item.id === asset.id)) {
-          snapshot.media.push({
-            id: asset.id,
-            organizationId: ctx.organizationId,
-            key: asset.originalKey,
-            kind: "image",
-            alt: asset.alt,
-            localPublicPath: `/api/admin/academy/media/${asset.id}/file?variant=display`,
-            webpPublicPath: null,
-            replaceable: true,
-            createdAt: asset.createdAt,
-            updatedAt: nowIso(),
-          });
-          repo.write(snapshot);
-        }
-      }
+      syncLocalMediaToFixtures(asset);
     }
-    const { snapshot, hosted } = await loadMediaLibraryContext(ctx.organizationId, ctx.actorUserId);
+    const { snapshot } = await loadMediaLibraryContext(ctx.organizationId, ctx.actorUserId);
     return NextResponse.json({
       items: uploaded.map((asset) => toLibraryItem(asset, usageForMedia(snapshot, asset.id))),
-      hosted: hosted.length,
     });
   } catch (error) {
     if (error instanceof AcademyServiceError) return academyErrorResponse(error);
