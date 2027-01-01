@@ -6,6 +6,7 @@ These files are **not** active migrations.
 - Do not execute them against VL NEW or any other live project.
 - Do not register them in `supabase_migrations.schema_migrations`.
 - Phase 2A is not approved. Phase 2B is not authorised.
+- `003-*` files are a later incremental proposal. They are not applied.
 
 ## Contents
 
@@ -23,5 +24,11 @@ These files are **not** active migrations.
 | `CONVERSION-LIFECYCLE.md` | Learner-to-driver lifecycle |
 | `future-deferred.sql` | Separate later proposals: examinations, certificates, accreditation, badges |
 | `RELATIONSHIPS.md` | Relationship diagram for the nine foundation tables |
+| `003-academy-atomic-draft-course.sql` | Proposed incremental RPC for atomic draft-course creation |
+| `003-academy-atomic-draft-course-preflight.sql` | Read-only checks before a later approved apply |
+| `003-academy-atomic-draft-course-validate.sql` | Read-only checks after a later approved apply |
+| `003-academy-atomic-draft-course-recovery.sql` | Non-destructive revoke; drop only if unused |
+| `003-academy-atomic-draft-course-recovery.md` | Recovery plan for the incremental RPC |
+| `003-chauffeur-foundation-draft-payload.json` | Unpublished 12-module Foundation payload. Not executed |
 
 The complete shareable review copy is `PHASE-2A-COMPLETE-REVIEW.sql`. It is still proposed SQL, not an active migration.

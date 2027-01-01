@@ -33,8 +33,11 @@ Proposed only. Not applied.
 |---|---|---|---|---|
 | trigger and helper functions, including `academy_lock_enrolment_identities` | INVOKER | `public, pg_temp` | no execute | execute, required to fire triggers |
 | `academy_link_learner_to_driver` | INVOKER | `public, pg_temp` | no execute | execute |
+| `academy_create_draft_course` (proposed 003, not applied) | INVOKER | `public, pg_temp` | no execute | execute |
 
 No `SECURITY DEFINER` function is created.
+
+Proposed table `academy_command_idempotency` (003, not applied): `service_role` SELECT and INSERT only. No UPDATE, DELETE or TRUNCATE. `anon` and `authenticated` have no grants.
 
 ## Database-enforced guarantees
 
