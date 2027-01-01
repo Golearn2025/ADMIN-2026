@@ -1155,4 +1155,121 @@ html.academy-admin-route body {
   .academy-stat-row {
     grid-template-columns: 1fr 1fr;
   }
+  .academy-media-drawer {
+    position: static;
+    width: 100%;
+    max-height: none;
+  }
+}
+
+.academy-media-frame {
+  position: relative;
+  overflow: hidden;
+  background: #ece7df;
+  width: 100%;
+}
+
+.academy-media-frame img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.academy-media-grid {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+}
+
+.academy-media-card {
+  position: relative;
+  overflow: hidden;
+  padding: 0;
+  text-align: left;
+}
+
+.academy-media-open {
+  display: block;
+  width: 100%;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  cursor: pointer;
+}
+
+.academy-media-select {
+  position: absolute;
+  z-index: 1;
+  top: 10px;
+  left: 10px;
+}
+
+.academy-media-drop {
+  padding: 22px 18px;
+  margin-bottom: 16px;
+  border: 1px dashed #c5a059;
+  color: #716e68;
+  text-align: center;
+}
+
+.academy-media-drop.is-over {
+  background: #f5f2ec;
+}
+
+.academy-media-aspects {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  margin: 12px 0;
+}
+
+.academy-media-aspects figcaption {
+  margin-top: 6px;
+  color: #716e68;
+  font-size: 12px;
+}
+
+.academy-media-drawer {
+  position: fixed;
+  right: 18px;
+  top: 88px;
+  z-index: 30;
+  width: min(420px, calc(100vw - 32px));
+  max-height: calc(100dvh - 110px);
+  overflow: auto;
+  padding: 18px;
+  display: grid;
+  gap: 10px;
+}
+
+.academy-media-picker {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgba(25, 24, 22, 0.36);
+  display: grid;
+  place-items: center;
+  padding: 20px;
+}
+
+.academy-media-picker-panel {
+  width: min(920px, 100%);
+  max-height: min(80dvh, 760px);
+  overflow: auto;
+  padding: 18px;
+}
+
+.academy-sr-only,
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }

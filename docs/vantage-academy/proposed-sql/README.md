@@ -30,5 +30,7 @@ These files are **not** active migrations.
 | `003-academy-atomic-draft-course-recovery.sql` | Non-destructive revoke; drop only if unused |
 | `003-academy-atomic-draft-course-recovery.md` | Recovery plan for the incremental RPC |
 | `003-chauffeur-foundation-draft-payload.json` | Unpublished 12-module Foundation payload. Not executed |
+| `004-academy-media-library.sql` | Phase 2C.2 proposed private bucket, metadata columns and Storage policies. Not applied |
+| `004-academy-media-library-preflight.sql` | Read-only checks before a later approved media apply |
 
 The complete shareable review copy is `PHASE-2A-COMPLETE-REVIEW.sql`. It is still proposed SQL, not an active migration.

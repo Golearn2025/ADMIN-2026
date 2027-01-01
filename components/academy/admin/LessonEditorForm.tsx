@@ -28,7 +28,7 @@ import type {
 } from "@/lib/academy/domain";
 import { seedContentForTemplate } from "@/lib/academy/content/lesson-seeds";
 import { isImplementedLessonTemplate, LESSON_TEMPLATES, type LessonTemplateId } from "@/lib/academy/templates";
-import { AcademyPhoto, ACADEMY_PRESENTATION } from "@/components/academy/admin/AcademyMedia";
+import { AcademyMediaField } from "@/components/academy/admin/AcademyMediaField";
 import { TEMPLATE_GALLERY_TITLES } from "@/components/academy/admin/TemplateCardPreview";
 
 const EMPTY_PRACTICE: PracticeDefinition = {
@@ -74,6 +74,10 @@ export function LessonEditorForm({
   const [template, setTemplate] = useState("text");
   const [minutes, setMinutes] = useState(2);
   const [mediaId, setMediaId] = useState("");
+  const [mediaSrc, setMediaSrc] = useState<string | null>(null);
+  const [mediaAlt, setMediaAlt] = useState("");
+  const [mediaPosition, setMediaPosition] = useState("50% 40%");
+  const [mediaDurable, setMediaDurable] = useState(true);
   const [statement, setStatement] = useState("");
   const [body, setBody] = useState("");
   const [instructions, setInstructions] = useState<InstructionBlock[]>([]);
@@ -93,6 +97,10 @@ export function LessonEditorForm({
     setTemplate(view.lesson.template);
     setMinutes(view.lesson.minutes);
     setMediaId(view.lesson.mediaId ?? "");
+    setMediaSrc(view.lesson.media?.src ?? null);
+    setMediaAlt(view.lesson.media?.alt ?? "");
+    setMediaPosition(view.lesson.media?.objectPosition ?? "50% 40%");
+    setMediaDurable(!view.lesson.mediaId || view.mediaLibrary.some((item) => item.id === view.lesson.mediaId));
     setStatement(view.lesson.content.statement ?? "");
     setBody(view.lesson.content.body ?? "");
     setInstructions(view.lesson.content.instructions ?? []);
@@ -207,6 +215,16 @@ export function LessonEditorForm({
     setSaving(true);
     setError(null);
     setFieldErrors([]);
+    if (mediaId && !mediaDurable) {
+      setSaving(false);
+      setError("Choose a stored Academy photograph before saving. Presentation and local uploads stay preview-only until private Storage is approved.");
+      return;
+    }
+    if (template === "image" && !mediaId) {
+      setSaving(false);
+      setError("An image lesson needs a photograph.");
+      return;
+    }
     const payload = {
       title,
       template,
@@ -315,25 +333,23 @@ export function LessonEditorForm({
             <Label htmlFor="lesson-title">Lesson title</Label>
             <Input id="lesson-title" value={title} disabled={disabled} onChange={(event) => setTitle(event.target.value)} />
           </div>
-          {variant === "studio" ? (
-            <div className="space-y-2">
-              <Label>Cover image</Label>
-              <div className="academy-cover-frame">
-                {data.lesson.media?.src ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={data.lesson.media.src} alt={data.lesson.media.alt} />
-                ) : (
-                  <AcademyPhoto {...ACADEMY_PRESENTATION.foundation} />
-                )}
-                <span className="academy-cover-replace academy-ghost-btn">Replace</span>
-              </div>
-              <p className="academy-studio-muted text-sm">
-                {data.mediaLibrary.length === 0
-                  ? "The Academy media library is empty. Presentation photography is shown until a stored photograph is attached."
-                  : "Choose a stored photograph below."}
-              </p>
-            </div>
-          ) : null}
+          <AcademyMediaField
+            label={template === "image" ? "Lesson photograph" : "Optional photograph"}
+            mediaId={mediaId}
+            src={mediaSrc}
+            alt={mediaAlt}
+            objectPosition={mediaPosition}
+            durable={mediaDurable}
+            disabled={disabled || locked}
+            required={template === "image"}
+            onChange={(next) => {
+              setMediaId(next.mediaId);
+              setMediaSrc(next.src);
+              setMediaAlt(next.alt);
+              setMediaPosition(next.objectPosition);
+              setMediaDurable(next.durable);
+            }}
+          />
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="template">Template</Label>
@@ -367,23 +383,6 @@ export function LessonEditorForm({
             <p className="academy-studio-muted text-sm">This template is locked until assessment and certificate rules are approved.</p>
           ) : (
             <>
-              <div className="space-y-2">
-                <Label htmlFor="media">Optional photograph</Label>
-                <select
-                  id="media"
-                  className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
-                  value={mediaId}
-                  disabled={disabled}
-                  onChange={(event) => setMediaId(event.target.value)}
-                >
-                  <option value="">No photograph</option>
-                  {(data.mediaLibrary ?? []).map((media) => (
-                    <option key={media.id} value={media.id}>
-                      {media.alt}
-                    </option>
-                  ))}
-                </select>
-              </div>
               <div className="space-y-2">
                 <Label htmlFor="statement">Statement</Label>
                 <Input id="statement" value={statement} disabled={disabled} onChange={(event) => setStatement(event.target.value)} />

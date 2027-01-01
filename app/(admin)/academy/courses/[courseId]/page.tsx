@@ -8,6 +8,7 @@ import { LessonEditorForm } from "@/components/academy/admin/LessonEditorForm";
 import { useAcademyStudioChrome } from "@/components/academy/admin/AcademyStudioChrome";
 import { AcademyDevicePreview, type AcademyPreviewDevice } from "@/components/academy/admin/AcademyDevicePreview";
 import { AcademyPhoto, ACADEMY_PRESENTATION } from "@/components/academy/admin/AcademyMedia";
+import { AcademyMediaField } from "@/components/academy/admin/AcademyMediaField";
 import { AcademyCoursePlayer } from "@/components/academy/chauffeur";
 import { apiFetch } from "@/lib/api/apiClient";
 import type { CourseBuilderView, PlayerCourseView } from "@/lib/academy/contracts";
@@ -38,6 +39,12 @@ function CourseStudioInner() {
     language: "en-GB",
     coverMediaId: "",
   });
+  const [coverPreview, setCoverPreview] = useState({
+    src: null as string | null,
+    alt: "",
+    objectPosition: "50% 40%",
+    durable: true,
+  });
   const [moduleTitle, setModuleTitle] = useState("");
   const [addingModule, setAddingModule] = useState(false);
   const draftModuleId = search.get("moduleId") ?? "";
@@ -56,6 +63,12 @@ function CourseStudioInner() {
       required: body.course.required,
       language: body.course.language,
       coverMediaId: body.course.coverMediaId ?? "",
+    });
+    setCoverPreview({
+      src: body.course.cover?.src ?? null,
+      alt: body.course.cover?.alt ?? "",
+      objectPosition: body.course.cover?.objectPosition ?? "50% 40%",
+      durable: !body.course.coverMediaId || body.mediaLibrary.some((item) => item.id === body.course.coverMediaId),
     });
     setOpenModules((current) => {
       if (Object.keys(current).length) return current;
@@ -88,6 +101,11 @@ function CourseStudioInner() {
   const saveCourse = useCallback(async () => {
     setSaving(true);
     setError(null);
+    if (form.coverMediaId && !coverPreview.durable) {
+      setSaving(false);
+      setError("The selected cover can be previewed here. Saving a hosted cover waits for private Storage approval.");
+      return;
+    }
     const response = await apiFetch(`/api/admin/academy/courses/${params.courseId}`, {
       method: "PATCH",
       body: JSON.stringify({ ...form, coverMediaId: form.coverMediaId || null }),
@@ -100,7 +118,7 @@ function CourseStudioInner() {
     }
     applyBuilder(body);
     setSaved(true);
-  }, [applyBuilder, form, params.courseId]);
+  }, [applyBuilder, coverPreview.durable, form, params.courseId]);
   const saveCourseRef = useRef(saveCourse);
   saveCourseRef.current = saveCourse;
 
@@ -166,6 +184,27 @@ function CourseStudioInner() {
           <input className="h-10 rounded-md border px-3 text-sm" value={form.title} onChange={(event) => { setForm({ ...form, title: event.target.value }); setSaved(false); }} />
           <input className="h-10 rounded-md border px-3 text-sm" value={form.category} onChange={(event) => { setForm({ ...form, category: event.target.value }); setSaved(false); }} />
           <textarea className="min-h-20 rounded-md border px-3 py-2 text-sm md:col-span-2" value={form.description} onChange={(event) => { setForm({ ...form, description: event.target.value }); setSaved(false); }} />
+          <div className="md:col-span-2">
+            <AcademyMediaField
+              label="Course cover"
+              mediaId={form.coverMediaId}
+              src={coverPreview.src}
+              alt={coverPreview.alt}
+              objectPosition={coverPreview.objectPosition}
+              durable={coverPreview.durable}
+              disabled={!data.canEdit}
+              onChange={(next) => {
+                setForm((current) => ({ ...current, coverMediaId: next.mediaId }));
+                setCoverPreview({
+                  src: next.src,
+                  alt: next.alt,
+                  objectPosition: next.objectPosition,
+                  durable: next.durable,
+                });
+                setSaved(false);
+              }}
+            />
+          </div>
         </div>
       ) : null}
       <div className="academy-studio-workspace">

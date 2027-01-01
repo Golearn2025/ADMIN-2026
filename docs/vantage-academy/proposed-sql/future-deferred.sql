@@ -44,5 +44,6 @@
 -- academy_subscription_events
 
 -- Production media
+-- See 004-academy-media-library.sql. Review only. Do not apply from this file.
 -- private Academy storage bucket with signed URLs
 -- do not reuse public driver-documents, vehicle-documents or driver-profile-photos

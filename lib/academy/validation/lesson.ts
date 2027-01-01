@@ -294,6 +294,9 @@ export function validateLessonWrite(input: LessonWriteInput, current?: ValidLess
     if ((templateRaw === "text" || templateRaw === "image") && !statement && !body) {
       errors.push({ field: "body", message: "This lesson needs a statement or supporting text." });
     }
+    if (templateRaw === "image" && !mediaId) {
+      errors.push({ field: "mediaId", message: "An image lesson needs a photograph." });
+    }
     if (templateRaw === "do_dont") {
       if (!comparison || comparison.doItems.length === 0 || comparison.dontItems.length === 0) {
         errors.push({ field: "comparison", message: "Add at least one correct example and one incorrect example." });

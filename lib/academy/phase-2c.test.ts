@@ -45,6 +45,15 @@ describe("Academy Phase 2C presentation contracts", () => {
     assert.equal(source.includes("template="), true);
     assert.equal(studio.includes("LessonEditorForm"), true);
     assert.equal(studio.includes("draft={{"), true);
+    assert.equal(studio.includes("AcademyMediaField"), true);
+  });
+
+  it("adds a Media Library page without writing Foundation content", () => {
+    const media = readFileSync(resolve("app/(admin)/academy/media/page.tsx"), "utf8");
+    const nav = readFileSync(resolve("components/academy/admin/AcademySubnav.tsx"), "utf8");
+    assert.equal(media.includes("Media Library"), true);
+    assert.equal(nav.includes("/academy/media"), true);
+    assert.equal(media.includes("createLesson"), false);
   });
 
   it("does not write progress during learner preview", () => {

@@ -20,6 +20,7 @@ export type MediaView = {
   src: string | null;
   webpSrc: string | null;
   missing: boolean;
+  objectPosition?: string;
 };
 
 export type CourseListItem = {
