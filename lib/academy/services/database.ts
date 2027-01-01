@@ -1022,8 +1022,17 @@ export async function dbStartRecertification(
   const { snapshot } = await loadSnapshot(organizationId, actorUserId);
   const course = requireOwnedCourse(snapshot, courseId, organizationId);
   const version = currentPublishedVersion(snapshot, course);
+  const linkedLearner = driverId
+    ? (snapshot.learners ?? []).find((item) => item.linkedDriverId === driverId)
+    : undefined;
   const previous = snapshot.enrolments
-    .filter((item) => item.courseId === course.id && ((driverId && item.driverId === driverId) || (learnerId && item.learnerId === learnerId)))
+    .filter(
+      (item) =>
+        item.courseId === course.id &&
+        ((driverId && item.driverId === driverId) ||
+          (learnerId && item.learnerId === learnerId) ||
+          (linkedLearner != null && item.learnerId === linkedLearner.id))
+    )
     .sort((a, b) => (b.cycleNumber ?? 1) - (a.cycleNumber ?? 1))[0];
   if (!previous) throw new AcademyServiceError("Recertification requires a previous enrolment.", 409);
   if (previous.status === "invited" || previous.status === "active") {

@@ -277,11 +277,16 @@ export function startRecertification(
   if (!course?.currentPublishedVersionId) {
     throw new AcademyServiceError("Recertification requires a published course version.", 409);
   }
+  const linkedLearner = driverId
+    ? (snapshot.learners ?? []).find((item) => item.linkedDriverId === driverId)
+    : undefined;
   const previous = snapshot.enrolments
     .filter(
       (item) =>
         item.courseId === courseId &&
-        ((driverId && item.driverId === driverId) || (learnerId && item.learnerId === learnerId))
+        ((driverId && item.driverId === driverId) ||
+          (learnerId && item.learnerId === learnerId) ||
+          (linkedLearner != null && item.learnerId === linkedLearner.id))
     )
     .sort((a, b) => (b.cycleNumber ?? 1) - (a.cycleNumber ?? 1))[0];
   if (!previous) throw new AcademyServiceError("Recertification requires a previous enrolment.", 409);
