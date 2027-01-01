@@ -22,6 +22,7 @@ export type UnifiedEligibilityInput = {
   invalidFailure?: boolean;
   restrictionReasons: string[];
   photographsReady?: boolean;
+  commercialStandardsReady?: boolean;
 };
 
 export type UnifiedEligibilityDecision = {
@@ -60,7 +61,12 @@ export function decideUnifiedEligibility(input: UnifiedEligibilityInput): Unifie
   if (!accountReady) {
     jobEligibility = "Not Eligible";
     if (!reasons.length) reasons.push(`Account status is ${accountStatus}.`);
-  } else if (input.currentlyCompliant && input.photographsReady !== false && !input.pendingReview) {
+  } else if (
+    input.currentlyCompliant &&
+    input.photographsReady !== false &&
+    input.commercialStandardsReady !== false &&
+    !input.pendingReview
+  ) {
     jobEligibility = "Ready";
   } else {
     jobEligibility = "Restricted";

@@ -27,6 +27,7 @@ export type WorkQueueListRow = Pick<
   | "nextAction"
   | "activationDistance"
   | "restrictionReasons"
+  | "restrictionReasonCodes"
   | "jobEligibility"
   | "complianceStatus"
   | "accountStatus"
@@ -100,6 +101,8 @@ export function toWorkQueueListRow(row: DriverFleetStatus): WorkQueueListRow {
     nextAction: row.nextAction,
     activationDistance: row.activationDistance,
     restrictionReasons: row.restrictionReasons,
+    restrictionReasonCodes: row.restrictionReasonCodes,
+    primaryReasonCode: row.restrictionReasonCodes?.[0] || null,
     jobEligibility: row.jobEligibility,
     complianceStatus: row.complianceStatus,
     accountStatus: row.accountStatus,

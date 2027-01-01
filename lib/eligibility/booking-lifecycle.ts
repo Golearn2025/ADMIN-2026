@@ -1,3 +1,5 @@
+import { classifyBlocker } from "@/lib/eligibility/blocker-catalog";
+
 export type BookingTripPhase = "pre_accept" | "pre_pickup" | "passenger_onboard" | "completed";
 
 export type BookingEligibilityDecision = {
@@ -22,13 +24,15 @@ export function bookingTripPhase(status: string | null | undefined): BookingTrip
 }
 
 export function isLegalJobBlocker(reason: { code?: string; severity?: string; message?: string }) {
-  const code = String(reason.code || "").toUpperCase();
-  const message = String(reason.message || "").toLowerCase();
-  if (code.includes("PHOTO") || message.includes("photograph") || message.includes("profile photo")) return false;
-  if (code.includes("ASSESSMENT") || message.includes("assessment")) return false;
-  if (message.includes("official driving licence")) return false;
-  if (reason.severity === "info") return false;
-  return true;
+  return classifyBlocker(reason.code).category === "LEGAL";
+}
+
+export function isCommercialJobBlocker(reason: { code?: string; severity?: string; message?: string }) {
+  return classifyBlocker(reason.code).category === "COMMERCIAL";
+}
+
+export function reasonBlocksPickup(reason: { code?: string; severity?: string; message?: string }) {
+  return classifyBlocker(reason.code).blocksPickup;
 }
 
 export function decideBookingEligibilitySafety(input: {
@@ -51,7 +55,7 @@ export function decideBookingEligibilitySafety(input: {
     };
   }
   if (phase === "pre_pickup") {
-    if (input.legalBlocker) {
+    if (input.legalBlocker || !input.jobEligible) {
       return {
         allowOffer: false,
         allowAccept: false,
@@ -59,17 +63,32 @@ export function decideBookingEligibilitySafety(input: {
         allowStatusUpdate: false,
         escalateDispatch: true,
         openIncident: true,
-        blockReason: "A legal blocker prevents starting a non-compliant trip.",
+        blockReason: input.legalBlocker
+          ? "A legal blocker prevents starting a non-compliant trip."
+          : input.commercialBlocker
+            ? "A commercial standard is not met before pickup."
+            : "Driver is not eligible to start this job.",
+      };
+    }
+    if (input.commercialBlocker) {
+      return {
+        allowOffer: false,
+        allowAccept: false,
+        allowStart: false,
+        allowStatusUpdate: false,
+        escalateDispatch: true,
+        openIncident: true,
+        blockReason: "A commercial standard is not met before pickup.",
       };
     }
     return {
       allowOffer: false,
       allowAccept: false,
-      allowStart: !input.commercialBlocker,
+      allowStart: true,
       allowStatusUpdate: true,
-      escalateDispatch: input.commercialBlocker,
-      openIncident: input.commercialBlocker,
-      blockReason: input.commercialBlocker ? "A commercial standard is not met before pickup." : null,
+      escalateDispatch: false,
+      openIncident: false,
+      blockReason: null,
     };
   }
   if (phase === "passenger_onboard") {

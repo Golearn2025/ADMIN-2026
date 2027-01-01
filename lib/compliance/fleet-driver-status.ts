@@ -1,5 +1,6 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { londonToday } from "@/lib/compliance/mot-due";
+import { isAcceptedVehicleYear } from "@/lib/vehicles/year-policy";
 import { evaluateOperationalCompliance, type OperationalDocument } from "@/lib/compliance/operational-engine";
 import { evaluateAutoApproval, type AutoApprovalContext } from "@/lib/document-intelligence/auto-approval-evaluator";
 import { looksUnreadable, normalizeDateValue, normaliseComparable } from "@/lib/document-intelligence/normalize";
@@ -38,8 +39,10 @@ import {
   compareWorkQueueRows,
   officialVerificationOnlyReady,
   pickPrimaryProblemDocument,
+  prioritizeRestrictionPairs,
   prioritizeRestrictionReasons,
 } from "@/lib/compliance/work-queue";
+import { classifyBlocker } from "@/lib/eligibility/blocker-catalog";
 import { buildDocumentSummary } from "@/lib/features/drivers/fleet-table";
 import type { ShadowException } from "@/lib/document-intelligence/shadow/types";
 import type { StructuredFields } from "@/lib/document-intelligence/types";
@@ -100,6 +103,7 @@ export type DriverFleetStatus = {
   restrictedLive: boolean;
   restrictedIfEnforced: boolean;
   restrictionReasons: string[];
+  restrictionReasonCodes?: string[];
   liveRestrictionReasons: string[];
   nextAction: string;
   activationDistance: number;
@@ -547,6 +551,18 @@ function sqlRestrictionMessages(value: unknown): string[] {
     .filter(Boolean);
 }
 
+function sqlRestrictionCodes(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .map((item) => {
+      if (item && typeof item === "object" && "code" in item) {
+        return String((item as { code?: unknown }).code || "").trim();
+      }
+      return "";
+    })
+    .filter(Boolean);
+}
+
 async function loadSqlFleetEligibility(): Promise<Map<string, SqlFleetRow> | null> {
   const supabase = createAdminClient();
   if (!supabase) return null;
@@ -758,7 +774,10 @@ async function computeFleetDriverStatuses(scopeDriverId?: string): Promise<Drive
       today,
     });
 
-    const eligibleVehicle = evaluated.vehicles.find((item) => item.compliant);
+    const eligibleVehicle =
+      evaluated.vehicles.find(
+        (item) => item.compliant && !item.reasons.some((reason) => reason.code === "vehicle_year_policy")
+      ) || evaluated.vehicles.find((item) => item.compliant);
     const vehicle =
       driverVehicles.find((item) => String(item.id) === eligibleVehicle?.vehicleId) || driverVehicles[0] || null;
     const vdocs = vehicle ? scopedVehicleDocs.filter((row) => String(row.vehicle_id) === String(vehicle.id)) : [];
@@ -926,26 +945,38 @@ async function computeFleetDriverStatuses(scopeDriverId?: string): Promise<Drive
     const live = complianceByDriver.get(driverId);
     const liveCanReceiveJobs = live?.can_receive_jobs === true;
     const accountApproved = driver.is_approved === true && String(driver.status) === "approved" && driver.is_active === true;
-    const restrictionReasons: string[] = [];
+    const restrictionPairs: Array<{ code: string; message: string }> = [];
     if (!accountApproved) {
-      restrictionReasons.push("Driver account is not approved and active.");
+      restrictionPairs.push({
+        code: "DRIVER_NOT_APPROVED",
+        message: "Driver account is not approved and active.",
+      });
     }
     for (const reason of evaluated.reasons) {
       if (reason.legal || reason.scope === "driver" || reason.scope === "vehicle") {
-        restrictionReasons.push(reason.message);
+        restrictionPairs.push({ code: reason.code, message: reason.message });
       }
     }
     if (needsOfficialVerification) {
-      restrictionReasons.push("Official driving licence verification is outstanding.");
+      restrictionPairs.push({
+        code: "official_licence_verification_outstanding",
+        message: "Official driving licence verification is outstanding.",
+      });
     }
     if (missingPhotoSlots.length) {
-      restrictionReasons.push(`Missing photographs: ${missingPhotoSlots.join(", ")}.`);
+      restrictionPairs.push({
+        code: `${missingPhotoSlots[0]}_missing`,
+        message: `Missing photographs: ${missingPhotoSlots.join(", ")}.`,
+      });
     }
     if (pendingPhotos.length) {
-      restrictionReasons.push("Photographs are pending administrator approval.");
+      restrictionPairs.push({
+        code: "VEHICLE_PHOTOS_UNAPPROVED",
+        message: "Photographs are pending administrator approval.",
+      });
     }
     for (const reason of evaluated.reasons) {
-      if (reason.scope === "activation") restrictionReasons.push(reason.message);
+      if (reason.scope === "activation") restrictionPairs.push({ code: reason.code, message: reason.message });
     }
 
     const classificationReviewDocs = [...docsForDriver, ...vdocs].filter((doc) => {
@@ -969,13 +1000,27 @@ async function computeFleetDriverStatuses(scopeDriverId?: string): Promise<Drive
       if (contradicted) continue;
       const label = String(doc.document_type || "document").replace(/_/g, " ");
       const reason = `${label} classification needs administrator review.`;
-      if (!restrictionReasons.some((item) => item.toLowerCase().includes(label) && item.toLowerCase().includes("classification"))) {
-        restrictionReasons.push(reason);
+      if (!restrictionPairs.some((item) => item.code === "classification_needs_review" && item.message === reason)) {
+        restrictionPairs.push({ code: "classification_needs_review", message: reason });
       }
     }
     if (needsAdminIntervention) {
-      restrictionReasons.push("Administrator review is required.");
+      restrictionPairs.push({
+        code: "administrator_review_required",
+        message: "Administrator review is required.",
+      });
     }
+    const uniquePairs: Array<{ code: string; message: string }> = [];
+    const seenPairs = new Set<string>();
+    for (const pair of restrictionPairs) {
+      const key = `${pair.code}|${pair.message}`;
+      if (seenPairs.has(key)) continue;
+      seenPairs.add(key);
+      uniquePairs.push(pair);
+    }
+    const orderedPairs = prioritizeRestrictionPairs(uniquePairs);
+    const restrictionReasons = orderedPairs.map((item) => item.message);
+    const restrictionReasonCodes = orderedPairs.map((item) => item.code);
 
     const remainingPhotoItems = pendingPhotos.length + missingPhotoSlots.length;
     const remainingDriverItems = legalUploadReasons.length;
@@ -1055,6 +1100,15 @@ async function computeFleetDriverStatuses(scopeDriverId?: string): Promise<Drive
       const extraction = String(fieldsOf(layers.get(String(doc.id))?.ocr_extracted)._extraction_status || "").toUpperCase();
       return extraction === "FAILED" || extraction === "ERROR" || extraction === "OCR_FAILED";
     });
+    const photographsReady =
+      String(driver.profile_photo_status || "") === "approved" && photosApproved && driverVehicles.length > 0;
+    const vehicleYearAccepted =
+      vehicle?.year == null ? driverVehicles.length === 0 : isAcceptedVehicleYear(Number(vehicle.year), new Date(`${today}T12:00:00Z`));
+    const commercialReady = commercialStandardsReady({
+      photographsReady,
+      profilePhotoApproved: String(driver.profile_photo_status || "") === "approved",
+      vehicleYearAccepted,
+    });
     const unified = decideUnifiedEligibility({
       accountStatus: getDriverAccountStatus({
         status: String(driver.status || ""),
@@ -1068,14 +1122,8 @@ async function computeFleetDriverStatuses(scopeDriverId?: string): Promise<Drive
       pendingReview,
       invalidFailure,
       restrictionReasons,
-      photographsReady:
-        String(driver.profile_photo_status || "") === "approved" && photosApproved && driverVehicles.length > 0,
-    });
-    const photographsReady =
-      String(driver.profile_photo_status || "") === "approved" && photosApproved && driverVehicles.length > 0;
-    const commercialReady = commercialStandardsReady({
       photographsReady,
-      profilePhotoApproved: String(driver.profile_photo_status || "") === "approved",
+      commercialStandardsReady: commercialReady,
     });
     const lifecycleCategory = classifyDriverLifecycle({
       status: text(driver.status),
@@ -1098,6 +1146,7 @@ async function computeFleetDriverStatuses(scopeDriverId?: string): Promise<Drive
     });
     const attention = needsAttentionReasons({
       restrictionReasons,
+      restrictionReasonCodes,
       remainingOfficialItems,
       internalRemediationOpen: evaluated.internalRemediationOpen,
       remainingAdminItems,
@@ -1156,14 +1205,15 @@ async function computeFleetDriverStatuses(scopeDriverId?: string): Promise<Drive
       needsDriverUpload,
       restrictedLive: !liveCanReceiveJobs,
       restrictedIfEnforced: !evaluated.jobEligibleIfEnforced,
-      restrictionReasons: prioritizeRestrictionReasons([...new Set(restrictionReasons)]),
+      restrictionReasons,
+      restrictionReasonCodes,
       primaryProblemDocumentId: pickPrimaryProblemDocument({
-        reasons: prioritizeRestrictionReasons([...new Set(restrictionReasons)]),
+        reasons: restrictionReasons,
         driverDocs: docsForDriver,
         vehicleDocs: vdocs,
       }).documentId,
       primaryProblemDocumentType: pickPrimaryProblemDocument({
-        reasons: prioritizeRestrictionReasons([...new Set(restrictionReasons)]),
+        reasons: restrictionReasons,
         driverDocs: docsForDriver,
         vehicleDocs: vdocs,
       }).documentType,
@@ -1238,8 +1288,8 @@ async function computeFleetDriverStatuses(scopeDriverId?: string): Promise<Drive
       }),
       eligibilitySource: "admin-typescript",
       lifecycleCategory,
-      remainingOperationalBlockers: operationalBlockerCount(restrictionReasons),
-      nonBlockingProblemCount: Math.max(0, remainingActions - operationalBlockerCount(restrictionReasons)),
+      remainingOperationalBlockers: operationalBlockerCount(restrictionReasons, restrictionReasonCodes),
+      nonBlockingProblemCount: Math.max(0, remainingActions - operationalBlockerCount(restrictionReasons, restrictionReasonCodes)),
       needsAttention: attention.length > 0,
       needsAttentionReasons: attention,
       defaultDailyQueue: isDailyAdminDecision({ lifecycleCategory, actionOwner: owner }),
@@ -1271,6 +1321,7 @@ async function computeFleetDriverStatuses(scopeDriverId?: string): Promise<Drive
   const overlaid = statuses.map((row) => {
     const sql = sqlFleet?.get(row.driverId);
     const sqlReasons = sqlRestrictionMessages(sql?.restriction_reasons);
+    const sqlCodes = sqlRestrictionCodes(sql?.restriction_reasons);
     const overlayAccount = sql?.account_status || row.accountStatus;
     const overlayEligibility = sql?.job_eligibility || row.jobEligibility;
     const next = sql
@@ -1297,23 +1348,29 @@ async function computeFleetDriverStatuses(scopeDriverId?: string): Promise<Drive
             jobEligibility: overlayEligibility,
           }),
           eligibilitySource: "admin_fleet_eligibility_v1" as const,
-          restrictionReasons: prioritizeRestrictionReasons([
-            ...new Set([
-              ...sqlReasons,
-              ...row.restrictionReasons.filter((reason) => {
-                const text = reason.toLowerCase();
-                return (
-                  text.includes("photograph") ||
-                  text.includes("photo") ||
-                  text.includes("official driving") ||
-                  text.includes("administrator review") ||
-                  text.includes("classification needs") ||
-                  text.includes("assessment") ||
-                  text.includes("profile")
-                );
-              }),
-            ]),
-          ]),
+          restrictionReasons: (() => {
+            const keptTs = (row.restrictionReasonCodes || [])
+              .map((code, index) => ({ code, message: row.restrictionReasons[index] || classifyBlocker(code).recommendedAction }))
+              .filter((pair) => {
+                const category = classifyBlocker(pair.code).category;
+                return category === "COMMERCIAL" || category === "INTERNAL" || category === "INFORMATIONAL" || pair.code === "classification_needs_review" || pair.code === "administrator_review_required";
+              });
+            const sqlPairs = sqlCodes.map((code, index) => ({
+              code,
+              message: sqlReasons[index] || classifyBlocker(code).recommendedAction,
+            }));
+            const merged = prioritizeRestrictionPairs([...sqlPairs, ...keptTs]);
+            return merged.map((pair) => pair.message);
+          })(),
+          restrictionReasonCodes: (() => {
+            const keptTs = (row.restrictionReasonCodes || []).filter((code) => {
+              const category = classifyBlocker(code).category;
+              return category === "COMMERCIAL" || category === "INTERNAL" || category === "INFORMATIONAL" || code === "classification_needs_review" || code === "administrator_review_required";
+            });
+            return prioritizeRestrictionPairs(
+              [...sqlCodes.map((code) => ({ code, message: code })), ...keptTs.map((code) => ({ code, message: code }))]
+            ).map((pair) => pair.code);
+          })(),
         }
       : row;
     const overlayVehicleDocs = row.vehicleId
@@ -1338,7 +1395,7 @@ async function computeFleetDriverStatuses(scopeDriverId?: string): Promise<Drive
       remainingDriverItems: next.remainingDriverItems,
       remainingPhotoItems: next.remainingPhotoItems,
     });
-    const remainingOperationalBlockers = operationalBlockerCount(next.restrictionReasons);
+    const remainingOperationalBlockers = operationalBlockerCount(next.restrictionReasons, next.restrictionReasonCodes);
     const owner = attentionActionOwner({
       lifecycleCategory: next.lifecycleCategory,
       needsAdminIntervention: next.needsAdminIntervention,
@@ -1354,6 +1411,7 @@ async function computeFleetDriverStatuses(scopeDriverId?: string): Promise<Drive
     });
     const attention = needsAttentionReasons({
       restrictionReasons: next.restrictionReasons,
+      restrictionReasonCodes: next.restrictionReasonCodes,
       remainingOfficialItems: next.remainingOfficialItems,
       internalRemediationOpen: next.internalRemediationOpen,
       remainingAdminItems: next.remainingAdminItems,

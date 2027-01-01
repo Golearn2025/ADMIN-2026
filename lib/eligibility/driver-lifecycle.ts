@@ -1,6 +1,7 @@
 import type { DriverAccountStatus } from "@/lib/features/drivers/account-status";
 import { getDriverAccountStatus } from "@/lib/features/drivers/account-status";
 import type { JobEligibilityLabel } from "@/lib/eligibility/unified-decision";
+import { classifyBlocker } from "@/lib/eligibility/blocker-catalog";
 
 export type DriverLifecycleCategory =
   | "active_ready"
@@ -66,35 +67,23 @@ export function accountStatusFromLifecycle(category: DriverLifecycleCategory): D
   return "incomplete";
 }
 
-export function operationalBlockerCount(reasons: string[] | undefined): number {
-  return (reasons || []).filter((reason) => {
-    const text = reason.toLowerCase();
-    if (text.includes("official driving licence")) return false;
-    if (text.includes("assessment")) return false;
-    if (text.includes("currently not required")) return false;
-    if (text.includes("remains in the audit")) return false;
-    if (text.includes("administrator review is required")) return false;
-    if (text.includes("account is not approved")) return false;
-    if (text.includes("profile is incomplete")) return false;
-    if (text.includes("internal onboarding")) return false;
-    return true;
+export function operationalBlockerCount(reasons: string[] | undefined, codes?: string[] | undefined): number {
+  const source = codes && codes.length ? codes : reasons || [];
+  return source.filter((value) => {
+    const classified = classifyBlocker(value);
+    if (classified.category === "INFORMATIONAL" || classified.category === "INTERNAL") return false;
+    return classified.blocksReady;
   }).length;
 }
 
-function isInternalFollowUpReason(reason: string) {
-  const text = reason.toLowerCase();
-  return (
-    text.includes("assessment") ||
-    text.includes("official driving licence") ||
-    text.includes("currently not required") ||
-    text.includes("audit trail") ||
-    text.includes("profile is incomplete") ||
-    text.includes("internal onboarding")
-  );
+function isInternalFollowUpCode(code: string) {
+  const classified = classifyBlocker(code);
+  return classified.category === "INFORMATIONAL" || classified.category === "INTERNAL";
 }
 
 export function needsAttentionReasons(input: {
   restrictionReasons?: string[];
+  restrictionReasonCodes?: string[];
   remainingOfficialItems?: number;
   internalRemediationOpen?: boolean;
   remainingAdminItems?: number;
@@ -103,9 +92,17 @@ export function needsAttentionReasons(input: {
   actionOwner?: AttentionActionOwner;
 }): string[] {
   const reasons: string[] = [];
-  for (const reason of input.restrictionReasons || []) {
-    if (isInternalFollowUpReason(reason)) continue;
-    reasons.push(reason);
+  const codes = input.restrictionReasonCodes || [];
+  const messages = input.restrictionReasons || [];
+  if (codes.length) {
+    codes.forEach((code, index) => {
+      if (isInternalFollowUpCode(code)) return;
+      reasons.push(messages[index] || classifyBlocker(code).recommendedAction);
+    });
+  } else {
+    for (const reason of messages) {
+      reasons.push(reason);
+    }
   }
   if ((input.remainingAdminItems || 0) > 0) reasons.push("Administrator review is still required.");
   if ((input.remainingDriverItems || 0) > 0) reasons.push("Driver action is still required.");

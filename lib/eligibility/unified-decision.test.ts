@@ -92,6 +92,22 @@ test("missing MOT dates require review and do not count as an invalid document",
   assert.equal(decision.jobEligibility, "Restricted");
 });
 
+test("Ready also requires commercial standards including vehicle year policy", () => {
+  const decision = decideUnifiedEligibility({
+    accountStatus: "approved",
+    isActive: true,
+    isApproved: true,
+    currentlyCompliant: true,
+    activationReady: false,
+    pendingReview: false,
+    photographsReady: true,
+    commercialStandardsReady: false,
+    restrictionReasons: ["Vehicle year is outside the accepted age policy."],
+  });
+  assert.equal(decision.jobEligibility, "Restricted");
+  assert.equal(decision.complianceStatus, "Compliant");
+});
+
 test("Ready also requires approved mandatory photographs", () => {
   const decision = decideUnifiedEligibility({
     accountStatus: "approved",

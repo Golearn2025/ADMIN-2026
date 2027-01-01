@@ -1,3 +1,5 @@
+import { classifyBlocker, listKnownBlockerCodes } from "@/lib/eligibility/blocker-catalog";
+
 export type WorkQueueHrefRow = {
   driverId: string;
   vehicleId?: string | null;
@@ -47,6 +49,49 @@ export type ProblemMapping = {
 };
 
 export function mapProblemToDocument(reason: string): Omit<ProblemMapping, "documentId"> {
+  const knownCode = listKnownBlockerCodes().some((code) => code.toLowerCase() === reason.trim().toLowerCase());
+  if (knownCode) {
+    const code = classifyBlocker(reason).code.toLowerCase();
+    if (code.includes("authority")) {
+      return { documentType: "pco_licence", field: "issuing_authority", compareDocumentTypes: ["pco_licence", "phv_licence"], mapped: true };
+    }
+    if (code.includes("mot_needs_date") || code.includes("first_registration")) {
+      return { documentType: "v5c_logbook", field: "first_registration_date", compareDocumentTypes: ["v5c_logbook"], mapped: true };
+    }
+    if (code.includes("mot_needs_rule") || code.includes("grant")) {
+      return { documentType: "phv_licence", field: "grant_date", compareDocumentTypes: ["phv_licence", "mot_certificate"], mapped: true };
+    }
+    if (code.includes("hire_and_reward")) {
+      return { documentType: "insurance_certificate", field: "permitted_use", compareDocumentTypes: ["insurance_certificate"], mapped: true };
+    }
+    if (code.includes("insurance")) {
+      return { documentType: "insurance_certificate", field: code.includes("expir") ? "expiry_date" : null, compareDocumentTypes: ["insurance_certificate"], mapped: true };
+    }
+    if (code.includes("profile_photo")) {
+      return { documentType: "profile_photo", field: null, compareDocumentTypes: ["profile_photo", "driving_licence", "pco_licence"], mapped: true };
+    }
+    if (code.includes("mot")) {
+      return { documentType: "mot_certificate", field: code.includes("expir") || code.includes("overdue") ? "expiry_date" : "test_date", compareDocumentTypes: ["mot_certificate"], mapped: true };
+    }
+    if (code.includes("driving_licence")) {
+      return { documentType: "driving_licence", field: code.includes("expir") ? "expiry_date" : null, compareDocumentTypes: ["driving_licence"], mapped: true };
+    }
+    if (code.includes("pco_licence")) {
+      return { documentType: "pco_licence", field: code.includes("expir") ? "expiry_date" : null, compareDocumentTypes: ["pco_licence"], mapped: true };
+    }
+    if (code.includes("phv_licence")) {
+      return { documentType: "phv_licence", field: code.includes("expir") ? "expiry_date" : null, compareDocumentTypes: ["phv_licence"], mapped: true };
+    }
+    if (code.includes("v5c")) {
+      return { documentType: "v5c_logbook", field: null, compareDocumentTypes: ["v5c_logbook"], mapped: true };
+    }
+    if (code.includes("photo")) {
+      return { documentType: "vehicle_photo_exterior_front", field: null, compareDocumentTypes: ["vehicle_photo_exterior_front", "vehicle_photo_exterior_rear", "vehicle_photo_interior_front", "vehicle_photo_interior_rear"], mapped: true };
+    }
+    if (code.includes("vehicle_year") || code.includes("no_vehicle")) {
+      return { documentType: null, field: null, compareDocumentTypes: [], mapped: false };
+    }
+  }
   const text = reason.toLowerCase();
   if (
     (text.includes("authority") || text.includes("authorities")) &&
@@ -155,6 +200,24 @@ function withDocumentQuery(path: string, row: WorkQueueHrefRow): string {
   if (mapped.compareDocumentTypes.length > 1) params.set("compare", mapped.compareDocumentTypes.join(","));
   if (!mapped.mapped) params.set("unmapped", "1");
   return `${base}?${params.toString()}`;
+}
+
+export function prioritizeRestrictionPairs(
+  pairs: Array<{ code: string; message: string }>
+): Array<{ code: string; message: string }> {
+  const rank = (code: string) => {
+    const classified = classifyBlocker(code);
+    if (classified.category === "LEGAL" && classified.severity === "block") return 1;
+    if (classified.category === "ADMIN_REVIEW") return 2;
+    if (classified.category === "OPERATIONAL") return 3;
+    if (classified.category === "COMMERCIAL") return 4;
+    if (classified.category === "INTERNAL") return 5;
+    if (classified.category === "INFORMATIONAL") return 6;
+    return 7;
+  };
+  return [...pairs].sort(
+    (left, right) => rank(left.code) - rank(right.code) || left.code.localeCompare(right.code) || left.message.localeCompare(right.message)
+  );
 }
 
 export function prioritizeRestrictionReasons(reasons: string[]): string[] {

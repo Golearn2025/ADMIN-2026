@@ -1,4 +1,5 @@
 import type { ComplianceStatusLabel } from "@/lib/eligibility/unified-decision";
+import { classifyBlocker } from "@/lib/eligibility/blocker-catalog";
 
 export const LEGAL_REVIEW_CODES = new Set([
   "mot_result_unknown",
@@ -15,26 +16,18 @@ export const LEGAL_REVIEW_CODES = new Set([
 ]);
 
 export function isLegalReviewReason(code: string) {
-  const value = code.toLowerCase();
-  if (LEGAL_REVIEW_CODES.has(value)) return true;
-  return value.endsWith("_pending") || value.includes("classification") || value.includes("needs_review");
+  const classified = classifyBlocker(code);
+  if (classified.category === "ADMIN_REVIEW") return true;
+  if (LEGAL_REVIEW_CODES.has(code.toLowerCase())) return true;
+  return classified.category === "LEGAL" && classified.severity === "review";
 }
 
 export function isInvalidLegalFailure(reasons: Array<{ code: string; scope: string; legal: boolean }>) {
   return reasons.some((reason) => {
     if (reason.scope === "activation" || reason.scope === "audit") return false;
-    return (
-      reason.code.endsWith("_missing") ||
-      reason.code.endsWith("_expired") ||
-      reason.code.endsWith("_wrong_document") ||
-      reason.code === "mot_overdue" ||
-      reason.code === "mot_failed" ||
-      reason.code === "authority_mismatch" ||
-      reason.code === "no_vehicle" ||
-      reason.code === "identity_unsatisfied" ||
-      reason.code === "vehicle_year_policy" ||
-      (reason.legal && reason.code.endsWith("_not_currently_compliant"))
-    );
+    const classified = classifyBlocker(reason.code);
+    if (classified.category !== "LEGAL") return false;
+    return classified.severity === "block";
   });
 }
 
@@ -52,8 +45,15 @@ export function decideLegalComplianceStatus(input: {
 export function commercialStandardsReady(input: {
   photographsReady: boolean;
   profilePhotoApproved: boolean;
+  vehicleYearAccepted?: boolean;
+  bookingVehicleAccepted?: boolean;
 }) {
-  return input.photographsReady && input.profilePhotoApproved;
+  return (
+    input.photographsReady &&
+    input.profilePhotoApproved &&
+    input.vehicleYearAccepted !== false &&
+    input.bookingVehicleAccepted !== false
+  );
 }
 
 export function motReviewStatusLabel(input: {

@@ -81,11 +81,14 @@ test("inactive and suspended stay outside the default work queue", () => {
 
 test("one remaining operational blocker ignores official and audit notes", () => {
   assert.equal(
-    operationalBlockerCount([
-      "MOT certificate is pending review.",
-      "Official driving licence verification is outstanding.",
-      "MOT currently not required. Exemption is confirmed from the applicable authority rule and first registration date.",
-    ]),
+    operationalBlockerCount(
+      [
+        "MOT certificate is pending review.",
+        "Official driving licence verification is outstanding.",
+        "MOT currently not required. Exemption is confirmed from the applicable authority rule and first registration date.",
+      ],
+      ["mot_certificate_pending", "official_licence_verification_outstanding", "mot_slot_irrelevant"]
+    ),
     1
   );
 });
@@ -97,6 +100,12 @@ test("Needs Attention ignores assessment, MOT exempt and official notes", () => 
       "MOT currently not required. Exemption is confirmed from the applicable authority rule and first registration date.",
       "Official driving licence verification is outstanding.",
       "The MOT result is not a confirmed pass.",
+    ],
+    restrictionReasonCodes: [
+      "assessment_incomplete",
+      "mot_slot_irrelevant",
+      "official_licence_verification_outstanding",
+      "mot_result_unknown",
     ],
     remainingOfficialItems: 1,
     internalRemediationOpen: true,

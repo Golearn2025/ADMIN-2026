@@ -486,7 +486,13 @@ export function evaluateOperationalCompliance(input: OperationalDriverInput): Op
 
     return {
       vehicleId: vehicle.vehicleId,
-      compliant: vehicleReasons.filter((reason) => reason.scope !== "activation" && reason.scope !== "audit").length === 0,
+      compliant:
+        vehicleReasons.filter(
+          (reason) =>
+            reason.scope !== "activation" &&
+            reason.scope !== "audit" &&
+            reason.code !== "vehicle_year_policy"
+        ).length === 0,
       reasons: vehicleReasons,
     };
   });
@@ -510,12 +516,21 @@ export function evaluateOperationalCompliance(input: OperationalDriverInput): Op
   const accountBlocked = accountStatus !== "approved";
   const legalReasons = allReasons.filter((reason) => reason.legal);
   const internalReasons = allReasons.filter((reason) => reason.remediableInternal);
+  const commercialYearOk = vehicles.some(
+    (vehicle) =>
+      vehicle.compliant &&
+      !vehicle.reasons.some((reason) => reason.code === "vehicle_year_policy")
+  );
 
   return {
     driverId: input.driverId,
     currentlyCompliant,
-    eligibleForActivation: currentlyCompliant && activationOk && vehicles.some((vehicle) => vehicle.reasons.every((reason) => reason.scope !== "activation")),
-    jobEligibleIfEnforced: currentlyCompliant && !accountBlocked,
+    eligibleForActivation:
+      currentlyCompliant &&
+      commercialYearOk &&
+      activationOk &&
+      vehicles.some((vehicle) => vehicle.reasons.every((reason) => reason.scope !== "activation")),
+    jobEligibleIfEnforced: currentlyCompliant && commercialYearOk && !accountBlocked,
     reasons: allReasons,
     vehicles,
     currentlyCompliantDriverDocs,
