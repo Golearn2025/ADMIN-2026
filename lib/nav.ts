@@ -80,6 +80,11 @@ export const navConfig: NavGroup[] = [
         icon: Zap,
       },
       {
+        title: "Job Incidents",
+        href: "/dispatch/eligibility-incidents",
+        icon: ShieldCheck,
+      },
+      {
         title: "Live Map",
         href: "/live-map",
         icon: Map,
