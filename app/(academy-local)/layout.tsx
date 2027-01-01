@@ -22,5 +22,5 @@ export default async function AcademyLocalLayout({ children }: { children: React
   if (!isAcademyLocalEnabled()) notFound();
   const access = await requireAdminAccess();
   if (!access) redirect("/login");
-  return <div className={`${playfair.variable} min-h-dvh bg-[#faf9f7]`}>{children}</div>;
+  return <div className={`${playfair.variable} academy-c min-h-dvh overflow-x-clip bg-[#faf9f7]`}>{children}</div>;
 }

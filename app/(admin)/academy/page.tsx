@@ -34,8 +34,8 @@ export default function AcademyOverviewPage() {
   const lessonsReady = (course?.lessonCount ?? 0) > 0;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+    <div className="academy-page">
+      <div className="academy-page-head">
         <h1 className="academy-studio-title">Academy overview</h1>
         <Link href="/academy/courses" className="academy-gold-btn">
           + New course
@@ -75,14 +75,14 @@ export default function AcademyOverviewPage() {
       </section>
       {course ? (
         <section>
-          <h2 className="mb-3 text-xl">Continue editing</h2>
+          <h2 className="mb-2 text-xl">Continue editing</h2>
           <div className="academy-studio-card academy-continue">
-            <div className="academy-continue-photo">
+            <div className="academy-continue-photo academy-photo-frame">
               <AcademyPhoto {...ACADEMY_PRESENTATION.foundation} />
             </div>
-            <div className="flex flex-col justify-center gap-3 p-7">
+            <div className="flex flex-col justify-center gap-2 p-5">
               <span className="academy-draft-pill w-fit">Draft</span>
-              <h2 className="academy-editorial text-[30px] leading-tight">{course.title}</h2>
+              <h2 className="academy-editorial text-[26px] leading-tight">{course.title}</h2>
               <p className="academy-studio-muted text-sm">
                 {course.moduleCount} modules · {course.lessonCount} lessons · Version {course.versionNumber}
               </p>
@@ -94,9 +94,9 @@ export default function AcademyOverviewPage() {
         </section>
       ) : null}
       <section className="academy-split">
-        <div className="academy-studio-card p-5">
-          <h2 className="mb-4 text-xl">Next steps</h2>
-          <ul className="space-y-3 text-sm">
+        <div className="academy-studio-card p-4">
+          <h2 className="mb-3 text-xl">Next steps</h2>
+          <ul className="space-y-2 text-sm">
             <li className="academy-step">
               <span className="academy-step-mark" data-done={(data?.courseCount ?? 0) > 0 ? "true" : "false"}>
                 {(data?.courseCount ?? 0) > 0 ? <Check size={13} /> : null}
@@ -124,8 +124,8 @@ export default function AcademyOverviewPage() {
             </li>
           </ul>
         </div>
-        <div className="academy-studio-card p-5">
-          <h2 className="mb-4 text-xl">Recent activity</h2>
+        <div className="academy-studio-card p-4">
+          <h2 className="mb-3 text-xl">Recent activity</h2>
           {(data?.recentActivity ?? []).length === 0 ? (
             <p className="academy-studio-muted text-sm">No Academy activity recorded yet.</p>
           ) : (

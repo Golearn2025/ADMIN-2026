@@ -22,19 +22,59 @@ export default function AcademySettingsPage() {
   }, []);
 
   return (
-    <div className="space-y-5">
-      <h1 className="academy-studio-title">Settings</h1>
-      <div className="academy-studio-card space-y-3 p-5">
-        <p className="font-semibold">Academy activation</p>
-        <p className="academy-studio-muted text-sm">Driver and learner activation stays off. Production publishing is disabled.</p>
-        <p className="text-sm">Language: English (UK)</p>
-        <p className="text-sm">Audience: VL chauffeur</p>
+    <div className="academy-page">
+      <div className="academy-page-head">
+        <div>
+          <h1 className="academy-studio-title">Settings</h1>
+          <p className="academy-studio-lead">Academy stays unpublished. Activation and production publishing remain off.</p>
+        </div>
       </div>
-      <div className="academy-studio-card space-y-3 p-5">
-        <p className="font-semibold">Professional Profile {data?.version ?? "v2"}</p>
-        <p className="academy-studio-muted text-sm">
-          {data?.productionActive ? "Active" : "Defined and inactive"}. {data?.profilingQuestionCount ?? 30} profiling questions remain unused for approval or payout.
-        </p>
+      <div className="academy-settings-grid">
+        <section className="academy-studio-card p-4">
+          <p className="mb-2 font-semibold">Academy activation</p>
+          <div className="academy-settings-row">
+            <span className="academy-studio-muted">Driver and learner activation</span>
+            <strong>Off</strong>
+          </div>
+          <div className="academy-settings-row">
+            <span className="academy-studio-muted">Production publishing</span>
+            <strong>Disabled</strong>
+          </div>
+        </section>
+        <section className="academy-studio-card p-4">
+          <p className="mb-2 font-semibold">Course defaults</p>
+          <div className="academy-settings-row">
+            <span className="academy-studio-muted">Language</span>
+            <strong>English (UK)</strong>
+          </div>
+          <div className="academy-settings-row">
+            <span className="academy-studio-muted">Audience</span>
+            <strong>VL chauffeur</strong>
+          </div>
+        </section>
+        <section className="academy-studio-card p-4">
+          <p className="mb-2 font-semibold">Professional Profile {data?.version ?? "v2"}</p>
+          <div className="academy-settings-row">
+            <span className="academy-studio-muted">Status</span>
+            <strong>{data?.productionActive ? "Active" : "Defined and inactive"}</strong>
+          </div>
+          <div className="academy-settings-row">
+            <span className="academy-studio-muted">Profiling questions</span>
+            <strong>{data?.profilingQuestionCount ?? 30}</strong>
+          </div>
+          <p className="academy-studio-muted mt-2 text-sm">Questions remain unused for approval or payout.</p>
+        </section>
+        <section className="academy-studio-card p-4">
+          <p className="mb-2 font-semibold">Preview and awards</p>
+          <div className="academy-settings-row">
+            <span className="academy-studio-muted">Learner preview</span>
+            <strong>No completion credit</strong>
+          </div>
+          <div className="academy-settings-row">
+            <span className="academy-studio-muted">Certificate presentation</span>
+            <strong>Locked</strong>
+          </div>
+        </section>
       </div>
     </div>
   );

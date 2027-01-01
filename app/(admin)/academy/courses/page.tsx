@@ -77,8 +77,8 @@ export default function AcademyCoursesPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+    <div className="academy-page">
+      <div className="academy-page-head">
         <h1 className="academy-studio-title">Course catalogue</h1>
         <button type="button" className="academy-gold-btn" onClick={() => setShowCreate((value) => !value)}>
           + New course
@@ -127,15 +127,15 @@ export default function AcademyCoursesPage() {
         <div className={view === "grid" ? "academy-course-grid" : "space-y-3"}>
           {visible.map((course) => (
             <article key={course.id} className={`academy-studio-card ${view === "list" ? "academy-course-row" : ""}`}>
-              <div className="academy-course-hero">
+              <div className="academy-course-hero academy-photo-frame">
                 <AcademyPhoto {...ACADEMY_PRESENTATION.foundation} />
               </div>
-              <div className="flex flex-col justify-center gap-3 p-5">
+              <div className="flex flex-col justify-center gap-2 p-4">
                 <span className="academy-draft-pill w-fit">
                   {course.versionStatus === "draft" ? "Draft" : course.versionStatus}
                 </span>
                 <p className="academy-studio-kicker">{course.category}</p>
-                <h3 className="academy-editorial text-[28px] leading-tight">{course.title}</h3>
+                <h3 className="academy-editorial text-[24px] leading-tight">{course.title}</h3>
                 <p className="academy-studio-muted text-sm">
                   {course.moduleCount} modules · {course.lessonCount} lessons · {course.language === "en-GB" ? "English (UK)" : course.language}
                 </p>
@@ -160,7 +160,9 @@ export default function AcademyCoursesPage() {
         <div className="academy-idea-grid">
           {IDEAS.map((idea) => (
             <article key={idea.title} className="academy-studio-card academy-idea-card">
-              <AcademyPhoto {...idea.photo} />
+              <div className="academy-idea-photo academy-photo-frame">
+                <AcademyPhoto {...idea.photo} />
+              </div>
               <div className="academy-idea-footer">
                 <p className="font-semibold">{idea.title}</p>
                 <button

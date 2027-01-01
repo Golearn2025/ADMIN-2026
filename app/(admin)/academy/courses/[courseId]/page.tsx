@@ -6,6 +6,8 @@ import { useParams, useRouter } from "next/navigation";
 import { ChevronDown, ChevronLeft, ChevronUp, Eye, GripVertical, Monitor, Smartphone, Tablet } from "lucide-react";
 import { LessonEditorForm } from "@/components/academy/admin/LessonEditorForm";
 import { useAcademyStudioChrome } from "@/components/academy/admin/AcademyStudioChrome";
+import { AcademyDevicePreview, type AcademyPreviewDevice } from "@/components/academy/admin/AcademyDevicePreview";
+import { AcademyPhoto, ACADEMY_PRESENTATION } from "@/components/academy/admin/AcademyMedia";
 import { AcademyCoursePlayer } from "@/components/academy/chauffeur";
 import { apiFetch } from "@/lib/api/apiClient";
 import type { CourseBuilderView, PlayerCourseView } from "@/lib/academy/contracts";
@@ -24,7 +26,7 @@ export default function CourseStudioPage() {
   const [selectedLessonId, setSelectedLessonId] = useState<string | null>(null);
   const [openModules, setOpenModules] = useState<Record<string, boolean>>({});
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [previewDevice, setPreviewDevice] = useState<"phone" | "tablet" | "desktop">("phone");
+  const [previewDevice, setPreviewDevice] = useState<AcademyPreviewDevice>("phone");
   const [form, setForm] = useState({
     title: "",
     description: "",
@@ -161,15 +163,15 @@ export default function CourseStudioPage() {
           </div>
           <div>
             {(data?.modules ?? []).map((module, index) => (
-              <div key={module.id} className="academy-module">
+              <div key={module.id} className="academy-module" data-open={openModules[module.id] ? "true" : "false"}>
                 <button
                   type="button"
                   className="academy-module-toggle"
                   onClick={() => setOpenModules((current) => ({ ...current, [module.id]: !current[module.id] }))}
                 >
-                  <span>
-                    {String(index + 1).padStart(2, "0")} {module.title.replace(/^\d+\s/, "")}
-                  </span>
+                  <span className="academy-module-index">{String(index + 1).padStart(2, "0")}</span>
+                  <span className="academy-module-title">{module.title.replace(/^\d+\s/, "")}</span>
+                  <span className="academy-module-count">{module.lessons.length} {module.lessons.length === 1 ? "lesson" : "lessons"}</span>
                   {openModules[module.id] ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
                 </button>
                 {openModules[module.id] ? (
@@ -227,23 +229,30 @@ export default function CourseStudioPage() {
           {selectedLesson ? (
             <LessonEditorForm lessonId={selectedLesson.id} variant="studio" onSaved={() => load().catch(() => undefined)} />
           ) : (
-            <div className="space-y-4">
-              <p className="academy-studio-muted text-sm">
-                This draft has {data?.modules.length ?? 0} modules and {data?.course.lessonCount ?? 0} lessons. Select a lesson or add the first lesson from a module.
-              </p>
-              {(data?.modules[0] ? (
-                <Link
-                  href={`/academy/templates?courseId=${params.courseId}&moduleId=${data.modules[0].id}`}
-                  className="academy-gold-btn w-fit"
-                >
-                  Add first lesson
-                </Link>
-              ) : null)}
+            <div className="academy-editor-empty academy-studio-card p-4">
+              <div className="academy-editor-empty-photo academy-photo-frame">
+                <AcademyPhoto {...ACADEMY_PRESENTATION.foundation} />
+              </div>
+              <div className="grid gap-3">
+                <p className="academy-studio-kicker">Draft curriculum</p>
+                <h3 className="academy-editorial text-[24px] leading-tight">{data?.course.title ?? "Course draft"}</h3>
+                <p className="academy-studio-muted text-sm">
+                  {data?.modules.length ?? 0} modules · {data?.course.lessonCount ?? 0} lessons. Select a module, then add the first lesson. No lesson content is invented for this draft.
+                </p>
+                {(data?.modules[0] ? (
+                  <Link
+                    href={`/academy/templates?courseId=${params.courseId}&moduleId=${data.modules[0].id}`}
+                    className="academy-gold-btn w-fit"
+                  >
+                    Add first lesson
+                  </Link>
+                ) : null)}
+              </div>
             </div>
           )}
         </section>
         <aside className="academy-preview-pane">
-          <div className="mb-3 flex items-center justify-between">
+          <div className="mb-3 flex items-center justify-between gap-2">
             <h2 className="text-base">Live preview</h2>
             <div className="flex gap-1">
               <button type="button" className="academy-icon-btn" data-active={previewDevice === "phone" ? "true" : "false"} onClick={() => setPreviewDevice("phone")} aria-label="Phone preview">
@@ -257,12 +266,28 @@ export default function CourseStudioPage() {
               </button>
             </div>
           </div>
-          <div className="academy-phone" style={previewDevice === "phone" ? undefined : { width: previewDevice === "tablet" ? 340 : "100%", borderRadius: 18 }}>
+          <div className="academy-device-trio">
             {preview ? (
-              <AcademyCoursePlayer
-                course={preview}
-                onOpenLesson={(lessonId) => router.push(`/academy/learn/${params.courseId}/lessons/${lessonId}`)}
-              />
+              <>
+                <AcademyDevicePreview device="phone" compact={previewDevice !== "phone"} active={previewDevice === "phone"}>
+                  <AcademyCoursePlayer
+                    course={preview}
+                    onOpenLesson={(lessonId) => router.push(`/academy/learn/${params.courseId}/lessons/${lessonId}`)}
+                  />
+                </AcademyDevicePreview>
+                <AcademyDevicePreview device="tablet" compact={previewDevice !== "tablet"} active={previewDevice === "tablet"}>
+                  <AcademyCoursePlayer
+                    course={preview}
+                    onOpenLesson={(lessonId) => router.push(`/academy/learn/${params.courseId}/lessons/${lessonId}`)}
+                  />
+                </AcademyDevicePreview>
+                <AcademyDevicePreview device="desktop" compact={previewDevice !== "desktop"} active={previewDevice === "desktop"}>
+                  <AcademyCoursePlayer
+                    course={preview}
+                    onOpenLesson={(lessonId) => router.push(`/academy/learn/${params.courseId}/lessons/${lessonId}`)}
+                  />
+                </AcademyDevicePreview>
+              </>
             ) : (
               <p className="p-4 text-sm text-[#716e68]">Loading preview…</p>
             )}

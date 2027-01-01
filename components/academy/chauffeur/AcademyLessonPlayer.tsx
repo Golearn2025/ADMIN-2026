@@ -64,7 +64,7 @@ export function AcademyLessonPlayer({
   }
 
   return (
-    <div className="academy-c">
+    <div className="academy-c academy-c-phone">
       <div className="academy-c-shell">
         <AcademyHeader variant="lesson" onBack={onBack} onExit={onExit} />
         <AcademySegmentedProgress current={lesson.number} total={lesson.totalLessons} />

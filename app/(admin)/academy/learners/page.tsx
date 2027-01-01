@@ -1,6 +1,6 @@
 "use client";
 
-import { useDeferredValue, useEffect, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { apiFetch } from "@/lib/api/apiClient";
 
@@ -40,27 +40,56 @@ export default function AcademyLearnersPage() {
       .finally(() => setLoading(false));
   }, [debounced]);
 
+  const openEnrolments = useMemo(() => rows.reduce((sum, row) => sum + row.openEnrolments, 0), [rows]);
+  const completedEnrolments = useMemo(() => rows.reduce((sum, row) => sum + row.completedEnrolments, 0), [rows]);
+
   return (
-    <div className="space-y-5">
-      <h1 className="academy-studio-title">Learners</h1>
-      <p className="academy-studio-lead">Academy learners and enrolled identities only. VL drivers are not counted as enrolled until an enrolment exists.</p>
-      <input
-        className="h-11 w-full max-w-xl rounded-xl border bg-white px-3 text-sm"
-        value={search}
-        onChange={(event) => setSearch(event.target.value)}
-        placeholder="Search learners"
-      />
+    <div className="academy-page">
+      <div className="academy-page-head">
+        <div>
+          <h1 className="academy-studio-title">Learners</h1>
+          <p className="academy-studio-lead">Academy learners and enrolled identities only. VL drivers are not counted as enrolled until an enrolment exists.</p>
+        </div>
+      </div>
+      <section className="academy-studio-card academy-stat-row">
+        <div className="academy-stat-cell">
+          <div>
+            <span className="academy-studio-muted text-sm">Learner records</span>
+            <strong>{loading ? "—" : total}</strong>
+          </div>
+        </div>
+        <div className="academy-stat-cell">
+          <div>
+            <span className="academy-studio-muted text-sm">Open enrolments</span>
+            <strong>{loading ? "—" : openEnrolments}</strong>
+          </div>
+        </div>
+        <div className="academy-stat-cell">
+          <div>
+            <span className="academy-studio-muted text-sm">Completed</span>
+            <strong>{loading ? "—" : completedEnrolments}</strong>
+          </div>
+        </div>
+      </section>
+      <div className="academy-studio-card academy-toolbar-card">
+        <input
+          className="h-11 w-full max-w-xl rounded-xl border bg-white px-3 text-sm"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder="Search learners"
+        />
+      </div>
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
       {loading ? <p className="academy-studio-muted text-sm">Loading learners…</p> : null}
       {!loading && rows.length === 0 ? (
-        <div className="academy-studio-card p-6">
+        <div className="academy-studio-card academy-empty-card">
           <p className="font-semibold">No enrolled Academy learners</p>
-          <p className="academy-studio-muted mt-1 text-sm">Driver and learner activation stays off. Existing VL drivers are not treated as Academy enrolments.</p>
+          <p className="academy-studio-muted text-sm">Driver and learner activation stays off. Existing VL drivers are not treated as Academy enrolments.</p>
         </div>
       ) : null}
-      <div className="space-y-2">
+      <div className="academy-list">
         {rows.map((row) => (
-          <button key={row.id} type="button" className="academy-studio-card flex w-full items-center justify-between p-4 text-left" onClick={() => router.push(`/academy/learners/${row.id}`)}>
+          <button key={row.id} type="button" className="academy-studio-card academy-list-row" onClick={() => router.push(`/academy/learners/${row.id}`)}>
             <div>
               <p className="font-semibold">{row.displayName}</p>
               <p className="academy-studio-muted text-sm">{row.kind === "driver" ? "VL driver" : "External learner"} · {row.status}</p>
@@ -69,7 +98,6 @@ export default function AcademyLearnersPage() {
           </button>
         ))}
       </div>
-      <p className="academy-studio-muted text-sm">{total} Academy learner records</p>
     </div>
   );
 }

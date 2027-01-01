@@ -5,6 +5,7 @@ import { getAcademyRepository, setAcademyRepositoryForTests } from "./repository
 import { getAcademyOverview } from "./services/overview";
 import { listLearners } from "./services/learners";
 import { LESSON_TEMPLATES } from "./templates";
+import { ACADEMY_PHOTO_CROP, ACADEMY_PRESENTATION } from "../../components/academy/admin/AcademyMedia";
 import { completePreviewLesson, getPreviewCourse } from "./services/preview";
 import { DEMO_COURSE_ID } from "./content/demo-course";
 
@@ -24,6 +25,14 @@ describe("Academy Phase 2C presentation contracts", () => {
     assert.equal(LESSON_TEMPLATES.filter((item) => item.implemented).length, 9);
     assert.equal(LESSON_TEMPLATES.find((item) => item.number === "10")?.implemented, false);
     assert.equal(LESSON_TEMPLATES.find((item) => item.number === "11")?.implemented, false);
+  });
+
+  it("keeps presentation photographs on a shared crop map", () => {
+    assert.equal(ACADEMY_PRESENTATION.foundation.objectPosition, ACADEMY_PHOTO_CROP.foundation);
+    assert.equal(ACADEMY_PRESENTATION.airport.objectPosition, ACADEMY_PHOTO_CROP.airport);
+    assert.equal(ACADEMY_PRESENTATION.interior.objectPosition, ACADEMY_PHOTO_CROP.interior);
+    assert.equal(ACADEMY_PRESENTATION.event.objectPosition, ACADEMY_PHOTO_CROP.event);
+    assert.match(ACADEMY_PHOTO_CROP.foundation, /^\d+% \d+%$/);
   });
 
   it("does not write progress during learner preview", () => {

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
+import { AcademyDevicePreview } from "@/components/academy/admin/AcademyDevicePreview";
 import { useAcademyStudioChrome } from "@/components/academy/admin/AcademyStudioChrome";
 import { AcademyCoursePlayer, AcademyLessonPlayer } from "@/components/academy/chauffeur";
 import { apiFetch } from "@/lib/api/apiClient";
@@ -41,22 +42,26 @@ export default function CoursePreviewPage() {
       .catch((err: Error) => setError(err.message));
   }, [params.courseId]);
 
+  const home = course ? (
+    <AcademyCoursePlayer
+      course={course}
+      onOpenLesson={(lessonId) => router.push(`/academy/learn/${params.courseId}/lessons/${lessonId}`)}
+    />
+  ) : (
+    <p className="p-6 text-sm text-[#716e68]">Loading preview…</p>
+  );
+
   return (
-    <div className="bg-[#f3f0ea] px-4 py-8">
-      <p className="mb-6 text-center text-sm text-[#716e68]">My Academy preview. Opening lessons does not award completion credit.</p>
+    <div className="academy-page bg-[#f3f0ea] px-4 py-6">
+      <p className="text-center text-sm text-[#716e68]">My Academy preview. Opening lessons does not award completion credit.</p>
       {error ? <p className="text-center text-sm text-destructive">{error}</p> : null}
-      <div className="academy-phone-row">
-        <div className="academy-phone">
-          {course ? (
-            <AcademyCoursePlayer
-              course={course}
-              onOpenLesson={(lessonId) => router.push(`/academy/learn/${params.courseId}/lessons/${lessonId}`)}
-            />
-          ) : (
-            <p className="p-6 text-sm text-[#716e68]">Loading preview…</p>
-          )}
-        </div>
-        <div className="academy-phone">
+      <div className="academy-device-trio">
+        <AcademyDevicePreview device="phone" active>{home}</AcademyDevicePreview>
+        <AcademyDevicePreview device="tablet">{home}</AcademyDevicePreview>
+        <AcademyDevicePreview device="desktop">{home}</AcademyDevicePreview>
+      </div>
+      <div className="academy-device-trio mt-8">
+        <AcademyDevicePreview device="phone">
           {lesson ? (
             <AcademyLessonPlayer
               lesson={lesson}
@@ -76,8 +81,8 @@ export default function CoursePreviewPage() {
               <p className="support">This draft has no lessons yet. Add a lesson in Studio to preview it here.</p>
             </div>
           )}
-        </div>
-        <div className="academy-phone">
+        </AcademyDevicePreview>
+        <AcademyDevicePreview device="phone">
           <div className="academy-c academy-c-phone">
             <div className="academy-c-shell">
               <h1>My awards</h1>
@@ -87,7 +92,7 @@ export default function CoursePreviewPage() {
               </div>
             </div>
           </div>
-        </div>
+        </AcademyDevicePreview>
       </div>
     </div>
   );

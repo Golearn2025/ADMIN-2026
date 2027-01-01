@@ -20,7 +20,7 @@ export function AcademyShell({ children }: { children: React.ReactNode }) {
   const studio = isStudioPath(pathname);
   const { chrome } = useAcademyStudioChrome();
   return (
-    <div className="academy-studio flex min-h-0 flex-1 flex-col">
+    <div className="academy-studio flex min-h-0 min-w-0 w-full flex-1 flex-col overflow-x-clip">
       <header className="academy-studio-header">
         <Link href="/academy" className="academy-studio-brand">
           <AcademyBrand compact />

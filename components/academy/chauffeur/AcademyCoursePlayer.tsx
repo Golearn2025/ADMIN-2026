@@ -50,7 +50,7 @@ export function AcademyCoursePlayer({ course, onOpenLesson }: AcademyCoursePlaye
             {cover.kind === "media" ? (
               <AcademyHeroImage media={cover.media} />
             ) : (
-              <figure className="academy-c-hero">
+              <figure className="academy-c-hero academy-photo-frame">
                 <AcademyPhoto {...ACADEMY_PRESENTATION.foundation} />
               </figure>
             )}
