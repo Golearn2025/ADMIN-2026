@@ -1,3 +1,8 @@
+import type { Dossier } from "@/lib/compliance/dossier";
+import type { DriverReview, ReviewIssue } from "@/lib/compliance/review-engine";
+import type { ClassificationReview } from "./classification-review";
+import type { FieldReconciliation } from "./reconciliation";
+
 export const DATA_LAYERS = [
   "declared",
   "ocr_extracted",
@@ -83,6 +88,7 @@ export type FieldComparison = {
   mismatchReason?: string | null;
   evidencePage?: number | null;
   ocrConfidence?: number | null;
+  reconciliation?: FieldReconciliation;
 };
 
 export type MotOperatorDue = {
@@ -104,7 +110,17 @@ export type MotOperatorDue = {
   secondMotCompleted?: boolean;
 };
 
+export type DocumentReviewSummary = {
+  classification: ClassificationReview | null;
+  exempt: boolean;
+  dataQuality: string;
+  operational: string;
+  blockers: ReviewIssue[];
+  quality: ReviewIssue[];
+};
+
 export type DocumentComplianceRecord = {
+  review?: DocumentReviewSummary | null;
   entityType: DocumentEntityType;
   documentId: string | null;
   documentType: string;
@@ -306,6 +322,8 @@ export type JourneyLicenceSnapshot = {
 };
 
 export type DriverCompliancePayload = {
+  dossier?: Dossier;
+  review?: DriverReview;
   driverId: string;
   driverName?: string | null;
   phone?: string | null;

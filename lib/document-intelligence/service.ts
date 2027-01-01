@@ -1,3 +1,10 @@
+import { buildDriverReview, type ReviewDocument } from "@/lib/compliance/review-engine";
+import { attachReview } from "@/lib/compliance/review-payload";
+import { loadSqlEligibility } from "@/lib/compliance/sql-eligibility";
+import { compareVrm, compareVrmList, normaliseVrm, proposeVrmCorrection, vrmAuditEntry, vrmMatches } from "@/lib/vehicles/vrm";
+import { canonicalAuthority } from "./authority-catalogue";
+import { applyClassificationDecision, readClassificationDecision } from "./classification-review";
+import { readReviewedEvidence, recordReviewedEvidence, REVIEWED_KEY, VRM_KEYS } from "./reconciliation";
 import { documentTypeMismatch } from "./classify";
 import { extractDocument } from "./extraction";
 import { compatibilityProjection, mergeAdminCorrectionFields } from "./admin-correction";
@@ -365,10 +372,12 @@ function attachMotOperatorDue(documents: DocumentComplianceRecord[]) {
 
 export async function getDriverCompliancePayload(
   supabase: any,
-  driverId: string
+  driverId: string,
+  options: { withReview?: boolean } = {}
 ): Promise<DriverCompliancePayload> {
   const driver = await getDriverOperatorRow(supabase, driverId);
   if (!driver) throw new Error("Driver not found");
+  const eligibilityPromise = options.withReview ? loadSqlEligibility(driverId) : Promise.resolve(null);
 
   const [driverDocs, vehicles, fieldSets, dvlaRows, autoReviewRows] = await Promise.all([
     listDriverDocuments(supabase, driverId),
@@ -494,8 +503,12 @@ export async function getDriverCompliancePayload(
     );
   }
 
-  const primaryVehicleId = vehicles[0]?.id || null;
-  for (const slot of REQUIRED_VEHICLE_PHOTO_SLOTS) {
+  const eligibility = await eligibilityPromise;
+  if (eligibility?.vehicleId) {
+    vehicles.sort((a, b) => Number(b.id === eligibility.vehicleId) - Number(a.id === eligibility.vehicleId));
+  }
+  const photoVehicles = options.withReview && vehicles.length ? vehicles.map((vehicle) => vehicle.id as string | null) : [vehicles[0]?.id || null];
+  for (const primaryVehicleId of photoVehicles) for (const slot of REQUIRED_VEHICLE_PHOTO_SLOTS) {
     const photo = findDocumentForPhotoSlot(
       vehicleDocs.filter((doc) => !primaryVehicleId || doc.vehicle_id === primaryVehicleId),
       slot
@@ -625,6 +638,70 @@ export async function getDriverCompliancePayload(
   attachMotOperatorDue(documents);
   const driverName = [driver.first_name, driver.last_name].filter(Boolean).join(" ") || null;
   attachPhase3ReviewContext(documents, vehicles, driverName);
+
+  let reviewResult: ReturnType<typeof buildDriverReview> | null = null;
+  if (options.withReview) {
+    const rows = new Map<string, { issuing_authority: string | null; licence_number: string | null }>(
+      [...driverDocs, ...vehicleDocs].map((doc) => [doc.id, doc])
+    );
+    const reviewDocs: ReviewDocument[] = documents
+      .filter((record) => record.documentType !== "operator_licence")
+      .map((record) => {
+        const layer = (name: DataLayer) => (record.documentId ? findLayer(fieldSets, record.documentType, record.documentId, name) : undefined);
+        const row = record.documentId ? rows.get(record.documentId) : undefined;
+        return {
+          documentId: record.documentId,
+          documentType: record.documentType,
+          vehicleId: record.vehicleId,
+          status: record.status,
+          fileUrl: record.fileUrl,
+          expiry: record.declaredExpiry,
+          tableAuthority: row?.issuing_authority,
+          tableLicence: row?.licence_number,
+          declared: Object.fromEntries(record.fields.map((field) => [field.key, field.declared])),
+          ocr: layer("ocr_extracted")?.fields || {},
+          confirmed: layer("admin_confirmed")?.fields || {},
+          official: layer("officially_verified")?.fields || {},
+          confirmedAt: record.confirmedAt,
+          extractedAt: record.extractedAt,
+          fields: record.fields,
+        };
+      });
+    for (const doc of [...driverDocs, ...vehicleDocs]) {
+      if (isStructuredDocumentType(doc.document_type) || doc.document_type === "profile_photo") continue;
+      if ((REQUIRED_VEHICLE_PHOTO_SLOTS as readonly string[]).includes(doc.document_type)) continue;
+      reviewDocs.push({
+        documentId: doc.id, documentType: doc.document_type, vehicleId: "vehicle_id" in doc ? doc.vehicle_id : null,
+        status: doc.status, fileUrl: doc.file_url, expiry: doc.expiry_date, declared: {}, ocr: {}, confirmed: {}, official: {},
+      });
+    }
+    const otherEligibility = await Promise.all(
+      vehicles.filter((vehicle) => eligibility && vehicle.id !== eligibility.vehicleId).map((vehicle) => loadSqlEligibility(driverId, vehicle.id))
+    );
+    reviewResult = buildDriverReview({
+      documents: reviewDocs,
+      eligibility,
+      vehicles: vehicles.map((vehicle) => {
+        const mot = documents.find((item) => item.documentType === "mot_certificate" && item.vehicleId === vehicle.id)?.motDue;
+        const own = vehicle.id === eligibility?.vehicleId ? eligibility : otherEligibility.find((item) => item?.vehicleId === vehicle.id);
+        if (own && mot) {
+          mot.exempt = own.motExempt;
+          if (own.motRule) mot.rule = own.motRule;
+          if (own.motExempt) { mot.needsDateCheck = false; mot.needsRuleReview = false; }
+        }
+        return { id: vehicle.id, plate: vehicle.license_plate, year: vehicle.year, model: [vehicle.make, vehicle.model].filter(Boolean).join(" ") || null, motExempt: own ? own.motExempt : mot?.exempt, motDue: mot?.complianceDue };
+      }),
+    });
+    for (const reviewed of reviewResult.documents) {
+      const record = documents.find((item) => item.documentType === reviewed.document.documentType && item.documentId === reviewed.document.documentId && item.vehicleId === reviewed.document.vehicleId);
+      if (record) attachReview(record, reviewed, reviewResult.review);
+    }
+  }
+  const authorityValue = (record: DocumentComplianceRecord | undefined, resolved?: string | null) => {
+    const value = fieldValue(record, "issuing_authority");
+    if (!options.withReview) return value;
+    return canonicalAuthority(value, record?.documentType) || (resolved && resolved !== "Other" ? resolved : null);
+  };
   const notifyItems = collectDriverNotifyItems({
     driverDocuments: driverDocs,
     vehicles,
@@ -637,6 +714,7 @@ export async function getDriverCompliancePayload(
     ),
   });
   return {
+    ...(reviewResult ? { dossier: reviewResult.dossier, review: reviewResult.review } : {}),
     driverId,
     driverName,
     phone: driver.phone ?? null,
@@ -645,7 +723,7 @@ export async function getDriverCompliancePayload(
     summary: {
       driverLicence: {
         number: fieldValue(pco, "licence_number"),
-        authority: fieldValue(pco, "issuing_authority"),
+        authority: authorityValue(pco, eligibility?.driverAuthority),
         expiry: fieldValue(pco, "expiry_date"),
         fullName: fieldValue(pco, "full_name"),
         forenames: fieldValue(pco, "forenames"),
@@ -653,7 +731,7 @@ export async function getDriverCompliancePayload(
       },
       vehicleLicence: {
         number: fieldValue(phv, "licence_number"),
-        authority: fieldValue(phv, "issuing_authority"),
+        authority: authorityValue(phv, phv?.vehicleId === eligibility?.vehicleId ? eligibility?.vehicleAuthority : null),
         registration: fieldValue(phv, "vehicle_registration"),
         make: fieldValue(phv, "vehicle_make"),
         expiry: fieldValue(phv, "expiry_date"),
@@ -892,8 +970,15 @@ export async function confirmDeclaredFields(
   if (!record) throw new Error("Document not found");
 
   const declared = Object.fromEntries(
-    record.fields.map((field) => [field.key, field.declared])
+    record.fields.map((field) => [field.key, field.confirmed || field.declared])
   ) as StructuredFields;
+  if (declared.issuing_authority && !record.fields.find((field) => field.key === "issuing_authority")?.confirmed) {
+    declared.issuing_authority = canonicalAuthority(declared.issuing_authority, record.documentType);
+  }
+  const previousConfirmed = findLayer(await listFieldSets(supabase, input.driverId), record.documentType, record.documentId, "admin_confirmed");
+  for (const [key, value] of Object.entries(previousConfirmed?.fields || {})) {
+    if (key.startsWith("_")) declared[key] = value;
+  }
 
   const driver = await getDriverOperatorRow(supabase, input.driverId);
   if (!driver) throw new Error("Driver not found");
@@ -948,6 +1033,7 @@ export async function applyAdminCorrection(
     documentType: string;
     fields: unknown;
     partial?: boolean;
+    onlyIncoming?: boolean;
   }
 ) {
   const context = await resolveDocumentContext(
@@ -975,7 +1061,22 @@ export async function applyAdminCorrection(
     findLayer(existingSets, context.documentType, input.documentId, "officially_verified")?.fields ??
     emptyFieldsForType(context.documentType);
 
+  const incoming =
+    input.fields && typeof input.fields === "object" && !Array.isArray(input.fields)
+      ? { ...(input.fields as Record<string, unknown>) }
+      : null;
+  if (incoming && typeof incoming.issuing_authority === "string" && incoming.issuing_authority.trim()) {
+    const canonical = canonicalAuthority(incoming.issuing_authority, context.documentType);
+    const unchanged = incoming.issuing_authority.trim() === (confirmed.issuing_authority || declared.issuing_authority || context.currentColumns.issuing_authority);
+    if (canonical) incoming.issuing_authority = canonical;
+    else if (unchanged && !input.onlyIncoming) {
+      // An untouched historical value must not stop another field being saved.
+      if (input.partial) delete incoming.issuing_authority;
+    } else throw new Error("Choose a recognised issuing authority from the list");
+  }
+
   const merged = mergeAdminCorrectionFields({
+    onlyIncoming: input.onlyIncoming,
     documentType: context.documentType,
     layers: {
       declared: asFields(declared, context.documentType),
@@ -983,9 +1084,50 @@ export async function applyAdminCorrection(
       confirmed: asFields(confirmed, context.documentType),
       official: asFields(official, context.documentType),
     },
-    incoming: input.fields,
+    incoming: incoming ?? input.fields,
     partial: input.partial,
   });
+
+  const now = new Date().toISOString();
+  const reviewedKeys = incoming ? Object.keys(incoming).filter((key) => key in merged.confirmed) : [];
+  const storedConfirmed: StructuredFields = { ...merged.confirmed };
+  for (const [key, value] of Object.entries(confirmed)) {
+    if (key.startsWith("_")) storedConfirmed[key] = value;
+  }
+  storedConfirmed[REVIEWED_KEY] = JSON.stringify(
+    recordReviewedEvidence(readReviewedEvidence(confirmed), reviewedKeys, { ocr: extracted, declared }, now)
+  );
+  const auditBase = {
+    organization_id: context.driver.organization_id,
+    driver_id: input.driverId,
+    document_id: input.documentId,
+    entity_type: input.entityType,
+    document_type: context.documentType,
+    actor_id: input.actorId,
+  };
+  const evidenceAudit: Array<typeof auditBase & { layer: string; field_key: string; old_value: string | null; new_value: string | null }> = [];
+  const plate = context.vehicleId && reviewedKeys.some((key) => VRM_KEYS.has(key))
+    ? (await listVehicles(supabase, input.driverId)).find((vehicle) => vehicle.id === context.vehicleId)?.license_plate
+    : null;
+  for (const key of reviewedKeys) {
+    const accepted = merged.confirmed[key] ?? null;
+    if (plate && VRM_KEYS.has(key)) {
+      const compare = key === "covered_vehicle_registrations" ? compareVrmList : compareVrm;
+      const candidates = [
+        compare(confirmed[key], plate, { source: "admin_confirmed" }),
+        compare(declared[key], plate, { source: "declared" }),
+        compare(extracted[key], plate, { source: "ocr_extracted" }),
+      ].filter((item) => item.raw);
+      const source = candidates.find((item) => !vrmMatches(item.result)) || candidates[0];
+      if (source) {
+        evidenceAudit.push({ ...auditBase, layer: "vrm_review", field_key: key, old_value: source.raw, new_value: JSON.stringify(vrmAuditEntry(source, { accepted, actorId: input.actorId, at: now })) });
+      }
+    }
+    const differs = [declared[key], extracted[key]].some((value) => value && accepted && value !== accepted);
+    if (differs || !merged.changedKeys.includes(key)) {
+      evidenceAudit.push({ ...auditBase, layer: "field_review", field_key: key, old_value: JSON.stringify({ declared: declared[key] ?? null, ocr: extracted[key] ?? null, confirmed: confirmed[key] ?? null }), new_value: accepted });
+    }
+  }
 
   await upsertFieldSet(supabase, {
     organization_id: context.driver.organization_id,
@@ -995,7 +1137,7 @@ export async function applyAdminCorrection(
     document_id: input.documentId,
     document_type: context.documentType,
     layer: "admin_confirmed",
-    fields: merged.confirmed,
+    fields: storedConfirmed,
     source_document_id: input.documentId,
     extracted_at: null,
     confirmed_by: input.actorId,
@@ -1017,6 +1159,8 @@ export async function applyAdminCorrection(
       actor_id: input.actorId,
     }))
   );
+
+  await insertFieldAudit(supabase, evidenceAudit);
 
   await projectOperationalColumns(supabase, {
     driverId: input.driverId,
@@ -1294,7 +1438,22 @@ export async function scanDocumentOcr(
     });
     const extracted = extraction.fields;
     const classification = documentTypeMismatch(input.documentType, recognized.text);
-    const extractedWithMeta = {
+    const vrmKey = [...VRM_KEYS].find((key) => extracted[key]);
+    let vrmMeta: string | null = null;
+    if (vrmKey) {
+      const vehicle = "vehicle_id" in document ? (await listVehicles(supabase, input.driverId)).find((item) => item.id === document.vehicle_id) : null;
+      const compare = vrmKey === "covered_vehicle_registrations" ? compareVrmList : compareVrm;
+      const comparison = vehicle?.license_plate ? compare(extracted[vrmKey], vehicle.license_plate) : null;
+      vrmMeta = JSON.stringify(
+        comparison
+          ? vrmAuditEntry(comparison, { accepted: null, actorId: null, at: new Date().toISOString() })
+          : { raw: extracted[vrmKey], normalised: normaliseVrm(extracted[vrmKey]), proposed: proposeVrmCorrection(extracted[vrmKey]), source: "ocr_extracted" }
+      );
+    }
+    const priorConfirmed = findLayer(await listFieldSets(supabase, input.driverId), input.documentType, input.documentId, "admin_confirmed");
+    const classificationDecision = readClassificationDecision(priorConfirmed?.fields, fileUrl, input.documentType);
+    const extractedWithMeta = applyClassificationDecision({
+      ...(vrmMeta ? { _vrm_check: vrmMeta } : {}),
       ...extracted,
       _ocr_confidence:
         recognized.confidence == null ? null : recognized.confidence.toFixed(4),
@@ -1311,7 +1470,7 @@ export async function scanDocumentOcr(
       _ocr_page_count: recognized.pageCount == null ? null : String(recognized.pageCount),
       _ocr_pages: recognized.pages ? JSON.stringify(recognized.pages) : null,
       _ocr_quality_flags: recognized.qualityFlags?.length ? recognized.qualityFlags.join(",") : null,
-    };
+    }, classificationDecision);
     await upsertFieldSet(supabase, {
       organization_id: driver.organization_id,
       driver_id: input.driverId,

@@ -1,3 +1,4 @@
+import { readClassificationDecision } from "./classification-review";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { evaluateDocumentAutoApproval, hasOcrExtraction } from "./auto-approval-context";
 import { approveDocumentWithAudit } from "./approve-document";
@@ -157,6 +158,22 @@ export async function reviewScannedDocument(
     return {
       action: "skip",
       reason: "The document is no longer pending.",
+      expiryDate,
+      lane: evaluation.lane,
+      officialVerificationOutstanding: evaluation.officialVerificationOutstanding,
+    };
+  }
+
+  const { data: reviewedSet } = await supabase
+    .from("document_field_sets")
+    .select("fields")
+    .eq("document_id", input.documentId)
+    .eq("layer", "admin_confirmed")
+    .maybeSingle();
+  if (readClassificationDecision(reviewedSet?.fields, document.file_url, input.documentType)) {
+    return {
+      action: "manual",
+      reason: "An administrator classified this document. It stays in manual review.",
       expiryDate,
       lane: evaluation.lane,
       officialVerificationOutstanding: evaluation.officialVerificationOutstanding,

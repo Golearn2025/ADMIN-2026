@@ -28,6 +28,8 @@ export function mergeAdminCorrectionFields(input: {
   layers: AdminCorrectionLayers;
   incoming: unknown;
   partial?: boolean;
+  /** Confirm only the fields sent. Other declared values stay declared. */
+  onlyIncoming?: boolean;
 }): AdminCorrectionResult {
   const declared = cloneFields(input.documentType, input.layers.declared);
   const extracted = cloneFields(input.documentType, input.layers.extracted);
@@ -52,9 +54,21 @@ export function mergeAdminCorrectionFields(input: {
     for (const definition of fieldsForDocumentType(input.documentType)) {
       if (definition.key in source) overlay[definition.key] = source[definition.key] as FieldValue;
     }
-    const parsed = parseStructuredFields(input.documentType, overlay);
-    if (!parsed.ok) throw new Error(parsed.error);
-    nextConfirmed = parsed.fields;
+    if (input.onlyIncoming) {
+      const sent = Object.fromEntries(Object.entries(source).map(([key, value]) => [key, value]));
+      const parsed = parseStructuredFields(input.documentType, sent);
+      if (!parsed.ok) throw new Error(parsed.error);
+      nextConfirmed = Object.fromEntries(
+        fieldsForDocumentType(input.documentType).map((field) => [
+          field.key,
+          field.key in source ? parsed.fields[field.key] : previousConfirmed[field.key] ?? null,
+        ])
+      );
+    } else {
+      const parsed = parseStructuredFields(input.documentType, overlay);
+      if (!parsed.ok) throw new Error(parsed.error);
+      nextConfirmed = parsed.fields;
+    }
   } else {
     const parsed = parseStructuredFields(input.documentType, input.incoming);
     if (!parsed.ok) throw new Error(parsed.error);

@@ -1,5 +1,6 @@
 import { VEHICLE_CATEGORY_LABELS, VEHICLE_MODELS } from "@/lib/vehicles/catalog";
 import { isCatalogFullyElectric } from "@/lib/vehicles/electric";
+import { compareVrm } from "@/lib/vehicles/vrm";
 import { normaliseComparable } from "./normalize";
 import type { FieldValue } from "./types";
 
@@ -66,7 +67,7 @@ export function reviewV5cIdentity(input: {
   const keeper = input.v5c.keeper_name || null;
 
   if (registration && input.declared.plate && !same(registration, input.declared.plate, "vehicle_registration")) {
-    discrepancies.push({ code: "registration_mismatch", message: "V5C registration differs from the declared vehicle.", fieldKey: "vehicle_registration" });
+    discrepancies.push({ code: "registration_mismatch", message: `V5C registration differs from the declared vehicle. ${compareVrm(registration, input.declared.plate).message}`, fieldKey: "vehicle_registration" });
   }
   if (input.phv?.vehicle_registration && registration && !same(registration, input.phv.vehicle_registration, "vehicle_registration")) {
     discrepancies.push({ code: "phv_registration_mismatch", message: "V5C registration differs from the PHV licence.", fieldKey: "vehicle_registration" });

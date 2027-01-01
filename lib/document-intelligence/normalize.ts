@@ -1,3 +1,4 @@
+import { normaliseVrm } from "@/lib/vehicles/vrm";
 import { normalizeLicenceAuthority } from "./authority";
 import type { FieldValue } from "./types";
 
@@ -27,7 +28,7 @@ export function collapseText(value: string): string {
 }
 
 export function normalizeRegistration(value: string): string {
-  return collapseText(value).toUpperCase().replace(/[\s-]+/g, "");
+  return normaliseVrm(value);
 }
 
 export function normalizeDateValue(value: string): string | null {
@@ -59,7 +60,7 @@ export function normaliseComparable(
     return raw
       .toUpperCase()
       .split(/[,;&/]| AND /)
-      .map((part) => part.replace(/[^A-Z0-9]+/g, " ").trim())
+      .map((part) => (key === "covered_vehicle_registrations" ? normaliseVrm(part) : part.replace(/[^A-Z0-9]+/g, " ").trim()))
       .filter(Boolean)
       .sort()
       .join(" | ");
