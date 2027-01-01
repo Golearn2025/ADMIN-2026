@@ -6,7 +6,7 @@ These files are **not** active migrations.
 - Do not execute them against VL NEW or any other live project.
 - Do not register them in `supabase_migrations.schema_migrations`.
 - Phase 2A is not approved. Phase 2B is not authorised.
-- `003-*` files are a later incremental proposal. They are not applied.
+- `003-*` files remain the review copies. The applied history file is `supabase/migrations/20270101160238_academy_atomic_draft_course.sql` and must not be executed again.
 
 ## Contents
 
