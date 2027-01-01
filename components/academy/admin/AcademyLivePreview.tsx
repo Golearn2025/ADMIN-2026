@@ -7,7 +7,7 @@ import {
   draftFeedback,
   draftFeedbackForMode,
   draftToPlayerLesson,
-  hasQuestion,
+  draftHasQuestion,
   type LessonDraft,
   type LessonFeedbackMode,
   type LessonPreviewContext,
@@ -47,7 +47,7 @@ export function LessonLivePreview({ draft, context, onExit }: LessonPreviewState
 
   return (
     <>
-      {hasQuestion(draft.template) ? (
+      {draftHasQuestion(draft) ? (
         <div className="academy-segmented academy-segmented-small" role="group" aria-label="Preview state">
           {FEEDBACK_MODES.map((item) => (
             <button key={item.id} type="button" aria-pressed={mode === item.id} onClick={() => { reset(); setMode(item.id); }}>

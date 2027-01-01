@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import type { PlayerLessonView, PracticeFeedbackView } from "@/lib/academy/contracts";
 import { AcademyAnswerOption } from "./AcademyAnswerOption";
 import { AcademyFeedback } from "./AcademyFeedback";
@@ -9,6 +9,7 @@ import { AcademyHeroImage } from "./AcademyHeroImage";
 import { AcademyInstruction } from "./AcademyInstruction";
 import { AcademyParagraphs } from "./AcademyParagraphs";
 import { AcademyPrimaryButton } from "./AcademyPrimaryButton";
+import { AcademyProgress } from "./AcademyProgress";
 import { AcademyScenario } from "./AcademyScenario";
 import { AcademySegmentedProgress } from "./AcademySegmentedProgress";
 
@@ -18,6 +19,10 @@ type AcademyLessonPlayerProps = {
   onExit: () => void;
   onSubmitAnswer: (answerId: string) => Promise<PracticeFeedbackView>;
   onComplete: (checkedItemIds?: string[]) => Promise<void>;
+  exitLabel?: string;
+  /** Extra content above the dock, used for assessment and certificate lessons. */
+  children?: ReactNode;
+  hideContinue?: boolean;
   /** Authoring preview: lets the editor show feedback live. */
   preview?: { feedback: PracticeFeedbackView | null; onFeedback: (feedback: PracticeFeedbackView | null) => void };
 };
@@ -29,6 +34,9 @@ export function AcademyLessonPlayer({
   onSubmitAnswer,
   onComplete,
   preview,
+  exitLabel,
+  children,
+  hideContinue,
 }: AcademyLessonPlayerProps) {
   const [selected, setSelected] = useState<string | null>(null);
   const [ownFeedback, setOwnFeedback] = useState<PracticeFeedbackView | null>(null);
@@ -36,7 +44,14 @@ export function AcademyLessonPlayer({
   const setFeedback = preview ? preview.onFeedback : setOwnFeedback;
   const [busy, setBusy] = useState(false);
   const [checkedItems, setCheckedItems] = useState<Record<string, boolean>>({});
-  const needsAnswer = Boolean(lesson.practice);
+  const [step, setStep] = useState(0);
+  const questionRef = useRef<HTMLDivElement>(null);
+  const series = lesson.practice ? [lesson.practice, ...(lesson.questions ?? [])] : [];
+  const index = Math.min(step, Math.max(series.length - 1, 0));
+  const question = series[index] ?? null;
+  const needsAnswer = Boolean(question);
+  const checks = lesson.checklist?.items ?? [];
+  const checkedCount = checks.filter((item) => checkedItems[item.id]).length;
   const requiredChecks = useMemo(
     () => (lesson.checklist?.items ?? []).filter((item) => item.required).map((item) => item.id),
     [lesson.checklist]
@@ -61,6 +76,12 @@ export function AcademyLessonPlayer({
 
   async function continueLesson() {
     if (!canContinue) return;
+    if (index < series.length - 1) {
+      setStep(index + 1);
+      retryAnswer();
+      questionRef.current?.scrollIntoView?.({ block: "start" });
+      return;
+    }
     setBusy(true);
     try {
       await onComplete(Object.keys(checkedItems).filter((id) => checkedItems[id]));
@@ -72,12 +93,13 @@ export function AcademyLessonPlayer({
   return (
     <div className="academy-c academy-c-phone">
       <div className="academy-c-shell">
-        <AcademyHeader variant="lesson" onBack={onBack} onExit={onExit} exitLabel={preview ? "Exit" : undefined} />
+        <AcademyHeader variant="lesson" onBack={onBack} onExit={onExit} exitLabel={exitLabel ?? (preview ? "Exit" : undefined)} />
         <AcademySegmentedProgress current={lesson.number} total={lesson.totalLessons} />
         <p className="kicker">
           {lesson.moduleTitle} · {lesson.minutes} min
         </p>
         <h1>{lesson.title}</h1>
+        {lesson.objective ? <p className="academy-c-objective"><strong>In this lesson:</strong> {lesson.objective}</p> : null}
         <AcademyHeroImage media={lesson.media} />
         {lesson.statement ? <AcademyParagraphs className="statement" text={lesson.statement} /> : null}
         {lesson.body ? <AcademyParagraphs className="support" text={lesson.body} /> : null}
@@ -113,6 +135,10 @@ export function AcademyLessonPlayer({
         ) : null}
         {lesson.checklist ? (
           <section className="academy-c-checklist">
+            <div aria-live="polite">
+              <AcademyProgress percent={checks.length ? Math.round((checkedCount / checks.length) * 100) : 0} label={`${checkedCount} of ${checks.length} checked`} />
+              {!checklistComplete ? <p className="academy-c-progress-label">Tick every required item to continue.</p> : null}
+            </div>
             {lesson.checklist.items.map((item) => (
               <label key={item.id} className="academy-c-check-item">
                 <input
@@ -152,15 +178,22 @@ export function AcademyLessonPlayer({
             {lesson.policy.closing ? <AcademyParagraphs className="support" text={lesson.policy.closing} /> : null}
           </section>
         ) : null}
-        {lesson.practice && !feedback ? (
+        {children}
+        {series.length > 1 ? (
+          <div ref={questionRef}>
+            <AcademyProgress percent={Math.round(((index + (feedback?.correct ? 1 : 0)) / series.length) * 100)} label={`Question ${index + 1} of ${series.length}`} />
+            {feedback ? <p className="academy-c-prompt academy-c-asked">{question?.prompt}</p> : null}
+          </div>
+        ) : null}
+        {question && !feedback ? (
           <>
             <AcademyScenario
-              heading={lesson.practice.heading}
-              quote={lesson.practice.quote}
-              prompt={lesson.practice.prompt}
+              heading={question.heading}
+              quote={question.quote}
+              prompt={question.prompt}
             />
             <div className="academy-c-answers">
-              {lesson.practice.answers.map((answer) => (
+              {question.answers.map((answer) => (
                 <AcademyAnswerOption
                   key={answer.id}
                   label={answer.label}
@@ -172,8 +205,8 @@ export function AcademyLessonPlayer({
           </>
         ) : null}
         {feedback ? <AcademyFeedback feedback={feedback} /> : null}
-        <div className="academy-c-dock">
-          {lesson.practice && !feedback ? (
+        {hideContinue ? null : <div className="academy-c-dock">
+          {question && !feedback ? (
             <AcademyPrimaryButton disabled={!selected || busy} onClick={checkAnswer}>
               Check answer
             </AcademyPrimaryButton>
@@ -183,10 +216,10 @@ export function AcademyLessonPlayer({
             </AcademyPrimaryButton>
           ) : (
             <AcademyPrimaryButton disabled={!canContinue || busy} onClick={continueLesson}>
-              Continue
+              {index < series.length - 1 ? "Next question" : "Continue"}
             </AcademyPrimaryButton>
           )}
-        </div>
+        </div>}
       </div>
     </div>
   );

@@ -9,7 +9,7 @@ type AcademyFeedbackProps = {
 export function AcademyFeedback({ feedback }: AcademyFeedbackProps) {
   const Icon = feedback.correct ? CircleCheck : CircleX;
   return (
-    <section className={`academy-c-feedback ${feedback.correct ? "is-correct" : "is-review"}`}>
+    <section role="status" className={`academy-c-feedback ${feedback.correct ? "is-correct" : "is-review"}`}>
       <Icon size={28} strokeWidth={1.7} />
       <h2>{feedback.title}</h2>
       <AcademyParagraphs text={feedback.body} />

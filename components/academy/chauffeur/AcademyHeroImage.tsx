@@ -1,5 +1,6 @@
 import { AcademySignedImage } from "@/components/academy/AcademySignedImage";
 import type { MediaView } from "@/lib/academy/contracts";
+import { isNeutralMedia } from "@/lib/academy/programme/photos";
 
 type AcademyHeroImageProps = {
   media: MediaView | null;
@@ -7,6 +8,15 @@ type AcademyHeroImageProps = {
 
 export function AcademyHeroImage({ media }: AcademyHeroImageProps) {
   if (!media) return null;
+  if (isNeutralMedia(media)) {
+    return (
+      <div className="academy-c-hero academy-c-hero-neutral" role="img" aria-label={media.alt}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/academy/brand/vantage-lane-monogram.png" alt="" />
+        <span>Photograph to follow</span>
+      </div>
+    );
+  }
   if (media.missing || !media.src) {
     return (
       <div className="academy-c-hero academy-c-hero-fallback" role="img" aria-label={media.alt}>

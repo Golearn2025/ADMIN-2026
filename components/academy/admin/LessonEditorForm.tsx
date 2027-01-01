@@ -5,22 +5,25 @@ import { apiFetch } from "@/lib/api/apiClient";
 import type { CourseBuilderView, LessonBuilderView } from "@/lib/academy/contracts";
 import type { LessonContent } from "@/lib/academy/domain";
 import {
+  blankQuestion,
   contentForTemplate,
+  draftHasQuestion,
   draftFromLesson,
   draftToPayload,
   friendlyLessonErrors,
   hasInteraction,
-  hasQuestion,
   newLessonDraft,
   validateLessonDraft,
   type LessonDraft,
   type LessonPreviewContext,
 } from "@/lib/academy/lesson-draft";
-import { isImplementedLessonTemplate, LESSON_TEMPLATES, type LessonTemplateId } from "@/lib/academy/templates";
+import { temporaryAsset, temporaryMediaView, temporaryPhoto } from "@/lib/academy/programme/photos";
+import { AcademyHeroImage } from "@/components/academy/chauffeur/AcademyHeroImage";
+import { isImplementedLessonTemplate, isProgrammeTemplate, LESSON_TEMPLATES, type LessonTemplateId } from "@/lib/academy/templates";
 import type { FieldError } from "@/lib/academy/validation/shared";
 import type { LessonPreviewState } from "./AcademyLivePreview";
 import { AcademyMediaField } from "./AcademyMediaField";
-import { ChecklistEditor, ConversationEditor, FeedbackEditor, Field, InstructionEditor, QuestionEditor, TextItemEditor } from "./lesson-editors";
+import { ChecklistEditor, ConversationEditor, FeedbackEditor, Field, InstructionEditor, newId, QuestionEditor, TextItemEditor } from "./lesson-editors";
 import { TEMPLATE_GALLERY_TITLES } from "./TemplateCardPreview";
 
 export function confirmDiscard() {
@@ -119,6 +122,7 @@ export function LessonEditorForm({
   const [saving, setSaving] = useState(false);
   const [justSaved, setJustSaved] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [openQuestion, setOpenQuestion] = useState<string | null>(null);
   const summary = useRef<HTMLDivElement>(null);
   const builder = course ?? loadedCourse;
   const draftCourseId = draft?.courseId;
@@ -195,7 +199,10 @@ export function LessonEditorForm({
   const titleError = errorFor((f) => f === "title") ?? (titleTouched && state.title.trim().length < 2 ? "Enter a lesson title of at least 2 characters." : null);
   const needsText = template === "text" || template === "image";
   const [statementLabel, statementHint, bodyLabel, bodyHint] = TEXT_LABELS[template] ?? DEFAULT_LABELS;
-  const practice = hasQuestion(template) ? content.practice : null;
+  const practice = draftHasQuestion(state) ? content.practice : null;
+  const temporary = !state.media.mediaId ? content.meta?.temporaryPhoto : undefined;
+  const extraQuestions = template === "knowledge_check" ? content.questions ?? [] : [];
+  const setExtra = (id: string, next: (typeof extraQuestions)[number]) => setContent({ questions: extraQuestions.map((q) => (q.id === id ? next : q)) });
 
   function update(patch: Partial<LessonDraft>) {
     setState((current) => (current ? { ...current, ...patch } : current));
@@ -270,11 +277,25 @@ export function LessonEditorForm({
           </div>
         </Section>
         {locked ? (
-          <p className="academy-notice">This template is not available yet.</p>
+          view && isProgrammeTemplate(template) ? (
+            <p className="academy-notice">
+              This lesson is managed in the course programme.{" "}
+              <a className="academy-link" href={`/academy/courses/${view.lesson.courseId}/programme/${template === "final_assessment" ? "assessment" : "certificate"}?source=course`}>Open settings</a>
+            </p>
+          ) : (
+            <p className="academy-notice">This template is not available yet.</p>
+          )
         ) : (
           <>
             <Section title="Photography and media">
-              <AcademyMediaField value={state.media} disabled={!canEdit} required={template === "image"} error={errorFor((f) => f === "mediaId")} onChange={(media) => update({ media })} />
+              {temporary ? (
+                <div className="academy-temp-photo">
+                  <p className="academy-notice">Temporary image: {temporaryAsset(temporary.asset)?.label}. Add a permanent photograph below to replace it.</p>
+                  <div className="academy-c"><AcademyHeroImage media={temporaryMediaView(temporary)} /></div>
+                  <Field id="lesson-photo-suggestion" label="Suggested replacement" multiline value={content.meta?.photoSuggestion ?? ""} onChange={(photoSuggestion) => setContent({ meta: { ...content.meta, photoSuggestion } })} />
+                </div>
+              ) : null}
+              <AcademyMediaField value={state.media} disabled={!canEdit} required={template === "image" && !temporary} error={errorFor((f) => f === "mediaId")} onChange={(media) => update({ media })} />
             </Section>
             <Section title="Lesson content">
               {needsText ? <p className="academy-hint">Fill in at least one of these two fields.</p> : null}
@@ -303,6 +324,12 @@ export function LessonEditorForm({
                 <>
                   <ConversationEditor {...content.conversation} onChange={(conversation) => setContent({ conversation })} />
                   {groupError("conversation")}
+                  <button type="button" className="academy-outline-btn w-fit" onClick={() => {
+                    if (!practice) setContent({ practice: blankQuestion(template, newId("reply")) });
+                    else if (window.confirm("Remove the choice of replies?")) setContent({ practice: null });
+                  }}>
+                    {practice ? "Remove reply choices" : "Add reply choices"}
+                  </button>
                 </>
               ) : null}
               {template === "interactive_checklist" ? <p className="academy-hint">Add the items to tick in the next section.</p> : null}
@@ -320,9 +347,22 @@ export function LessonEditorForm({
                 </>
               ) : null}
             </Section>
-            {hasInteraction(template) ? (
+            {hasInteraction(template) || practice ? (
               <Section title="Interaction and feedback">
                 {practice ? <FeedbackEditor practice={practice} onChange={(next) => setContent({ practice: next })} /> : null}
+                {template === "knowledge_check" ? (
+                  <>
+                    {extraQuestions.map((q, i) => (
+                      <details key={q.id} className="academy-item" open={q.id === openQuestion || undefined} onToggle={(e) => { const o = e.currentTarget.open; setOpenQuestion((cur) => (o ? q.id : cur === q.id ? null : cur)); }}>
+                        <summary>Question {i + 2}: {q.prompt || "New question"}</summary>
+                        <QuestionEditor prefix={`${q.id}-`} practice={q} scenario={false} onChange={(next) => setExtra(q.id, next)} />
+                        <FeedbackEditor prefix={`${q.id}-`} practice={q} onChange={(next) => setExtra(q.id, next)} />
+                        <button type="button" className="academy-ghost-btn w-fit" onClick={() => window.confirm(`Remove question ${i + 2}?`) && setContent({ questions: extraQuestions.filter((x) => x.id !== q.id) })}>Remove question</button>
+                      </details>
+                    ))}
+                    {extraQuestions.length < 19 ? <button type="button" className="academy-outline-btn w-fit" onClick={() => { const id = newId("q"); setOpenQuestion(id); setContent({ questions: [...extraQuestions, blankQuestion(template, id)] }); }}>Add another question</button> : null}
+                  </>
+                ) : null}
                 {template === "interactive_checklist" && content.checklist ? (
                   <>
                     <ChecklistEditor items={content.checklist.items} onChange={(items) => setContent({ checklist: { items } })} />
@@ -345,6 +385,7 @@ export function LessonEditorForm({
                 </select>
                 <p className="academy-hint">Changing the template keeps your title, photograph and main text.</p>
               </div>
+              <Field id="lesson-objective" label="Learning objective" tag="Optional" value={content.objective ?? ""} onChange={(objective) => setContent({ objective })} />
               {practice ? (
                 <>
                   <Field id="practice-heading" label="Heading above the question" value={practice.heading} onChange={(heading) => setContent({ practice: { ...practice, heading } })} />

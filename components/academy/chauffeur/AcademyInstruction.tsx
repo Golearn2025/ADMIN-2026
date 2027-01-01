@@ -13,6 +13,8 @@ export function AcademyInstruction({ tone, title, body }: AcademyInstructionProp
     <div className="academy-c-instruction">
       <Icon
         className={tone === "positive" ? "academy-c-instruction-positive" : "academy-c-instruction-negative"}
+        role="img"
+        aria-label={tone === "positive" ? "Do" : "Avoid"}
         size={22}
         strokeWidth={1.7}
       />

@@ -1244,3 +1244,6 @@ textarea.academy-input { resize: vertical; }
 .academy-media-picker::backdrop { background: transparent; }
 .academy-media-picker-panel { display: flex; flex-direction: column; gap: 14px; width: min(920px, 100%); max-height: min(calc(100dvh - 32px), 760px); padding: 18px; outline: none; }
 .academy-media-picker-body { flex: 1 1 auto; min-height: 120px; overflow: auto; padding: 3px; }
+.academy-temp-photo { display: grid; gap: 10px; }
+.academy-temp-photo .academy-c { max-width: 320px; min-height: 0; background: none; }
+.academy-temp-photo .academy-c-hero { margin: 0; }

@@ -260,7 +260,9 @@ export function QuestionEditor({
   scenario,
   error,
   onChange,
+  prefix = "",
 }: {
+  prefix?: string;
   practice: PracticeDefinition;
   scenario: boolean;
   error?: string | null;
@@ -270,16 +272,16 @@ export function QuestionEditor({
   return (
     <>
       {scenario ? (
-        <Field id="practice-quote" label="What does the passenger say?" tag="Optional" multiline value={practice.quote ?? ""} placeholder="e.g. Can I book you directly next time?" onChange={(value) => onChange({ ...practice, quote: value || null })} />
+        <Field id={`${prefix}practice-quote`} label="What does the passenger say?" tag="Optional" multiline value={practice.quote ?? ""} placeholder="e.g. Can I book you directly next time?" onChange={(value) => onChange({ ...practice, quote: value || null })} />
       ) : null}
-      <Field id="practice-prompt" label="Question" tag="Required" value={practice.prompt} error={error} placeholder={scenario ? "e.g. How do you respond?" : "e.g. When should you arrive for a pick-up?"} onChange={(prompt) => onChange({ ...practice, prompt })} />
+      <Field id={`${prefix}practice-prompt`} label="Question" tag="Required" value={practice.prompt} error={error} placeholder={scenario ? "e.g. How do you respond?" : "e.g. When should you arrive for a pick-up?"} onChange={(prompt) => onChange({ ...practice, prompt })} />
       <ItemList
         title={`${noun}s`}
         noun={noun}
         items={practice.answers}
         min={2}
         max={6}
-        create={() => ({ id: newId("answer"), label: "" })}
+        create={(): PracticeDefinition["answers"][number] => ({ id: newId("answer"), label: "" })}
         isEmpty={(answer) => !answer.label}
         onChange={(answers) =>
           onChange({
@@ -293,9 +295,12 @@ export function QuestionEditor({
           <>
             <input className="academy-input" aria-label={`${noun} text`} data-answer={answer.id} value={answer.label} placeholder={`Write this ${noun.toLowerCase()}`} onChange={(event) => update({ label: event.target.value })} />
             <label className="academy-check">
-              <input type="radio" name="correct-answer" checked={practice.correctAnswerId === answer.id} onChange={() => onChange({ ...practice, correctAnswerId: answer.id, approvedReply: null })} />
+              <input type="radio" name={`${prefix}correct-answer`} checked={practice.correctAnswerId === answer.id} onChange={() => onChange({ ...practice, correctAnswerId: answer.id, approvedReply: null })} />
               This is the correct {noun.toLowerCase()}
             </label>
+            {practice.correctAnswerId !== answer.id && (answer.feedback !== undefined || practice.answers.some((a) => a.feedback)) ? (
+              <textarea className="academy-input" rows={2} aria-label={`Why this ${noun.toLowerCase()} is wrong`} placeholder={`Why is this ${noun.toLowerCase()} wrong? (optional)`} value={answer.feedback ?? ""} onChange={(event) => update({ feedback: event.target.value })} />
+            ) : null}
           </>
         )}
       </ItemList>
@@ -303,19 +308,26 @@ export function QuestionEditor({
   );
 }
 
-export function FeedbackEditor({ practice, onChange }: { practice: PracticeDefinition; onChange: (practice: PracticeDefinition) => void }) {
+export function FeedbackEditor({ practice, onChange, prefix = "" }: { practice: PracticeDefinition; onChange: (practice: PracticeDefinition) => void; prefix?: string }) {
   const set = (key: keyof PracticeDefinition) => (value: string) => onChange({ ...practice, [key]: value });
   return (
     <div className="academy-items">
       <div className="academy-item academy-item-good">
         <span className="academy-item-name">Feedback for the correct answer</span>
-        <Field id="feedback-correct-title" label="Heading" value={practice.feedbackCorrectTitle} onChange={set("feedbackCorrectTitle")} />
-        <Field id="feedback-correct-body" label="Explanation" multiline value={practice.feedbackCorrectBody} onChange={set("feedbackCorrectBody")} />
+        <Field id={`${prefix}feedback-correct-title`} label="Heading" value={practice.feedbackCorrectTitle} onChange={set("feedbackCorrectTitle")} />
+        <Field id={`${prefix}feedback-correct-body`} label="Explanation" multiline value={practice.feedbackCorrectBody} onChange={set("feedbackCorrectBody")} />
       </div>
       <div className="academy-item academy-item-review">
         <span className="academy-item-name">Feedback for an incorrect answer</span>
-        <Field id="feedback-review-title" label="Heading" value={practice.feedbackReviewTitle} onChange={set("feedbackReviewTitle")} />
-        <Field id="feedback-review-body" label="Explanation" multiline value={practice.feedbackReviewBody} onChange={set("feedbackReviewBody")} />
+        <Field id={`${prefix}feedback-review-title`} label="Heading" value={practice.feedbackReviewTitle} onChange={set("feedbackReviewTitle")} />
+        <Field id={`${prefix}feedback-review-body`} label="Explanation" multiline value={practice.feedbackReviewBody} onChange={set("feedbackReviewBody")} />
+        {practice.answers.some((a) => a.feedback !== undefined) ? (
+          <p className="academy-hint">Used when an answer has no explanation of its own.</p>
+        ) : (
+          <button type="button" className="academy-link w-fit" onClick={() => onChange({ ...practice, answers: practice.answers.map((a) => (a.id === practice.correctAnswerId ? a : { ...a, feedback: "" })) })}>
+            Explain each incorrect answer separately
+          </button>
+        )}
       </div>
     </div>
   );
