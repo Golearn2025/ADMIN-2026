@@ -68,9 +68,9 @@ DECLARE
   blocking boolean := false;
   selected_vehicle_id uuid;
   as_of date := (now() AT TIME ZONE 'Europe/London')::date;
-  scheduled_at timestamptz;
+  v_scheduled_at timestamptz;
   passenger_count integer;
-  duration_min numeric;
+  v_duration_min numeric;
   leg_category text;
   leg_model text;
   dl public.driver_documents%ROWTYPE;
@@ -134,12 +134,12 @@ BEGIN
 
   IF p_leg_id IS NOT NULL THEN
     SELECT bl.scheduled_at, b.passenger_count, bl.duration_min, bl.vehicle_category_id, bl.vehicle_model_id
-      INTO scheduled_at, passenger_count, duration_min, leg_category, leg_model
+      INTO v_scheduled_at, passenger_count, v_duration_min, leg_category, leg_model
     FROM public.booking_legs bl
     JOIN public.bookings b ON b.id = bl.booking_id
     WHERE bl.id = p_leg_id;
-    IF scheduled_at IS NOT NULL THEN
-      as_of := (scheduled_at AT TIME ZONE 'Europe/London')::date;
+    IF v_scheduled_at IS NOT NULL THEN
+      as_of := (v_scheduled_at AT TIME ZONE 'Europe/London')::date;
     END IF;
   END IF;
 
@@ -524,7 +524,7 @@ BEGIN
     END IF;
   END IF;
 
-  IF p_leg_id IS NOT NULL AND scheduled_at IS NOT NULL THEN
+  IF p_leg_id IS NOT NULL AND v_scheduled_at IS NOT NULL THEN
     SELECT count(*) INTO conflict_count
     FROM public.booking_legs other
     WHERE other.assigned_driver_id = p_driver_id
@@ -533,7 +533,7 @@ BEGIN
       AND other.status::text NOT IN ('COMPLETED', 'CANCELLED')
       AND other.scheduled_at IS NOT NULL
       AND tstzrange(other.scheduled_at, other.scheduled_at + make_interval(mins => greatest(coalesce(other.duration_min, 60), 30)::integer), '[)')
-          && tstzrange(scheduled_at, scheduled_at + make_interval(mins => greatest(coalesce(duration_min, 60), 30)::integer), '[)');
+          && tstzrange(v_scheduled_at, v_scheduled_at + make_interval(mins => greatest(coalesce(v_duration_min, 60), 30)::integer), '[)');
     IF conflict_count > 0 THEN
       reasons := reasons || jsonb_build_array(jsonb_build_object('code', 'BOOKING_CONFLICT', 'severity', 'block', 'message', 'Driver already has a conflicting booking.'));
       blocking := true;

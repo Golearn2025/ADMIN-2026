@@ -306,5 +306,9 @@ test("RC SQL is local only and includes rollback", () => {
   );
   assert.match(sql, /Do not apply to production/);
   assert.match(sql, /commercial_standards_ready/);
+  assert.match(sql, /v_scheduled_at/);
+  assert.doesNotMatch(sql, /&& tstzrange\(scheduled_at, scheduled_at/);
   assert.match(rollback, /CREATE OR REPLACE FUNCTION public.driver_job_eligibility/);
+  assert.doesNotMatch(rollback, /DROP TABLE IF EXISTS public\.job_eligibility_incidents/);
+  assert.match(rollback, /Operational incident history is preserved/);
 });
