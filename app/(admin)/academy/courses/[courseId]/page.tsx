@@ -3,7 +3,7 @@
 import { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { ChevronDown, ChevronLeft, ChevronUp, Eye, Images, Plus } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronUp, ClipboardCheck, Eye, Upload, Images, Plus } from "lucide-react";
 import { confirmDiscard, LessonEditorForm, useUnsavedWarning } from "@/components/academy/admin/LessonEditorForm";
 import { useAcademyStudioChrome } from "@/components/academy/admin/AcademyStudioChrome";
 import { AcademyLivePreview, type LessonPreviewState } from "@/components/academy/admin/AcademyLivePreview";
@@ -16,7 +16,7 @@ import type { CourseBuilderView, PlayerCourseView } from "@/lib/academy/contract
 import { MEDIA_UNAVAILABLE_MESSAGE, mediaChoiceFromView, mediaViewFromChoice, type LessonMediaChoice } from "@/lib/academy/lesson-draft";
 import { findPreparedLesson, findSavedPreparedLesson, preparedLessonDraft } from "@/lib/academy/content/prepared-lessons";
 import { parseStoredMediaUrl } from "@/lib/academy/media-library/framing";
-import { isImplementedLessonTemplate } from "@/lib/academy/templates";
+import { isImplementedLessonTemplate, isProgrammeTemplate } from "@/lib/academy/templates";
 import "@/components/academy/chauffeur/concept-c.css";
 
 type CourseSettings = { title: string; description: string; category: string; cover: LessonMediaChoice };
@@ -41,7 +41,7 @@ function CourseStudioInner() {
   const [saving, setSaving] = useState(false);
   const [settings, setSettings] = useState<CourseSettings | null>(null);
   const [settingsError, setSettingsError] = useState<string | null>(null);
-  const [selectedLessonId, setSelectedLessonId] = useState<string | null>(null);
+  const [selectedLessonId, setSelectedLessonId] = useState<string | null>(() => search.get("lesson"));
   const [openModules, setOpenModules] = useState<Record<string, boolean>>({});
   const [targetModule, setTargetModule] = useState("");
   const [moduleTitle, setModuleTitle] = useState("");
@@ -64,11 +64,11 @@ function CourseStudioInner() {
     }
     setData(body);
     setOpenModules((current) =>
-      Object.keys(current).length ? current : Object.fromEntries(body.modules.map((module, index) => [module.id, index === 0]))
+      Object.keys(current).length ? current : Object.fromEntries(body.modules.map((module, index) => [module.id, search.get("lesson") ? module.lessons.some((lesson) => lesson.id === search.get("lesson")) : index === 0]))
     );
     const previewResponse = await apiFetch(`/api/admin/academy/player/${courseId}`);
     if (previewResponse.ok) setPreview(await previewResponse.json());
-  }, [courseId]);
+  }, [courseId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     load().catch((err: Error) => setError(err.message));
@@ -115,6 +115,12 @@ function CourseStudioInner() {
   function openLesson(id: string) {
     if (id === selectedLesson?.id && !creating) return;
     if (lessonDirty && !confirmDiscard()) return;
+    const template = data?.modules.flatMap((module) => module.lessons).find((lesson) => lesson.id === id)?.template;
+    if (isProgrammeTemplate(template)) {
+      if (settingsDirty && !confirmDiscard()) return;
+      router.push(`/academy/courses/${courseId}/programme/${template === "final_assessment" ? "assessment" : "certificate"}?source=course`);
+      return;
+    }
     setLessonPreview(null);
     setSelectedLessonId(id);
     const owner = data?.modules.find((module) => module.lessons.some((lesson) => lesson.id === id));
@@ -205,7 +211,15 @@ function CourseStudioInner() {
           <a href="/academy/media" target="_blank" rel="noreferrer" className="academy-ghost-btn">
             <Images size={16} /> Media Library
           </a>
-          <Link href={`/academy/courses/${courseId}/preview`} className="academy-ghost-btn">
+          {data?.canEdit ? (
+            <Link href={`/academy/courses/${courseId}/programme/import`} className="academy-ghost-btn" onClick={(event) => anyDirty && !confirmDiscard() && event.preventDefault()}>
+              <Upload size={16} /> Import Content
+            </Link>
+          ) : null}
+          <Link href={`/academy/courses/${courseId}/programme/review`} className="academy-ghost-btn" onClick={(event) => anyDirty && !confirmDiscard() && event.preventDefault()}>
+            <ClipboardCheck size={16} /> Course review
+          </Link>
+          <Link href={`/academy/courses/${courseId}/programme/learn`} className="academy-ghost-btn" onClick={(event) => anyDirty && !confirmDiscard() && event.preventDefault()}>
             <Eye size={16} /> Preview as chauffeur
           </Link>
         </div>

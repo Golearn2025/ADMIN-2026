@@ -77,6 +77,7 @@ export default function CoursePreviewPage() {
         <button type="button" className="academy-ghost-btn" onClick={() => setPreviewSurface("home")}>
           Course home
         </button>
+        <a href={`/academy/courses/${params.courseId}/programme/learn`} className="academy-ghost-btn">Full course preview</a>
         <button type="button" className="academy-ghost-btn" onClick={() => setPreviewSurface("lesson")}>
           Lesson
         </button>

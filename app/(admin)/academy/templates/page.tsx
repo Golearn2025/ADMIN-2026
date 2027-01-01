@@ -59,6 +59,13 @@ function TemplateGalleryInner() {
         {ready ? null : (
           <p className="academy-notice">To add a lesson, <Link className="academy-link" href="/academy/courses">open a course</Link> and choose a module.</p>
         )}
+        {courseId ? (
+          <p className="academy-notice">
+            Final assessment and certificate are managed in the course programme.{" "}
+            <Link className="academy-link" href={`/academy/courses/${courseId}/programme/assessment`}>Open assessment</Link>{" · "}
+            <Link className="academy-link" href={`/academy/courses/${courseId}/programme/certificate`}>Open certificate</Link>
+          </p>
+        ) : null}
         <div className="academy-template-grid">
           {LESSON_TEMPLATES.map((item) => (
             <button
