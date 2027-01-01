@@ -1,4 +1,5 @@
 import { Check, X } from "lucide-react";
+import { AcademyParagraphs } from "./AcademyParagraphs";
 
 type AcademyInstructionProps = {
   tone: "positive" | "negative";
@@ -17,7 +18,7 @@ export function AcademyInstruction({ tone, title, body }: AcademyInstructionProp
       />
       <div>
         <strong>{title}</strong>
-        <p>{body}</p>
+        <AcademyParagraphs text={body} />
       </div>
     </div>
   );

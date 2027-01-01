@@ -8,6 +8,7 @@ import MediaPage from "../../../app/(admin)/academy/media/page";
 import { AcademyStudioChromeProvider } from "../../../components/academy/admin/AcademyStudioChrome";
 import { IMPLEMENTED_LESSON_TEMPLATES, type LessonTemplateId } from "../templates";
 import { validateLessonWrite } from "../validation/lesson";
+import { PREPARED_LESSONS } from "../content/prepared-lessons";
 import { storedMediaUrl } from "../media-library/framing";
 import "../../../components/academy/admin/academy-studio.css";
 
@@ -28,6 +29,7 @@ let durable = true;
 const SID = "11111111-1111-4111-8111-111111111111";
 let hosted = false;
 let cover: any = null;
+let preparedCourse: any = null;
 let signs = 0;
 let uploadKeys: string[] = [];
 let cats = [{ id: "k1", name: "General", isDefault: true, archived: false }];
@@ -39,7 +41,8 @@ w.confirm = () => { confirms += 1; return confirmAnswer; };
 w.fetch = async (url: string, init?: RequestInit) => {
   const method = init?.method ?? "GET";
   const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
-  if (url.includes("/media/sign")) return json({ urls: { [SID]: `${PIXEL}#${++signs}` }, expiresAt: Date.now() + 300000 });
+  if (preparedCourse && method === "GET" && url.includes("/courses/")) return json(preparedCourse);
+  if (url.includes("/media/sign")) return json({ urls: { [url.split("ids=")[1]]: `${PIXEL}#${++signs}` }, expiresAt: Date.now() + 300000 });
   if (url.includes("/media/categories")) {
     const body = JSON.parse(String(init?.body));
     const id = url.split("/")[6];
@@ -151,6 +154,9 @@ async function templateCase(template: LessonTemplateId) {
   await type("#lesson-title", "Live title");
   ok(preview().includes("Live title"), "live title");
   for (const [field, value] of spec.fill) await type(field, value);
+  await type("#lesson-body", "First paragraph\n\nSecond paragraph");
+  ok($$(".academy-device-screen .academy-c-para").map((p) => p.textContent).join("|") === "First paragraph|Second paragraph", "separate paragraphs");
+  for (const [field, value] of spec.fill) if (field === "#lesson-body") await type(field, value);
   ok(preview().includes(spec.live), "live content");
 
   if (spec.interaction && template !== "interactive_checklist") {
@@ -312,6 +318,28 @@ cases.push(
     }
     Date.now = realNow;
     hosted = false;
+  }],
+  ["prepared lesson saves once", async () => {
+    const lesson = PREPARED_LESSONS["foundation-1-1"];
+    const build = (lessons: any[]) => ({ ...course, modules: [{ ...course.modules[0], id: lesson.moduleId, lessons }], mediaLibrary: [{ id: lesson.mediaId, alt: "Cover", src: storedMediaUrl(lesson.mediaId, "display"), webpSrc: null, missing: false, objectPosition: "50% 40%" }] });
+    preparedCourse = build([]);
+    w.__course = lesson.courseId;
+    await mount(<CourseStudioPage />, "prepared=foundation-1-1");
+    await wait(".academy-c-hero img[src]");
+    ok($$(".academy-device-screen .academy-c-para").map((p) => p.textContent).join("|") === lesson.paragraphs.join("|"), "all paragraphs");
+    ok(preview().includes(lesson.statement) && writes.length === 0, "unsaved");
+    await click("Save Lesson");
+    await tick(80);
+    const body = writes[0]?.body;
+    ok(writes.length === 1 && writes[0].url.includes(lesson.moduleId) && body.preparedKey === "foundation-1-1" && body.mediaId === lesson.mediaId, "one save");
+    root.unmount();
+    preparedCourse = build([{ ...saved, moduleId: lesson.moduleId, title: lesson.title }]);
+    await mount(<CourseStudioPage />, "prepared=foundation-1-1");
+    await wait("#lesson-title");
+    ok(document.body.textContent!.includes("already been saved") && !document.body.textContent!.includes("Not saved") && writes.length === 0, "no duplicate");
+    root.unmount();
+    preparedCourse = null;
+    w.__course = "";
   }]
 );
 

@@ -1,3 +1,4 @@
+import { AcademyParagraphs } from "./AcademyParagraphs";
 import { AcademyQuote } from "./AcademyQuote";
 
 type AcademyScenarioProps = {
@@ -11,7 +12,7 @@ export function AcademyScenario({ heading, quote, prompt }: AcademyScenarioProps
     <section>
       <p className="kicker">{heading}</p>
       {quote ? <AcademyQuote quote={quote} /> : null}
-      <p className="academy-c-prompt">{prompt}</p>
+      <AcademyParagraphs className="academy-c-prompt" text={prompt} />
     </section>
   );
 }

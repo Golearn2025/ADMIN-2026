@@ -14,6 +14,7 @@ import { TEMPLATE_GALLERY_TITLES } from "@/components/academy/admin/TemplateCard
 import { apiFetch } from "@/lib/api/apiClient";
 import type { CourseBuilderView, PlayerCourseView } from "@/lib/academy/contracts";
 import { MEDIA_UNAVAILABLE_MESSAGE, mediaChoiceFromView, mediaViewFromChoice, type LessonMediaChoice } from "@/lib/academy/lesson-draft";
+import { findPreparedLesson, findSavedPreparedLesson, preparedLessonDraft } from "@/lib/academy/content/prepared-lessons";
 import { parseStoredMediaUrl } from "@/lib/academy/media-library/framing";
 import { isImplementedLessonTemplate } from "@/lib/academy/templates";
 import "@/components/academy/chauffeur/concept-c.css";
@@ -45,8 +46,10 @@ function CourseStudioInner() {
   const [targetModule, setTargetModule] = useState("");
   const [moduleTitle, setModuleTitle] = useState("");
   const [addingModule, setAddingModule] = useState(false);
-  const draftModuleId = search.get("moduleId") ?? "";
-  const templateParam = search.get("template") ?? "";
+  const preparedKey = search.get("prepared") ?? "";
+  const prepared = findPreparedLesson(preparedKey, courseId);
+  const draftModuleId = prepared?.moduleId ?? search.get("moduleId") ?? "";
+  const templateParam = prepared?.template ?? search.get("template") ?? "";
   const draftTemplate = draftModuleId && isImplementedLessonTemplate(templateParam) ? templateParam : null;
   const settingsDirty = Boolean(data && settings && JSON.stringify(settings) !== JSON.stringify(settingsFrom(data)));
   const anyDirty = lessonDirty || settingsDirty;
@@ -95,11 +98,13 @@ function CourseStudioInner() {
     return () => setChrome({ saved: true, saving: false, canEdit: false });
   }, [anyDirty, data, draftTemplate, saving, setChrome, settings, settingsDirty]);
 
-  const selectedLesson = data?.modules.flatMap((module) => module.lessons).find((lesson) => lesson.id === selectedLessonId) ?? null;
   const draftModule = data?.modules.find((module) => module.id === draftModuleId) ?? null;
-  const creating = Boolean(draftTemplate && draftModule);
+  // Reopening a prepared link after saving shows the saved lesson.
+  const savedPrepared = prepared && draftModule ? findSavedPreparedLesson(prepared, draftModule.lessons) : null;
+  const selectedLesson = savedPrepared ?? data?.modules.flatMap((module) => module.lessons).find((lesson) => lesson.id === selectedLessonId) ?? null;
+  const creating = Boolean(draftTemplate && draftModule && !savedPrepared);
   const editing = creating || Boolean(selectedLesson);
-  const editorKey = creating ? `new-${draftModuleId}-${draftTemplate}` : selectedLesson?.id ?? "none";
+  const editorKey = creating ? `new-${draftModuleId}-${draftTemplate}-${preparedKey}` : selectedLesson?.id ?? "none";
   const activeModule = creating ? draftModule : data?.modules.find((module) => module.id === selectedLesson?.moduleId);
   const activeTemplate = (lessonPreview?.draft.template ?? (creating ? draftTemplate : selectedLesson?.template)) || null;
 
@@ -108,19 +113,19 @@ function CourseStudioInner() {
   }
 
   function openLesson(id: string) {
-    if (id === selectedLessonId && !creating) return;
+    if (id === selectedLesson?.id && !creating) return;
     if (lessonDirty && !confirmDiscard()) return;
     setLessonPreview(null);
     setSelectedLessonId(id);
     const owner = data?.modules.find((module) => module.lessons.some((lesson) => lesson.id === id));
     if (owner) setOpenModules((current) => ({ ...current, [owner.id]: true }));
-    if (creating) leave();
+    if (creating || savedPrepared) leave();
   }
 
   function closeEditor() {
     setLessonPreview(null);
     setSelectedLessonId(null);
-    if (creating) leave();
+    if (creating || savedPrepared) leave();
   }
 
   async function saveSettings() {
@@ -206,6 +211,7 @@ function CourseStudioInner() {
         </div>
       </div>
       {error ? <p className="academy-error px-5 py-2" role="alert">{error}</p> : null}
+      {preparedKey && data && !(prepared && draftModule) ? <p className="academy-error px-5 py-2" role="alert">This prepared lesson is not available for this course.</p> : null}
       {settings && data ? (
         <section className="academy-course-settings" aria-label="Course settings">
           <h2 className="text-base">Course settings</h2>
@@ -261,7 +267,7 @@ function CourseStudioInner() {
                   <div className="space-y-1 pb-2">
                     {module.lessons.length === 0 && !(creating && draftModuleId === module.id) ? <p className="academy-studio-muted px-3 py-1 text-sm">No lessons yet.</p> : null}
                     {module.lessons.map((lesson) => (
-                      <button key={lesson.id} type="button" className="academy-lesson-item" data-selected={!creating && selectedLessonId === lesson.id ? "true" : "false"} onClick={() => openLesson(lesson.id)}>
+                      <button key={lesson.id} type="button" className="academy-lesson-item" data-selected={!creating && selectedLesson?.id === lesson.id ? "true" : "false"} onClick={() => openLesson(lesson.id)}>
                         {lesson.title}
                         <span className="academy-studio-muted ml-auto text-sm">{TEMPLATE_GALLERY_TITLES[lesson.template]}</span>
                       </button>
@@ -306,10 +312,12 @@ function CourseStudioInner() {
                 </div>
                 {activeTemplate ? <span className="academy-tag">{TEMPLATE_GALLERY_TITLES[activeTemplate]}</span> : null}
               </div>
+              {prepared && creating && data.canEdit ? <p className="academy-notice mb-4">This lesson has been prepared for your review. Nothing is saved until you select Save Lesson.</p> : null}
+              {savedPrepared ? <p className="academy-notice mb-4">This prepared lesson has already been saved. You are viewing the saved version.</p> : null}
               {creating && draftTemplate ? (
                 <LessonEditorForm
                   key={editorKey}
-                  draft={{ courseId, moduleId: draftModuleId, template: draftTemplate }}
+                  draft={{ courseId, moduleId: draftModuleId, template: draftTemplate, prepared: prepared ? { key: preparedKey, initial: preparedLessonDraft(prepared, data) } : undefined }}
                   course={data}
                   onPreview={setLessonPreview}
                   onDirty={setLessonDirty}

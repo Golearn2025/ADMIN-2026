@@ -7,6 +7,7 @@ import { AcademyFeedback } from "./AcademyFeedback";
 import { AcademyHeader } from "./AcademyHeader";
 import { AcademyHeroImage } from "./AcademyHeroImage";
 import { AcademyInstruction } from "./AcademyInstruction";
+import { AcademyParagraphs } from "./AcademyParagraphs";
 import { AcademyPrimaryButton } from "./AcademyPrimaryButton";
 import { AcademyScenario } from "./AcademyScenario";
 import { AcademySegmentedProgress } from "./AcademySegmentedProgress";
@@ -78,8 +79,8 @@ export function AcademyLessonPlayer({
         </p>
         <h1>{lesson.title}</h1>
         <AcademyHeroImage media={lesson.media} />
-        {lesson.statement ? <p className="statement">{lesson.statement}</p> : null}
-        {lesson.body ? <p className="support">{lesson.body}</p> : null}
+        {lesson.statement ? <AcademyParagraphs className="statement" text={lesson.statement} /> : null}
+        {lesson.body ? <AcademyParagraphs className="support" text={lesson.body} /> : null}
         {lesson.instructions.map((item) => (
           <AcademyInstruction key={item.id} tone={item.tone} title={item.title} body={item.body} />
         ))}
@@ -101,11 +102,11 @@ export function AcademyLessonPlayer({
         ) : null}
         {lesson.conversation ? (
           <section className="academy-c-conversation">
-            {lesson.conversation.setting ? <p className="support">{lesson.conversation.setting}</p> : null}
+            {lesson.conversation.setting ? <AcademyParagraphs className="support" text={lesson.conversation.setting} /> : null}
             {lesson.conversation.turns.map((turn) => (
               <article key={turn.id} className="academy-c-turn" data-chauffeur={/chauffeur|driver/i.test(turn.speaker) ? "true" : undefined}>
                 <strong>{turn.speaker}</strong>
-                <p>{turn.text}</p>
+                <AcademyParagraphs text={turn.text} />
               </article>
             ))}
           </section>
@@ -121,7 +122,7 @@ export function AcademyLessonPlayer({
                 />
                 <span>
                   <strong>{item.title}</strong>
-                  {item.body ? <em>{item.body}</em> : null}
+                  {item.body ? <AcademyParagraphs as="em" text={item.body} /> : null}
                 </span>
               </label>
             ))}
@@ -134,7 +135,7 @@ export function AcademyLessonPlayer({
                 <span>{index + 1}</span>
                 <div>
                   <strong>{step.title}</strong>
-                  <p>{step.body}</p>
+                  <AcademyParagraphs text={step.body} />
                 </div>
               </li>
             ))}
@@ -145,10 +146,10 @@ export function AcademyLessonPlayer({
             {lesson.policy.rules.map((rule) => (
               <article key={rule.id}>
                 <strong>{rule.title}</strong>
-                <p>{rule.body}</p>
+                <AcademyParagraphs text={rule.body} />
               </article>
             ))}
-            {lesson.policy.closing ? <p className="support">{lesson.policy.closing}</p> : null}
+            {lesson.policy.closing ? <AcademyParagraphs className="support" text={lesson.policy.closing} /> : null}
           </section>
         ) : null}
         {lesson.practice && !feedback ? (

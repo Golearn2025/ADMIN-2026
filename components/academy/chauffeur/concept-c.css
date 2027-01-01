@@ -474,3 +474,10 @@
   border-bottom-right-radius: 4px;
   background: var(--c-quote);
 }
+
+/* Multi-paragraph lesson text. */
+.academy-c .academy-c-para { overflow-wrap: break-word; }
+.academy-c .academy-c-para + .academy-c-para { margin-top: 8px; }
+.academy-c p.support.academy-c-para { margin: 0 0 14px; line-height: 1.6; }
+.academy-c p.support.academy-c-para:not(:has(+ .support)) { margin-bottom: 20px; }
+.academy-c .statement:has(+ .support.academy-c-para) { margin-bottom: 16px; }

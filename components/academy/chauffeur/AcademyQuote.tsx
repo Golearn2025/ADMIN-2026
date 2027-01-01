@@ -1,3 +1,5 @@
+import { AcademyParagraphs } from "./AcademyParagraphs";
+
 type AcademyQuoteProps = {
   quote: string;
 };
@@ -8,7 +10,7 @@ export function AcademyQuote({ quote }: AcademyQuoteProps) {
       <span className="academy-c-quote-mark" aria-hidden="true">
         “
       </span>
-      <p>{quote}</p>
+      <div><AcademyParagraphs text={quote} /></div>
     </blockquote>
   );
 }

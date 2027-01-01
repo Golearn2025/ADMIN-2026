@@ -99,15 +99,15 @@ export function LessonEditorForm({
   onDirty,
 }: {
   lessonId?: string;
-  draft?: { courseId: string; moduleId: string; template: LessonTemplateId };
+  draft?: { courseId: string; moduleId: string; template: LessonTemplateId; prepared?: { key: string; initial: LessonDraft } };
   course?: CourseBuilderView;
   onSaved?: (view: LessonBuilderView) => void;
   onCancel?: () => void;
   onPreview?: (state: LessonPreviewState) => void;
   onDirty?: (dirty: boolean) => void;
 }) {
-  const [state, setState] = useState<LessonDraft | null>(() => (draft ? newLessonDraft(draft.template) : null));
-  const [baseline, setBaseline] = useState(() => (draft ? JSON.stringify(newLessonDraft(draft.template)) : ""));
+  const [state, setState] = useState<LessonDraft | null>(() => (draft ? draft.prepared?.initial ?? newLessonDraft(draft.template) : null));
+  const [baseline, setBaseline] = useState(() => (draft ? JSON.stringify(draft.prepared?.initial ?? newLessonDraft(draft.template)) : ""));
   const [savedId, setSavedId] = useState(lessonId ?? null);
   const [view, setView] = useState<LessonBuilderView | null>(null);
   const [loadedCourse, setLoadedCourse] = useState<CourseBuilderView | null>(null);
@@ -217,7 +217,7 @@ export function LessonEditorForm({
     if (validateLessonDraft(state).length) return showSummary();
     setSaving(true);
     try {
-      const body = JSON.stringify(draftToPayload(state));
+      const body = JSON.stringify(!savedId && draft?.prepared ? { ...draftToPayload(state), preparedKey: draft.prepared.key } : draftToPayload(state));
       let response = savedId
         ? await apiFetch(`/api/admin/academy/lessons/${savedId}`, { method: "PATCH", body })
         : await apiFetch(`/api/admin/academy/courses/${draft!.courseId}/modules/${draft!.moduleId}/lessons`, { method: "POST", body });

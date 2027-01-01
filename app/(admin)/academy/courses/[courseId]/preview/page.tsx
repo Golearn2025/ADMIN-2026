@@ -31,6 +31,10 @@ export default function CoursePreviewPage() {
   }, [params.courseId, router, setChrome]);
 
   useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("view") === "lesson") setPreviewSurface("lesson");
+  }, []);
+
+  useEffect(() => {
     apiFetch(`/api/admin/academy/player/${params.courseId}`)
       .then(async (response) => {
         const body = await response.json();
