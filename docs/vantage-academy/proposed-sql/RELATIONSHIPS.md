@@ -27,4 +27,6 @@ erDiagram
 - `drivers` is reused and is not altered. Driver organisation match is a trigger.
 - A converted learner keeps `academy_learners.id`. New active enrolments use `drivers.id`.
 - Recertification inserts a new enrolment `cycle_number`. Historical progress stays on the previous enrolment.
-- Future assessment, certificate and annual badge tables can reference these keys without rebuilding the foundation.
+- Published versions freeze modules, lessons and referenced media. A revision uses a new draft version.
+- Completed enrolments and progress keep identity, answers, timestamps and organisation.
+- Future assessment, certificate and annual badge tables can reference `academy_course_versions`, `academy_enrolments`, `drivers` and `academy_learners` without rebuilding the foundation.

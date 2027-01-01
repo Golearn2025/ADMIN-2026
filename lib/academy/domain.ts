@@ -180,6 +180,7 @@ export type EnrolmentRecord = {
   learnerId?: AcademyId | null;
   cycleNumber?: number;
   status: EnrolmentStatus;
+  completedAt?: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -191,6 +192,7 @@ export type LessonProgressRecord = {
   status: LessonProgressStatus;
   selectedAnswerId: AcademyId | null;
   lastResultCorrect: boolean | null;
+  completedAt?: string | null;
   updatedAt: string;
 };
 

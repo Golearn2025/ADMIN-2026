@@ -110,8 +110,8 @@ function liveSnapshot() {
         courseId: COURSE,
         courseVersionId: VERSION,
         learnerKey: DRIVER,
-        driverId: DRIVER,
-        learnerId: null,
+        driverId: DRIVER as string | null,
+        learnerId: null as string | null,
         status: "active" as const,
         createdAt: now,
         updatedAt: now,
@@ -202,6 +202,31 @@ describe("Academy repository contract", () => {
     });
     const http = readFileSync(join(process.cwd(), "lib/academy/http.ts"), "utf8");
     assert.equal(http.includes("requireAdminAccess"), true);
+  });
+
+  it("does not overwrite an existing learner conversion or display name", async () => {
+    const client = createMockAcademyDbClient(ORG, {
+      academy_learners: [
+        {
+          id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          organization_id: ORG,
+          display_name: "Converted learner",
+          linked_driver_id: DRIVER,
+          status: "active",
+        },
+      ],
+    });
+    const repository = createSupabaseAcademyRepository(client);
+    const snapshot = liveSnapshot();
+    snapshot.enrolments[0] = {
+      ...snapshot.enrolments[0]!,
+      driverId: null,
+      learnerId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      learnerKey: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    };
+    await repository.write(snapshot);
+    assert.equal(client.tables.academy_learners[0]?.display_name, "Converted learner");
+    assert.equal(client.tables.academy_learners[0]?.linked_driver_id, DRIVER);
   });
 
   it("rejects a live write for a different organisation", async () => {

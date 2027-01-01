@@ -5,19 +5,23 @@ These files are **not** active migrations.
 - Do not copy them into `supabase/migrations/` without owner approval.
 - Do not execute them against VL NEW or any other live project.
 - Do not register them in `supabase_migrations.schema_migrations`.
+- Phase 2A is not approved. Phase 2B is not authorised.
 
 ## Contents
 
 | File | Purpose |
 |---|---|
-| `001-academy-foundation.sql` | Smallest proposed first migration |
-| `001-academy-foundation-preflight.sql` | Read-only checks before a later approved apply |
+| `001-academy-foundation.sql` | Hardened proposed first migration |
+| `001-academy-foundation-preflight.sql` | Read-only live checks before a later approved apply |
 | `001-academy-foundation-validate.sql` | Read-only validation queries after a later approved apply |
 | `001-academy-foundation-rollback.sql` | Drop order if an approved apply must be reversed before live learning data exists |
 | `001-academy-foundation-recovery.md` | Transaction, preflight, rollback and post-history recovery plan |
-| `future-deferred.sql` | Separate later proposals: examinations, certificates, accreditation, badges, passport, agreements, rate cards, subscriptions |
+| `001-academy-foundation-local-stub.sql` | Disposable local identity stub for executable tests only |
+| `001-academy-foundation-tests.sql` | Executable positive and negative PostgreSQL tests |
+| `run-local-postgres-tests.sh` | Local disposable runner. Never points at production |
+| `PERMISSIONS.md` | Grant matrix and database versus application guarantees |
+| `CONVERSION-LIFECYCLE.md` | Learner-to-driver lifecycle |
+| `future-deferred.sql` | Separate later proposals: examinations, certificates, accreditation, badges |
 | `RELATIONSHIPS.md` | Relationship diagram for the nine foundation tables |
-
-Phase 2 may apply `001` only after explicit owner approval.
 
 The complete shareable review copy is `PHASE-2A-COMPLETE-REVIEW.sql`. It is still proposed SQL, not an active migration.

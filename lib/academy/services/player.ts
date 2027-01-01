@@ -162,17 +162,20 @@ export function completePlayerLesson(courseId: string, lessonId: string, checked
       status: "completed",
       selectedAnswerId: null,
       lastResultCorrect: null,
+      completedAt: stamp,
       updatedAt: stamp,
     };
     snapshot.progress.push(row);
   } else {
     row.status = "completed";
+    row.completedAt = stamp;
     row.updatedAt = stamp;
   }
   const lessons = lessonsForVersion(snapshot, version.id);
   const progress = enrolmentProgress(snapshot, enrolment.id, version.id);
   if (progress.completed === lessons.length) {
     enrolment.status = "completed";
+    enrolment.completedAt = stamp;
     enrolment.updatedAt = stamp;
   }
   appendAudit(snapshot, {

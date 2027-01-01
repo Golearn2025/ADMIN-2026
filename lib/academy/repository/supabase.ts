@@ -60,16 +60,20 @@ export function createSupabaseAcademyRepository(client: AcademyDbClient): Academ
   }
   return {
     async read() {
-      const [media, courses, versions, modules, lessons, enrolments, progress, audit] = await Promise.all([
+      const [media, courses, versions, modules, lessons, learners, enrolments, progress, audit] = await Promise.all([
         client.select("academy_media"),
         client.select("academy_courses"),
         client.select("academy_course_versions"),
         client.select("academy_modules"),
         client.select("academy_lessons"),
+        client.select("academy_learners"),
         client.select("academy_enrolments"),
         client.select("academy_lesson_progress"),
         client.select("academy_audit"),
       ]);
+      if (learners.some((row) => row.organization_id !== client.organizationId)) {
+        throw new Error("Academy live read is limited to the authorised organisation.");
+      }
       return snapshotFromRows({ media, courses, versions, modules, lessons, enrolments, progress, audit });
     },
     async write(next: AcademyStoreSnapshot) {
@@ -79,7 +83,14 @@ export function createSupabaseAcademyRepository(client: AcademyDbClient): Academ
       if (scoped.some((row) => row.organization_id && row.organization_id !== client.organizationId)) {
         throw new Error("Academy live write is limited to the authorised organisation.");
       }
+      const existingLearners = await client.select("academy_learners");
+      const existingLearnerIds = new Set(existingLearners.map((row) => String(row.id)));
       for (const table of WRITE_ORDER) {
+        if (table === "academy_learners") {
+          const inserts = (rows.academy_learners ?? []).filter((row) => !existingLearnerIds.has(String(row.id)));
+          await client.upsert(table, inserts);
+          continue;
+        }
         await client.upsert(table, rows[table] ?? []);
       }
     },

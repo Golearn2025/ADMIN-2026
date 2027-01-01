@@ -138,6 +138,7 @@ export function snapshotFromRows(rows: {
         learnerId,
         cycleNumber: num(row.cycle_number, 1),
         status: text(row.status, "active") as EnrolmentRecord["status"],
+        completedAt: nullableText(row.completed_at),
         createdAt: text(row.created_at),
         updatedAt: text(row.updated_at),
       };
@@ -150,6 +151,7 @@ export function snapshotFromRows(rows: {
         status: text(row.status, "not_started") as LessonProgressRecord["status"],
         selectedAnswerId: nullableText(row.selected_answer_id),
         lastResultCorrect: typeof row.last_result_correct === "boolean" ? row.last_result_correct : null,
+        completedAt: nullableText(row.completed_at),
         updatedAt: text(row.updated_at),
       })
     ),
@@ -257,6 +259,7 @@ export function rowsFromSnapshot(snapshot: AcademyStoreSnapshot) {
       learner_id: row.learnerId ?? null,
       cycle_number: row.cycleNumber ?? 1,
       status: row.status,
+      completed_at: row.status === "completed" ? row.completedAt ?? row.updatedAt : null,
       created_at: row.createdAt,
       updated_at: row.updatedAt,
     })),
@@ -269,6 +272,7 @@ export function rowsFromSnapshot(snapshot: AcademyStoreSnapshot) {
       status: row.status,
       selected_answer_id: row.selectedAnswerId,
       last_result_correct: row.lastResultCorrect,
+      completed_at: row.status === "completed" ? row.completedAt ?? row.updatedAt : null,
       updated_at: row.updatedAt,
     })),
     academy_audit: snapshot.audit.map((row) => ({
