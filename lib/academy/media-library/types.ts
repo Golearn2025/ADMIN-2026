@@ -1,4 +1,4 @@
-import type { AcademyMediaCategory } from "./categories";
+import type { AcademyMediaCategory, AcademyMediaCategoryRecord } from "./categories";
 
 export type AcademyMediaSource = "presentation" | "local" | "hosted";
 export type AcademyMediaStatus = "ready" | "archived";
@@ -15,6 +15,9 @@ export type AcademyMediaAsset = {
   source: AcademyMediaSource;
   durable: boolean;
   category: AcademyMediaCategory;
+  categoryId?: string;
+  /** True when published content uses this photograph, so its details are fixed. */
+  locked?: boolean;
   alt: string;
   caption: string;
   focalPoint: AcademyMediaFocalPoint;
@@ -48,4 +51,5 @@ export type AcademyMediaCatalog = {
   version: 1;
   organizationId: string;
   assets: AcademyMediaAsset[];
+  categories?: AcademyMediaCategoryRecord[];
 };

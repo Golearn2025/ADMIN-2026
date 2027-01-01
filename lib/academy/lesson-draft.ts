@@ -5,7 +5,7 @@
 import { evaluatePractice, toPlayerPractice } from "./assessment";
 import type { LessonBuilderView, LessonWriteInput, MediaView, PlayerLessonView, PracticeFeedbackView } from "./contracts";
 import type { LessonContent, PracticeDefinition } from "./domain";
-import { DEFAULT_OBJECT_POSITION } from "./media-library/framing";
+import { DEFAULT_OBJECT_POSITION, parseStoredMediaUrl } from "./media-library/framing";
 import type { LessonTemplateId } from "./templates";
 import { emptyLessonContent, normaliseLessonContent, validateLessonWrite } from "./validation/lesson";
 import type { FieldError } from "./validation/shared";
@@ -191,6 +191,7 @@ export function draftToPayload(draft: LessonDraft): LessonWriteInput {
     template: draft.template,
     minutes: draft.minutes,
     mediaId: draft.media.mediaId || null,
+    ...(parseStoredMediaUrl(draft.media.src) ? { mediaObjectPosition: draft.media.objectPosition } : {}),
     ...content,
     // Empty strings stop the server from substituting sample text.
     statement: content.statement ?? "",

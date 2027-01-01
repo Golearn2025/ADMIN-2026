@@ -59,7 +59,7 @@ export function getPlayerCourse(courseId: string): PlayerCourseView {
     courseId: course.id,
     title: version.title,
     description: version.description,
-    cover: resolveOptionalMedia(version.coverMediaId, snapshot.media),
+    cover: resolveOptionalMedia(version.coverMediaId, snapshot.media, version.coverObjectPosition),
     progress: enrolmentProgress(snapshot, enrolment.id, version.id),
     modules,
   };

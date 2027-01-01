@@ -38,7 +38,7 @@ export function getPreviewCourse(courseId: string): PlayerCourseView {
     courseId: course.id,
     title: version.title,
     description: version.description,
-    cover: resolveOptionalMedia(version.coverMediaId, snapshot.media),
+    cover: resolveOptionalMedia(version.coverMediaId, snapshot.media, version.coverObjectPosition),
     progress: { completed: 0, total, percent: 0, label: "Preview" },
     modules,
   };

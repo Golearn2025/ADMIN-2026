@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { academyAccessContext, academyErrorResponse, requireAcademyAdmin } from "@/lib/academy/http";
+import { assertLocalWritesAllowed, hostedItem } from "@/lib/academy/media-library/service";
+import { getHostedMediaLibrary } from "@/lib/academy/media-library/supabase-backend";
+import { isMediaLocked, readMediaSnapshot } from "@/lib/academy/media-library/usage";
 import { findLibraryAsset, updateLocalMedia } from "@/lib/academy/media-library/store";
 import { loadMediaLibraryContext, syncLocalMediaToFixtures, toLibraryItem, usageForMedia } from "@/lib/academy/media-library/usage";
 import { clampFocalPoint } from "@/lib/academy/media-library/validate";
@@ -11,6 +14,11 @@ export async function GET(_: NextRequest, context: { params: Promise<{ mediaId: 
   try {
     const ctx = academyAccessContext(gate);
     const { mediaId } = await context.params;
+    const library = await getHostedMediaLibrary();
+    if (library) {
+      const asset = await library.get(ctx.organizationId, mediaId);
+      return NextResponse.json({ item: hostedItem(asset, await readMediaSnapshot(ctx.organizationId, ctx.actorUserId)), durableStorageReady: true });
+    }
     const { snapshot, hosted } = await loadMediaLibraryContext(ctx.organizationId, ctx.actorUserId);
     const asset = findLibraryAsset(ctx.organizationId, mediaId, hosted);
     if (!asset) throw new AcademyServiceError("Photograph not found.", 404);
@@ -26,6 +34,13 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ m
   try {
     const ctx = academyAccessContext(gate);
     const { mediaId } = await context.params;
+    const library = await getHostedMediaLibrary();
+    if (library) {
+      const snapshot = await readMediaSnapshot(ctx.organizationId, ctx.actorUserId);
+      const asset = await library.update(ctx, mediaId, (await request.json()) ?? {}, isMediaLocked(snapshot, mediaId));
+      return NextResponse.json({ item: hostedItem(asset, snapshot) });
+    }
+    assertLocalWritesAllowed();
     const { snapshot, hosted } = await loadMediaLibraryContext(ctx.organizationId, ctx.actorUserId);
     const current = findLibraryAsset(ctx.organizationId, mediaId, hosted);
     if (!current) throw new AcademyServiceError("Photograph not found.", 404);

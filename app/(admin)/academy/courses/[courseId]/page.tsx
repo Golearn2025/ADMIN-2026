@@ -14,6 +14,7 @@ import { TEMPLATE_GALLERY_TITLES } from "@/components/academy/admin/TemplateCard
 import { apiFetch } from "@/lib/api/apiClient";
 import type { CourseBuilderView, PlayerCourseView } from "@/lib/academy/contracts";
 import { MEDIA_UNAVAILABLE_MESSAGE, mediaChoiceFromView, mediaViewFromChoice, type LessonMediaChoice } from "@/lib/academy/lesson-draft";
+import { parseStoredMediaUrl } from "@/lib/academy/media-library/framing";
 import { isImplementedLessonTemplate } from "@/lib/academy/templates";
 import "@/components/academy/chauffeur/concept-c.css";
 
@@ -143,6 +144,7 @@ function CourseStudioInner() {
           required,
           language,
           coverMediaId: settings.cover.mediaId || null,
+          ...(parseStoredMediaUrl(settings.cover.src) ? { coverObjectPosition: settings.cover.objectPosition } : {}),
         }),
       });
       const body = await response.json();

@@ -6,6 +6,7 @@ import MediaPage from "../../../app/(admin)/academy/media/page";
 import { AcademyStudioChromeProvider } from "../../../components/academy/admin/AcademyStudioChrome";
 import { IMPLEMENTED_LESSON_TEMPLATES, type LessonTemplateId } from "../templates";
 import { validateLessonWrite } from "../validation/lesson";
+import { storedMediaUrl } from "../media-library/framing";
 import "../../../components/academy/admin/academy-studio.css";
 
 const PIXEL = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEKAAEALAAAAAABAAEAAAIBRAA7";
@@ -22,6 +23,12 @@ const lessonView = { lesson: { ...saved, icon: "shield", mediaId: null, media: n
 const photo = (durable: boolean) => ({ id: "p1", source: "local", durable, category: "General", alt: "Black car", caption: "", focalPoint: { x: 50, y: 40 }, width: 800, height: 600, byteSize: 2048, status: "ready", thumbUrl: PIXEL, displayUrl: PIXEL, originalUrl: PIXEL, objectPosition: "50% 40%", usage: { courseCovers: [], lessons: [] } });
 
 let durable = true;
+const SID = "11111111-1111-4111-8111-111111111111";
+let hosted = false;
+let signs = 0;
+let uploadKeys: string[] = [];
+let cats = [{ id: "k1", name: "General", isDefault: true, archived: false }];
+const stored = () => ({ ...photo(true), id: SID, source: "hosted", categoryId: "k1", locked: true, thumbUrl: storedMediaUrl(SID, "thumb"), displayUrl: storedMediaUrl(SID, "display") });
 let writes: Array<{ method: string; url: string; body: any }> = [];
 let confirms = 0;
 let confirmAnswer = false;
@@ -29,6 +36,15 @@ w.confirm = () => { confirms += 1; return confirmAnswer; };
 w.fetch = async (url: string, init?: RequestInit) => {
   const method = init?.method ?? "GET";
   const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
+  if (url.includes("/media/sign")) return json({ urls: { [SID]: `${PIXEL}#${++signs}` }, expiresAt: Date.now() + 300000 });
+  if (url.includes("/media/categories")) {
+    const body = JSON.parse(String(init?.body));
+    const id = url.split("/")[6];
+    if (id) cats = cats.map((c) => (c.id === id ? { ...c, ...body } : c));
+    else cats = [...cats, { id: "k2", name: body.name, isDefault: false, archived: false }];
+    return json({ category: cats[1] });
+  }
+  if (hosted && url.includes("/media")) return json({ items: [stored()], categories: cats, durableStorageReady: true });
   if (method !== "GET") {
     writes.push({ method, url, body: JSON.parse(String(init?.body)) });
     return json(method === "POST" ? { lessonId: "l1" } : lessonView);
@@ -41,7 +57,13 @@ w.fetch = async (url: string, init?: RequestInit) => {
 w.XMLHttpRequest = class {
   upload = {}; status = 200; responseText = ""; onload: any;
   open() {}
-  send() { this.responseText = JSON.stringify({ items: [photo(durable)] }); setTimeout(() => this.onload()); }
+  send(form: FormData) {
+    if (hosted) {
+      uploadKeys.push(String(form.get("uploadKey")));
+      if (uploadKeys.length === 1) { this.status = 503; this.responseText = "{}"; setTimeout(() => this.onload()); return; }
+      this.responseText = JSON.stringify({ items: [stored()] }); setTimeout(() => this.onload()); return;
+    }
+    this.responseText = JSON.stringify({ items: [photo(durable)] }); setTimeout(() => this.onload()); }
 };
 
 const tick = (ms = 30) => new Promise((r) => setTimeout(r, ms));
@@ -221,6 +243,46 @@ cases.push(
     ok(document.body.textContent!.includes("Where it is used"), "usage");
     await click("Adjust framing");
     ok($(".academy-framing"), "framing");
+  }],
+  ["signed URL renewal keeps unsaved lesson", async () => {
+    hosted = true;
+    await open("text");
+    await type("#lesson-title", "Unsaved title");
+    await type("#lesson-body", "Unsaved body");
+    const input = $<HTMLInputElement>("[data-testid=lesson-photo-input]")!;
+    const data = new DataTransfer();
+    data.items.add(new File(["x"], "a.jpg", { type: "image/jpeg" }));
+    input.files = data.files;
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    const img = (await wait(".academy-c-hero img[src]")) as HTMLImageElement;
+    ok(uploadKeys.length === 2 && uploadKeys[0] && uploadKeys[0] === uploadKeys[1], "retry reuses upload key");
+    const first = img.getAttribute("src");
+    ok(first?.startsWith(PIXEL), "signed url used");
+    const realNow = Date.now;
+    Date.now = () => realNow() + 280000;
+    window.dispatchEvent(new Event("online"));
+    await tick(100);
+    Date.now = realNow;
+    ok($(".academy-c-hero img") === img && img.getAttribute("src") !== first, "renewed in place");
+    ok($<HTMLInputElement>("#lesson-title")!.value === "Unsaved title" && preview().includes("Unsaved body"), "draft kept");
+    ok(writes.length === 0, "renewal writes nothing");
+    await click("Save Lesson");
+    ok(writes[0].body.mediaObjectPosition === "50% 40%" && !JSON.stringify(writes[0].body).includes("data:"), "framing saved without signed url");
+  }],
+  ["hosted library and categories", async () => {
+    await mount(<MediaPage />);
+    await click(await wait(".academy-media-card"));
+    ok($<HTMLInputElement>("#media-alt")!.matches(":disabled") && !$<HTMLSelectElement>("#media-category")!.matches(":disabled"), "locked details");
+    await click("Manage categories");
+    await type("[aria-label='New category name']", "Events");
+    await click("Add category");
+    await click(await wait("[aria-label='Rename Events']"));
+    await type("[aria-label='New name for Events']", "Galas");
+    await click("Save");
+    await click(await wait("[aria-label='Archive Galas']"));
+    await wait("[aria-label='Restore Galas']");
+    ok(!$("[aria-label='Archive General']"), "default protected");
+    hosted = false;
   }]
 );
 

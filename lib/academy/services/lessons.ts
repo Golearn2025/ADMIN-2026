@@ -45,7 +45,7 @@ export function getLessonBuilder(lessonId: string): LessonBuilderView {
       ...toLessonSummary(lesson),
       icon: lesson.icon,
       mediaId: lesson.mediaId,
-      media: resolveOptionalMedia(lesson.mediaId, snapshot.media),
+      media: resolveOptionalMedia(lesson.mediaId, snapshot.media, lesson.mediaObjectPosition),
       content: normaliseLessonContent(lesson.content),
       courseId: course.id,
       courseTitle: course.title,

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, Search, Upload, X } from "lucide-react";
 import type { AcademyMediaListItem } from "@/lib/academy/media-library/types";
-import { ACADEMY_MEDIA_CATEGORIES } from "@/lib/academy/media-library/categories";
+import type { AcademyMediaCategoryRecord } from "@/lib/academy/media-library/categories";
 import { ACADEMY_MEDIA_ACCEPT } from "@/lib/academy/media-library/framing";
 import { AcademyMediaFrame } from "./AcademyMediaFrame";
 import { mediaSourceLabel, mediaUsageSummary, uploadMediaFile, useMediaLibrary } from "./academy-media-client";
@@ -11,12 +11,14 @@ import { mediaSourceLabel, mediaUsageSummary, uploadMediaFile, useMediaLibrary }
 export function AcademyMediaFilters({
   query,
   category,
+  categories,
   onQuery,
   onCategory,
   children,
 }: {
   query: string;
   category: string;
+  categories: AcademyMediaCategoryRecord[];
   onQuery: (value: string) => void;
   onCategory: (value: string) => void;
   children?: React.ReactNode;
@@ -29,9 +31,9 @@ export function AcademyMediaFilters({
       </label>
       <select className="academy-input academy-input-auto" aria-label="Category" value={category} onChange={(event) => onCategory(event.target.value)}>
         <option value="">All categories</option>
-        {ACADEMY_MEDIA_CATEGORIES.map((item) => (
-          <option key={item} value={item}>
-            {item}
+        {categories.map((item) => (
+          <option key={item.id} value={item.id}>
+            {item.name}{item.archived ? " (archived)" : ""}
           </option>
         ))}
       </select>
@@ -57,7 +59,7 @@ export function AcademyMediaPicker({
   const input = useRef<HTMLInputElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
-  const { items, loading, error, storageReady, reload } = useMediaLibrary(true, { query, category });
+  const { items, categories, loading, error, storageReady, reload } = useMediaLibrary(true, { query, category });
 
   useEffect(() => {
     // The top layer keeps the dialog centred regardless of page layout containment.
@@ -71,7 +73,7 @@ export function AcademyMediaPicker({
     setUploadError(null);
     setProgress(0);
     try {
-      const item = await uploadMediaFile("/api/admin/academy/media", file, { category, onProgress: setProgress });
+      const item = await uploadMediaFile("/api/admin/academy/media", file, { category: categories.find((c) => c.id === category && !c.archived)?.id, onProgress: setProgress });
       setQuery("");
       setChosen(item);
       await reload();
@@ -103,7 +105,7 @@ export function AcademyMediaPicker({
         </div>
         {!storageReady ? <p className="academy-notice">Photographs can be previewed for now. Saving them to courses will be available soon.</p> : null}
         {uploadError ? <p className="academy-error" role="alert">{uploadError}</p> : null}
-        <AcademyMediaFilters query={query} category={category} onQuery={setQuery} onCategory={setCategory} />
+        <AcademyMediaFilters query={query} category={category} categories={categories.filter((c) => !c.archived)} onQuery={setQuery} onCategory={setCategory} />
         <div className="academy-media-picker-body">
           {error ? (
             <div className="academy-actions">

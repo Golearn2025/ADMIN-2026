@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { Crop, ImagePlus, Images, RefreshCw, Trash2, Upload } from "lucide-react";
 import { MEDIA_UNAVAILABLE_MESSAGE, NO_MEDIA, type LessonMediaChoice } from "@/lib/academy/lesson-draft";
-import { ACADEMY_MEDIA_ACCEPT, ACADEMY_MEDIA_FORMATS } from "@/lib/academy/media-library/framing";
+import { ACADEMY_MEDIA_ACCEPT, ACADEMY_MEDIA_FORMATS, parseStoredMediaUrl } from "@/lib/academy/media-library/framing";
 import type { AcademyMediaListItem } from "@/lib/academy/media-library/types";
 import { AcademyFramingControls, AcademyMediaFrame } from "./AcademyMediaFrame";
 import { AcademyMediaPicker } from "./AcademyMediaPicker";
@@ -73,7 +73,7 @@ export function AcademyMediaField({
           {!value.durable && !error ? <p className="academy-notice">{MEDIA_UNAVAILABLE_MESSAGE}</p> : null}
           {framing && value.src ? (
             <>
-              {value.durable ? <p className="academy-notice">Framing changes here are for preview only and will not be saved yet. To keep a change, adjust it in the Media Library.</p> : null}
+              {value.durable && !parseStoredMediaUrl(value.src) ? <p className="academy-notice">Framing changes here are for preview only and will not be saved yet. To keep a change, adjust it in the Media Library.</p> : null}
               <AcademyFramingControls src={value.src} alt={value.alt} objectPosition={value.objectPosition} onChange={(objectPosition) => onChange({ ...value, objectPosition })} />
             </>
           ) : null}

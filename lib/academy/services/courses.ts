@@ -65,7 +65,7 @@ export function getCourseBuilder(courseId: string): CourseBuilderView {
         .sort((a, b) => a.sortOrder - b.sortOrder)
         .map(toLessonSummary),
     }));
-  const cover = resolveOptionalMedia(version.coverMediaId, snapshot.media);
+  const cover = resolveOptionalMedia(version.coverMediaId, snapshot.media, version.coverObjectPosition);
   return {
     course: {
       ...listItem,

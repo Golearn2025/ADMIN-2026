@@ -1,7 +1,8 @@
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { createUuid, nowIso } from "../ids";
-import { isAcademyMediaCategory, type AcademyMediaCategory } from "./categories";
+import { defaultCategories, isAcademyMediaCategory, normaliseCategoryName, type AcademyMediaCategory, type AcademyMediaCategoryRecord } from "./categories";
+import { AcademyServiceError } from "../services/helpers";
 import { statSync } from "node:fs";
 import { presentationAssetForOrg, presentationPublicUrl } from "./presentation";
 import { processAcademyMedia } from "./process";
@@ -36,6 +37,7 @@ export function readLocalCatalog(organizationId: string): AcademyMediaCatalog {
     version: 1,
     organizationId,
     assets: Array.isArray(parsed.assets) ? parsed.assets : [],
+    ...(parsed.categories ? { categories: parsed.categories } : {}),
   };
 }
 
@@ -103,7 +105,7 @@ export async function uploadLocalMedia(input: {
     organizationId: input.organizationId,
     source: "local",
     durable: false,
-    category: isAcademyMediaCategory(input.category) ? input.category : "General",
+    category: localCategoryName(input.organizationId, input.category) ?? defaultLocalCategory(input.organizationId),
     alt: (input.alt ?? "").trim() || input.fileName.replace(/\.[^.]+$/, "") || "Academy photograph",
     caption: (input.caption ?? "").trim(),
     focalPoint: { x: 50, y: 40 },
@@ -188,7 +190,7 @@ export function updateLocalMedia(
     ...current,
     alt: patch.alt !== undefined ? patch.alt.trim() || current.alt : current.alt,
     caption: patch.caption !== undefined ? patch.caption.trim() : current.caption,
-    category: patch.category && isAcademyMediaCategory(patch.category) ? patch.category : current.category,
+    category: localCategoryName(organizationId, patch.category) ?? current.category,
     focalPoint: patch.focalPoint ? clampFocalPoint(patch.focalPoint) : current.focalPoint,
     status: patch.status ?? current.status,
     updatedAt: nowIso(),
@@ -200,4 +202,37 @@ export function updateLocalMedia(
 
 export function categoryOrGeneral(value: unknown): AcademyMediaCategory {
   return isAcademyMediaCategory(value) ? value : "General";
+}
+
+export function listLocalCategories(organizationId: string): AcademyMediaCategoryRecord[] {
+  return readLocalCatalog(organizationId).categories ?? defaultCategories();
+}
+
+function defaultLocalCategory(organizationId: string) {
+  return listLocalCategories(organizationId).find((c) => c.isDefault)?.name ?? "General";
+}
+
+function localCategoryName(organizationId: string, value: unknown) {
+  return listLocalCategories(organizationId).find((c) => !c.archived && (c.id === value || c.name === value))?.name;
+}
+
+export function saveLocalCategory(organizationId: string, id: string | null, input: { name?: unknown; archived?: unknown }) {
+  const catalog = readLocalCatalog(organizationId);
+  const categories = catalog.categories ?? defaultCategories();
+  const current = id ? categories.find((c) => c.id === id) : undefined;
+  if (id && !current) throw new AcademyServiceError("Category not found.", 404);
+  const name = current && input.name === undefined ? current.name : normaliseCategoryName(input.name);
+  if (!name) throw new AcademyServiceError("Enter a category name of 2 to 60 characters.", 400);
+  if (categories.some((c) => c.id !== id && c.name.toLowerCase() === name.toLowerCase())) {
+    throw new AcademyServiceError("A category with this name already exists.", 409);
+  }
+  const archived = typeof input.archived === "boolean" ? input.archived : current?.archived ?? false;
+  if (archived && current?.isDefault) throw new AcademyServiceError("The default category cannot be archived.", 409);
+  const next = { id: current?.id ?? createUuid(), name, isDefault: current?.isDefault ?? false, archived };
+  writeCatalog({
+    ...catalog,
+    categories: current ? categories.map((c) => (c.id === id ? next : c)) : [...categories, next],
+    assets: current ? catalog.assets.map((a) => (a.category === current.name ? { ...a, category: name } : a)) : catalog.assets,
+  });
+  return next;
 }

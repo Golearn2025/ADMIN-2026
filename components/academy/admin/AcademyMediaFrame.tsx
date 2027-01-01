@@ -1,5 +1,6 @@
 "use client";
 
+import { AcademySignedImage } from "@/components/academy/AcademySignedImage";
 import { ImageIcon } from "lucide-react";
 import { DEFAULT_OBJECT_POSITION, focalFromObjectPosition, objectPositionFromFocal } from "@/lib/academy/media-library/framing";
 
@@ -29,8 +30,7 @@ export function AcademyMediaFrame({
   return (
     <span className={`academy-media-frame ${className ?? ""}`.trim()} style={{ aspectRatio: aspect }}>
       {src ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={src} alt={alt} loading="lazy" style={{ objectPosition: objectPosition ?? DEFAULT_OBJECT_POSITION }} />
+        <AcademySignedImage src={src} alt={alt} loading="lazy" style={{ objectPosition: objectPosition ?? DEFAULT_OBJECT_POSITION }} />
       ) : (
         <span className="academy-media-missing">
           <ImageIcon size={22} aria-hidden="true" />
@@ -85,8 +85,7 @@ export function AcademyFramingControls({
           );
         }}
       >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        {src ? <img src={src} alt={alt} /> : null}
+        {src ? <AcademySignedImage src={src} alt={alt} /> : null}
         <span className="academy-framing-dot" style={{ left: `${focal.x}%`, top: `${focal.y}%` }} />
       </button>
       <div className="academy-framing-sliders">

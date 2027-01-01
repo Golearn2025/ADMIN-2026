@@ -18,7 +18,7 @@ export function validateAcademyMediaUpload(input: {
 }): AcademyMediaValidation {
   if (!input.bytes.length) return { ok: false, error: "The file is empty." };
   if (input.bytes.length > ACADEMY_MEDIA_MAX_BYTES) {
-    return { ok: false, error: "Photographs must be 12 MB or smaller." };
+    return { ok: false, error: "Photographs must be 10 MB or smaller." };
   }
   // Only the file signature is trusted. The browser-supplied type is ignored.
   const mimeType = detectMimeType(input.bytes, null);

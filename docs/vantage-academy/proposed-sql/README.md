@@ -30,8 +30,12 @@ These files are **not** active migrations.
 | `003-academy-atomic-draft-course-recovery.sql` | Non-destructive revoke; drop only if unused |
 | `003-academy-atomic-draft-course-recovery.md` | Recovery plan for the incremental RPC |
 | `003-chauffeur-foundation-draft-payload.json` | Unpublished 12-module Foundation payload. Not executed |
-| `004-academy-media-library.sql` | Phase 2C.2 proposed private bucket, metadata columns and Storage policies. Not applied |
+| `004-academy-media-library.sql` | Phase 2C.2 final media library migration: categories, upload journal, file protection. Not applied |
 | `004-academy-media-library-preflight.sql` | Read-only checks before a later approved media apply |
 | `004-academy-media-library-validate.sql` | Read-only checks after a later approved media apply |
+| `004-academy-media-storage-provisioning.md` | Approval and Storage API provisioning procedure for `academy-media` |
+| `004-academy-media-library-rollback.sql` | Rollback, refused once any upload exists |
+| `004-academy-media-library-tests.sql` | Local-only SQL tests for 004 |
+| `run-local-media-tests.sh` | Runs the 004 tests on a throwaway local cluster |
 
 The complete shareable review copy is `PHASE-2A-COMPLETE-REVIEW.sql`. It is still proposed SQL, not an active migration.

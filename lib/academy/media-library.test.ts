@@ -134,6 +134,10 @@ describe("Academy media library", () => {
   it("keeps media APIs authenticated and proposed Storage SQL out of migrations", () => {
     const routes = [
       "app/api/admin/academy/media/route.ts",
+      "app/api/admin/academy/media/categories/route.ts",
+      "app/api/admin/academy/media/categories/[categoryId]/route.ts",
+      "app/api/admin/academy/media/sign/route.ts",
+      "app/api/admin/academy/media/recover/route.ts",
       "app/api/admin/academy/media/[mediaId]/route.ts",
       "app/api/admin/academy/media/[mediaId]/replace/route.ts",
       "app/api/admin/academy/media/[mediaId]/file/route.ts",

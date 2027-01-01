@@ -11,6 +11,8 @@ export function contentHashForVersion(
       title: version.title,
       description: version.description,
       coverMediaId: version.coverMediaId,
+      // Only present when set, so existing hashes stay the same.
+      ...(version.coverObjectPosition ? { coverObjectPosition: version.coverObjectPosition } : {}),
       category: version.category,
       audience: version.audience,
       estimatedDurationMinutes: version.estimatedDurationMinutes,
@@ -31,6 +33,7 @@ export function contentHashForVersion(
         template: item.template,
         minutes: item.minutes,
         mediaId: item.mediaId,
+        ...(item.mediaObjectPosition ? { mediaObjectPosition: item.mediaObjectPosition } : {}),
         sortOrder: item.sortOrder,
         content: item.content,
       })),

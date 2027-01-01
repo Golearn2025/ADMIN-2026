@@ -11,6 +11,11 @@ import type {
 } from "../domain";
 import type { AcademyDbRow } from "./types";
 import { normaliseLessonContent } from "../validation/lesson";
+import { objectPositionFromFocal, storedMediaUrl } from "../media-library/framing";
+
+function framing(x: unknown, y: unknown) {
+  return typeof x === "number" && typeof y === "number" ? objectPositionFromFocal({ x, y }) : null;
+}
 
 function text(value: unknown, fallback = ""): string {
   if (typeof value === "string") return value;
@@ -54,6 +59,7 @@ export function snapshotFromRows(rows: {
     title: text(row.title),
     description: text(row.description),
     coverMediaId: nullableText(row.cover_media_id),
+    ...(framing(row.cover_focal_x, row.cover_focal_y) ? { coverObjectPosition: framing(row.cover_focal_x, row.cover_focal_y) } : {}),
     category: text(row.category),
     audience: text(row.audience, "vl_chauffeur") as CourseVersionRecord["audience"],
     estimatedDurationMinutes: num(row.estimated_duration_minutes, 1),
@@ -97,8 +103,16 @@ export function snapshotFromRows(rows: {
         key: text(row.storage_key),
         kind: text(row.kind, "image") as MediaReference["kind"],
         alt: text(row.alt),
-        localPublicPath: text(row.storage_key).includes("welcome") ? "/academy/photos/01-welcome.jpg" : null,
-        webpPublicPath: text(row.storage_key).includes("welcome") ? "/academy/photos/01-welcome.webp" : null,
+        ...(text(row.display_key)
+          ? {
+              localPublicPath: storedMediaUrl(text(row.id), "display"),
+              webpPublicPath: null,
+              objectPosition: framing(row.focal_x, row.focal_y) ?? undefined,
+            }
+          : {
+              localPublicPath: text(row.storage_key).includes("welcome") ? "/academy/photos/01-welcome.jpg" : null,
+              webpPublicPath: text(row.storage_key).includes("welcome") ? "/academy/photos/01-welcome.webp" : null,
+            }),
         replaceable: true,
         createdAt: text(row.created_at),
         updatedAt: text(row.updated_at),
@@ -125,6 +139,7 @@ export function snapshotFromRows(rows: {
         minutes: num(row.minutes, 1),
         icon: text(row.icon, "shield"),
         mediaId: nullableText(row.media_id),
+        ...(framing(row.media_focal_x, row.media_focal_y) ? { mediaObjectPosition: framing(row.media_focal_x, row.media_focal_y) } : {}),
         sortOrder: num(row.sort_order, 1),
         content: normaliseLessonContent(
           row.content && typeof row.content === "object" ? (row.content as Partial<LessonRecord["content"]>) : null

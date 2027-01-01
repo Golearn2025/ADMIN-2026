@@ -127,7 +127,7 @@ export function toPlayerLesson(
     checklist: content.checklist,
     timeline: content.timeline,
     policy: content.policy,
-    media: resolveOptionalMedia(lesson.mediaId, snapshot.media),
+    media: resolveOptionalMedia(lesson.mediaId, snapshot.media, lesson.mediaObjectPosition),
     practice: toPlayerPractice(content.practice),
     progress: enrolmentProgress(snapshot, enrolmentId, lesson.courseVersionId),
   };

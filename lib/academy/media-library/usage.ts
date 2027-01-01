@@ -7,6 +7,7 @@ import type { AcademyMediaAsset, AcademyMediaListItem, AcademyMediaUsage } from 
 import { objectPositionFromFocal } from "./validate";
 import { presentationPublicUrl } from "./presentation";
 import { readLocalCatalog } from "./store";
+import { storedMediaUrl } from "./framing";
 
 async function readSnapshot(organizationId: string, actorUserId: string | null): Promise<AcademyStoreSnapshot> {
   if (academyUsesDatabase()) {
@@ -72,7 +73,25 @@ function fileUrl(mediaId: string, variant: "original" | "display" | "thumb", ver
   return `/api/admin/academy/media/${encodeURIComponent(mediaId)}/file?variant=${variant}${suffix}`;
 }
 
+export function isMediaLocked(snapshot: AcademyStoreSnapshot, mediaId: string) {
+  const frozen = new Set(snapshot.versions.filter((v) => v.status !== "draft").map((v) => v.id));
+  return (
+    snapshot.versions.some((v) => frozen.has(v.id) && v.coverMediaId === mediaId) ||
+    snapshot.lessons.some((l) => frozen.has(l.courseVersionId) && l.mediaId === mediaId)
+  );
+}
+
 export function toLibraryItem(asset: AcademyMediaAsset, usage: AcademyMediaUsage): AcademyMediaListItem {
+  if (asset.source === "hosted" && asset.categoryId) {
+    return {
+      ...asset,
+      thumbUrl: storedMediaUrl(asset.id, "thumb"),
+      displayUrl: storedMediaUrl(asset.id, "display"),
+      originalUrl: storedMediaUrl(asset.id, "original"),
+      objectPosition: objectPositionFromFocal(asset.focalPoint),
+      usage,
+    };
+  }
   const presentationThumb = asset.source === "presentation" ? presentationPublicUrl(asset, "thumb") : null;
   const presentationDisplay = asset.source === "presentation" ? presentationPublicUrl(asset, "display") : null;
   const presentationOriginal = asset.source === "presentation" ? presentationPublicUrl(asset, "original") : null;
@@ -88,6 +107,8 @@ export function toLibraryItem(asset: AcademyMediaAsset, usage: AcademyMediaUsage
     usage,
   };
 }
+
+export { readSnapshot as readMediaSnapshot };
 
 export async function loadMediaLibraryContext(organizationId: string, actorUserId: string | null) {
   const snapshot = await readSnapshot(organizationId, actorUserId);

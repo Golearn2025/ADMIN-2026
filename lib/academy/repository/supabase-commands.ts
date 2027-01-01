@@ -9,12 +9,21 @@ import type {
 import { assertAcademyVlNewHost } from "../hosted-db";
 import { isUuid } from "../identity";
 import { snapshotFromRows } from "./mapping";
+import { focalFromObjectPosition } from "../media-library/framing";
+
 import type { AcademyDbRow } from "./types";
 import type {
   AcademyAuditWrite,
   AcademyCommandContext,
   AcademyCommandRepository,
 } from "./commands";
+
+/** Writes framing columns only when in use, so the unmigrated schema keeps working. */
+function framingColumns(prefix: string, next?: string | null, previous?: string | null) {
+  if (!next && !previous) return {};
+  const focal = next ? focalFromObjectPosition(next) : null;
+  return { [`${prefix}_focal_x`]: focal?.x ?? null, [`${prefix}_focal_y`]: focal?.y ?? null };
+}
 
 function assertServerOnly() {
   if (typeof window !== "undefined") {
@@ -118,6 +127,7 @@ async function persistCatalogRows(
         title: version.title,
         description: version.description,
         cover_media_id: version.coverMediaId,
+        ...framingColumns("cover", version.coverObjectPosition),
         category: version.category,
         audience: version.audience,
         estimated_duration_minutes: version.estimatedDurationMinutes,
@@ -134,6 +144,7 @@ async function persistCatalogRows(
           title: version.title,
           description: version.description,
           cover_media_id: version.coverMediaId,
+          ...framingColumns("cover", version.coverObjectPosition, previous.coverObjectPosition),
           category: version.category,
           audience: version.audience,
           estimated_duration_minutes: version.estimatedDurationMinutes,
@@ -243,6 +254,7 @@ async function persistCatalogRows(
         minutes: lesson.minutes,
         icon: lesson.icon,
         media_id: lesson.mediaId,
+        ...framingColumns("media", lesson.mediaObjectPosition),
         sort_order: lesson.sortOrder,
         content: lesson.content,
       });
@@ -256,6 +268,7 @@ async function persistCatalogRows(
           minutes: lesson.minutes,
           icon: lesson.icon,
           media_id: lesson.mediaId,
+          ...framingColumns("media", lesson.mediaObjectPosition, previous.mediaObjectPosition),
           sort_order: lesson.sortOrder,
           content: lesson.content,
           updated_at: new Date().toISOString(),

@@ -1,3 +1,4 @@
+import { AcademySignedImage } from "@/components/academy/AcademySignedImage";
 import type { MediaView } from "@/lib/academy/contracts";
 
 type AcademyHeroImageProps = {
@@ -17,7 +18,7 @@ export function AcademyHeroImage({ media }: AcademyHeroImageProps) {
     <figure className="academy-c-hero">
       <picture>
         {media.webpSrc ? <source srcSet={media.webpSrc} type="image/webp" /> : null}
-        <img src={media.src} alt={media.alt} style={{ objectPosition: media.objectPosition ?? "50% 40%" }} />
+        <AcademySignedImage src={media.src} alt={media.alt} style={{ objectPosition: media.objectPosition ?? "50% 40%" }} />
       </picture>
     </figure>
   );

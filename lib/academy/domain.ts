@@ -137,6 +137,7 @@ export type CourseVersionRecord = {
   title: string;
   description: string;
   coverMediaId: AcademyId | null;
+  coverObjectPosition?: string | null;
   category: string;
   audience: CourseAudience;
   estimatedDurationMinutes: number;
@@ -165,6 +166,7 @@ export type LessonRecord = {
   minutes: number;
   icon: string;
   mediaId: AcademyId | null;
+  mediaObjectPosition?: string | null;
   sortOrder: number;
   content: LessonContent;
   createdAt: string;

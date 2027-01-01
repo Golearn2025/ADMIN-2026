@@ -39,3 +39,14 @@ where schemaname = 'storage' and policyname like 'academy_media%';
 -- Expected: both true.
 select relname, relrowsecurity from pg_class
 where oid in ('storage.objects'::regclass, 'storage.buckets'::regclass);
+
+-- Expected: 0 rows.
+select relname from pg_class where relnamespace = 'public'::regnamespace
+  and relname in ('academy_media_categories', 'academy_media_library_state', 'academy_media_uploads');
+select nspname from pg_namespace where nspname = 'academy_private';
+
+-- Expected: true, true, 3.
+select has_table_privilege(current_user, 'storage.objects', 'TRIGGER') as can_create_trigger,
+  has_table_privilege('service_role', 'storage.objects', 'SELECT') as service_can_read_objects,
+  (select count(*) from information_schema.columns where table_schema = 'storage' and table_name = 'objects'
+     and column_name in ('version', 'archived_at', 'is_delete_marker')) as required_columns;

@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { NextRequest, NextResponse } from "next/server";
 import { academyAccessContext, academyErrorResponse, requireAcademyAdmin } from "@/lib/academy/http";
+import { getHostedMediaLibrary } from "@/lib/academy/media-library/supabase-backend";
 import { presentationPublicUrl } from "@/lib/academy/media-library/presentation";
 import { findLibraryAsset, localAssetFile } from "@/lib/academy/media-library/store";
 import { loadMediaLibraryContext } from "@/lib/academy/media-library/usage";
@@ -15,6 +16,12 @@ export async function GET(request: NextRequest, context: { params: Promise<{ med
     const { mediaId } = await context.params;
     const variantParam = request.nextUrl.searchParams.get("variant");
     const variant = variantParam === "original" || variantParam === "thumb" ? variantParam : "display";
+    const library = await getHostedMediaLibrary();
+    if (library) {
+      const url = (await library.sign(ctx.organizationId, [mediaId], variant)).urls[mediaId];
+      if (!url) throw new AcademyServiceError("Photograph not found.", 404);
+      return NextResponse.redirect(url, { status: 302, headers: { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" } });
+    }
     const asset =
       findLibraryAsset(ctx.organizationId, mediaId) ??
       findLibraryAsset(ctx.organizationId, mediaId, (await loadMediaLibraryContext(ctx.organizationId, ctx.actorUserId)).hosted);

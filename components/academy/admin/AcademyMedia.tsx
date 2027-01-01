@@ -1,3 +1,4 @@
+import { AcademySignedImage } from "@/components/academy/AcademySignedImage";
 export const ACADEMY_PHOTO_CROP = {
   foundation: "28% 22%",
   airport: "62% 16%",
@@ -62,7 +63,7 @@ export function AcademyPhoto({
   return (
     <picture className={`academy-photo ${className ?? ""}`.trim()}>
       {webp ? <source srcSet={webp} type="image/webp" /> : null}
-      <img src={src} alt={alt} style={{ objectPosition }} />
+      <AcademySignedImage src={src} alt={alt} style={{ objectPosition }} />
     </picture>
   );
 }

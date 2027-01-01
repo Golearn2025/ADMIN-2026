@@ -4,7 +4,7 @@ import type { AcademyStoreSnapshot, CourseRecord, CourseVersionRecord, Enrolment
 import { contentHashForVersion } from "../hash";
 import { createUuid, nowIso } from "../ids";
 import { isUuid } from "../identity";
-import { PLACEHOLDER_MEDIA_ID, resolveOptionalMedia, toMediaView } from "../media";
+import { PLACEHOLDER_MEDIA_ID, resolveFraming, resolveOptionalMedia, toMediaView } from "../media";
 import { academyCommandContext, getAcademyCommandRepository } from "../runtime";
 import { recentAcademyActivity } from "./activity";
 import { isAcademyHostedRepositoryEnabled } from "../gate";
@@ -111,7 +111,7 @@ function builderFromSnapshot(snapshot: AcademyStoreSnapshot, courseId: string): 
       ...listItem,
       description: version.description,
       coverMediaId: version.coverMediaId,
-      cover: resolveOptionalMedia(version.coverMediaId, snapshot.media),
+      cover: resolveOptionalMedia(version.coverMediaId, snapshot.media, version.coverObjectPosition),
       draftVersionId: course.currentDraftVersionId,
       publishedVersionId: course.currentPublishedVersionId,
     },
@@ -322,6 +322,10 @@ export async function dbUpdateCourse(
         ? null
         : resolveCoverMediaId(snapshot, validated.value.coverMediaId);
     const stamp = nowIso();
+    const coverFraming = isAcademyHostedRepositoryEnabled()
+      ? resolveFraming(input.coverObjectPosition, coverMediaId, version.coverMediaId, version.coverObjectPosition)
+      : null;
+    if (coverFraming || version.coverObjectPosition) version.coverObjectPosition = coverFraming;
     Object.assign(version, validated.value, { coverMediaId, updatedAt: stamp });
     Object.assign(course, {
       title: validated.value.title,
@@ -537,6 +541,9 @@ export async function dbAddLesson(
       minutes: validated.value.minutes,
       icon: validated.value.icon,
       mediaId: validated.value.mediaId,
+      ...(isAcademyHostedRepositoryEnabled() && resolveFraming(input.mediaObjectPosition, validated.value.mediaId, null)
+        ? { mediaObjectPosition: resolveFraming(input.mediaObjectPosition, validated.value.mediaId, null) }
+        : {}),
       sortOrder,
       content: validated.value.content ?? emptyLessonContent(),
       createdAt: stamp,
@@ -697,7 +704,7 @@ export async function dbGetLessonBuilder(organizationId: string, actorUserId: st
       ...toLessonSummary(lesson),
       icon: lesson.icon,
       mediaId: lesson.mediaId,
-      media: resolveOptionalMedia(lesson.mediaId, snapshot.media),
+      media: resolveOptionalMedia(lesson.mediaId, snapshot.media, lesson.mediaObjectPosition),
       content: normaliseLessonContent(lesson.content),
       courseId: course.id,
       courseTitle: course.title,
@@ -751,6 +758,10 @@ export async function dbUpdateLesson(
   lesson.template = validated.value.template;
   lesson.minutes = validated.value.minutes;
   lesson.icon = validated.value.icon;
+  const mediaFraming = isAcademyHostedRepositoryEnabled()
+    ? resolveFraming(input.mediaObjectPosition, validated.value.mediaId, lesson.mediaId, lesson.mediaObjectPosition)
+    : null;
+  if (mediaFraming || lesson.mediaObjectPosition) lesson.mediaObjectPosition = mediaFraming;
   lesson.mediaId = validated.value.mediaId;
   lesson.content = validated.value.content;
   lesson.updatedAt = stamp;
@@ -1150,7 +1161,7 @@ export async function dbGetPreviewCourse(
     courseId: course.id,
     title: version.title,
     description: version.description,
-    cover: resolveOptionalMedia(version.coverMediaId, snapshot.media),
+    cover: resolveOptionalMedia(version.coverMediaId, snapshot.media, version.coverObjectPosition),
     progress: { completed: 0, total: lessonsForVersion(snapshot, version.id).length, percent: 0, label: "Preview" },
     modules,
   };

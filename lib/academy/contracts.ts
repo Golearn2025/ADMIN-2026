@@ -194,6 +194,7 @@ export type CourseWriteInput = {
   title?: unknown;
   description?: unknown;
   coverMediaId?: unknown;
+  coverObjectPosition?: unknown;
   category?: unknown;
   audience?: unknown;
   estimatedDurationMinutes?: unknown;
@@ -209,6 +210,7 @@ export type LessonWriteInput = {
   minutes?: unknown;
   icon?: unknown;
   mediaId?: unknown;
+  mediaObjectPosition?: unknown;
   statement?: unknown;
   body?: unknown;
   instructions?: unknown;
