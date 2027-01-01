@@ -8,6 +8,7 @@ on conflict (id) do nothing;
 
 insert into public.organization_members (organization_id, user_id, role) values
   ('11111111-1111-4111-8111-111111111111', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa01', 'admin'),
+  ('11111111-1111-4111-8111-111111111111', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa03', 'member'),
   ('22222222-2222-4222-8222-222222222222', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa02', 'admin')
 on conflict do nothing;
 
