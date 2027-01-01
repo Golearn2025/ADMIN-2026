@@ -260,7 +260,7 @@
    "statement": "Ask what help is welcome, then follow the passenger’s lead.",
    "body": [
     "Some passengers need more time or support because of age, injury, disability or pregnancy. Needs are not always visible, so ask rather than assume.",
-    "You arrive at a home in Richmond to collect Mrs Bennett. She walks slowly towards the car using a walking stick."
+    "You arrive at a home in Richmond to collect Mrs Ashworth. She walks slowly towards the car using a walking stick."
    ],
    "choice": {
     "prompt": "What is the best way to help?",

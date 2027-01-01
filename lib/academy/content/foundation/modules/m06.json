@@ -12,7 +12,7 @@
       "body": [
         "When you collect a passenger, you are there because the client booked with Vantage Lane. The client may be the passenger, a family member, an assistant or a company. Either way, the booking relationship belongs with Vantage Lane.",
         "Commercial integrity means keeping that relationship where it belongs. Under Vantage Lane’s internal standards, you do not seek or accept private bookings from clients you meet through your work.",
-        "Imagine you drive Mr Ellery from Belgravia to an office in the City. He enjoys the journey and asks how he can travel with you again. That is a compliment, and the right response is to thank him and direct him to Vantage Lane.",
+        "Imagine you drive Mr Whitfield from Belgravia to an office in the City. He enjoys the journey and asks how he can travel with you again. That is a compliment, and the right response is to thank him and direct him to Vantage Lane.",
         "Keeping bookings with Vantage Lane protects everyone involved. The journey is recorded, dispatch can support the client if plans change, and a replacement chauffeur can be arranged if you are unavailable.",
         "A private arrangement removes that support. If something goes wrong, dispatch knows nothing about the journey, and the client’s trust in the service is damaged.",
         "You can still be warm and helpful. Thank the passenger, make the official route sound easy, and let dispatch know about any enquiry that needs follow-up."
@@ -62,7 +62,7 @@
       "setting": "Outside a restaurant in Chelsea, at the end of an evening journey.",
       "turns": [
         ["Passenger", "That was a lovely drive. Thank you for being so patient with the traffic."],
-        ["Chauffeur", "It’s my pleasure, Mr Okafor. I’m glad you enjoyed the journey."],
+        ["Chauffeur", "It’s my pleasure, Mr Mensah. I’m glad you enjoyed the journey."],
         ["Passenger", "Could I have your mobile number? I’d like to call you directly next time."],
         ["Chauffeur", "That’s very kind of you to say."],
         ["Passenger", "It would be so much easier than going through the office."]

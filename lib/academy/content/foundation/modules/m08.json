@@ -86,7 +86,7 @@
       "statement": "The best route is safe, reliable and comfortable for the passenger.",
       "body": [
         "Navigation apps are useful, but you remain responsible for the route. Consider road closures, restrictions, comfort and the passenger’s wishes, and follow any route instructions on the booking.",
-        "You are taking Mr Hale from Belgravia to an office in the City. He mentions a route he prefers, which your app shows is a few minutes slower."
+        "You are taking Mr Kowalski from Belgravia to an office in the City. He mentions a route he prefers, which your app shows is a few minutes slower."
       ],
       "choice": {
         "quote": "Could we go along the river? I prefer that way.",
@@ -113,9 +113,9 @@
         "Delays happen in London. Tell the passenger early, give an honest estimate and offer realistic options.",
         "Keep your attention on the road. Contact dispatch when you can do so safely, and never use a handheld phone while driving."
       ],
-      "setting": "You are driving Ms Okafor from Knightsbridge to a meeting in Canary Wharf when traffic ahead comes to a stop.",
+      "setting": "You are driving Ms Rahman from Knightsbridge to a meeting in Canary Wharf when traffic ahead comes to a stop.",
       "turns": [
-        ["Chauffeur", "Ms Okafor, there is heavy traffic ahead. It looks as though we may arrive about fifteen minutes later than planned."],
+        ["Chauffeur", "Ms Rahman, there is heavy traffic ahead. It looks as though we may arrive about fifteen minutes later than planned."],
         ["Passenger", "Fifteen minutes? My meeting starts in twenty."],
         ["Chauffeur", "I understand. I am checking whether there is a clearer route."],
         ["Passenger", "Please, just get me there. Can’t you use the bus lane or go a bit faster?"]

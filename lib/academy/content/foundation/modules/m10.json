@@ -12,7 +12,7 @@
       "body": [
         "Passengers are sometimes delayed by meetings, luggage or a change of plan. Waiting is a normal part of chauffeur work, and the way you handle it shows your professionalism.",
         "Waiting arrangements can differ between bookings. Read the instructions on the booking before you set off, and ask dispatch if anything is unclear.",
-        "Imagine you are collecting Mr Hale from an office in Canary Wharf. His meeting overruns, and his assistant asks whether the wait will cost extra. You reassure her that you are ready and offer to pass the question to dispatch.",
+        "Imagine you are collecting Mr Moreau from an office in Canary Wharf. His meeting overruns, and his assistant asks whether the wait will cost extra. You reassure her that you are ready and offer to pass the question to dispatch.",
         "Record your arrival in the Driver App at the moment it happens, and keep dispatch informed as the wait continues. Accurate times help dispatch understand what happened and answer the client fairly.",
         "When the passenger arrives, greet them warmly and help them settle in. A guess about charges or a comment about the delay can upset the passenger and create confusion for the client."
       ],
@@ -78,7 +78,7 @@
       "objective": "Respond correctly when a passenger tells you they want to cancel.",
       "statement": "A cancellation is settled once dispatch has confirmed it.",
       "body": [
-        "You are waiting outside a hotel in Marylebone for Ms Okafor. The booking was made by her company’s travel team.",
+        "You are waiting outside a hotel in Marylebone for Ms Iyer. The booking was made by her company’s travel team.",
         "A man who introduces himself as her colleague calls you from the number on the booking."
       ],
       "choice": {
@@ -89,7 +89,7 @@
         "wrong": [
           ["Thank him, cancel the job yourself in the Driver App and leave, as the call came from the booked number.", "The client who made the booking may not know about this request. Confirm with dispatch before you end the job."],
           ["Tell him the cancellation is free because you have not started the journey, then let dispatch know later.", "You cannot promise anything about charges. An incorrect promise can damage trust with the client."],
-          ["Explain that only Ms Okafor can cancel, end the call and continue waiting without telling dispatch.", "Refusing without passing the message on leaves everyone uninformed. Dispatch needs to know about the request promptly."]
+          ["Explain that only Ms Iyer can cancel, end the call and continue waiting without telling dispatch.", "Refusing without passing the message on leaves everyone uninformed. Dispatch needs to know about the request promptly."]
         ]
       },
       "review": [

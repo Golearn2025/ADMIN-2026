@@ -32,6 +32,20 @@ const TEMPLATES: Record<string, LessonTemplateId> = {
   CL: "interactive_checklist", TL: "process_timeline", POL: "rules_policy",
 };
 
+const CHECK_INTROS: Pair[] = [
+  ["Show that you understand what Vantage Lane stands for.", "Think back to the values and the standard you have just explored."],
+  ["Are you ready to make the right first impression?", "Picture yourself preparing for a working day as you answer."],
+  ["Prove you can prepare a vehicle to the Vantage Lane standard.", "Recall what belongs in the cabin and what you check before setting off."],
+  ["Put your hospitality skills to the test.", "Choose the response that would make a passenger feel most at ease."],
+  ["Discretion is a habit. Check yours.", "Consider what each situation asks you to protect."],
+  ["Check how you would protect the client relationship.", "Look for the answer that is both courteous and loyal to Vantage Lane."],
+  ["Review your airport preparation.", "Think through each collection from the flight details to the meeting point."],
+  ["Test your judgement on timing and journey planning.", "Remember that safety always comes before speed."],
+  ["Confirm that safety guides your decisions.", "Read each situation carefully before you choose."],
+  ["Review what to do when plans change.", "Keep communication, evidence and dispatch in mind."],
+  ["Check how you would handle the unexpected.", "Focus on clear communication and the right next step."],
+];
+
 const two = (n: number) => String(n).padStart(2, "0");
 const items = (prefix: string, rows: Pair[] = []) => rows.map(([title, body], i) => ({ id: `${prefix}-${i + 1}`, title, body }));
 
@@ -136,8 +150,8 @@ function build(): ContentPackage {
       contentId, title: "Knowledge Check", template: "knowledge_check", minutes: 3, mediaId: null,
       content: {
         ...emptyLessonContent(),
-        statement: `Check what you have learned in ${m.title}.`,
-        body: "Answer each question. If an answer is not right, read the explanation and try again. This practice does not count towards your final assessment.",
+        statement: CHECK_INTROS[m.number - 1][0],
+        body: `${CHECK_INTROS[m.number - 1][1]} You can retry any answer, and this practice does not count towards your final assessment.`,
         practice: checks[0], questions: checks.slice(1), meta: { contentId },
       },
     });

@@ -68,6 +68,22 @@ describe("Foundation curriculum", () => {
     for (const a of TEMPORARY_PHOTOS) for (const src of [a.src, a.webp]) if (src) assert.ok(existsSync(`public${src}`), src);
   });
 
+  it("includes the required scenarios and varied answers", () => {
+    const text = (n: number) => JSON.stringify(pkg.modules[n - 1]);
+    assert.match(text(1), /Mayfair/);
+    assert.match(text(1), /phone call/);
+    assert.match(text(6), /£500/);
+    assert.match(text(6), /Executive Assistant[^]*personal number/);
+    assert.match(text(6), /cash for it/);
+    assert.match(text(6), /another driver/);
+    for (const airport of ["Heathrow", "Gatwick", "London City", "Luton", "Stansted"]) assert.ok(text(7).includes(airport), airport);
+    const choices = lessons.filter((l) => l.template !== "knowledge_check" && l.content.practice).map((l) => l.content.practice!);
+    const used = new Set(choices.map((p) => p.answers.findIndex((a) => a.id === p.correctAnswerId)));
+    assert.ok(used.size >= 3);
+    const longest = bank.filter((q) => q.options.every((o) => o.id === q.correctOptionId || o.label.length < q.options.find((c) => c.id === q.correctOptionId)!.label.length));
+    assert.ok(longest.length < bank.length * 0.4);
+  });
+
   it("has a balanced question bank", () => {
     assert.ok(bank.length >= 120);
     assert.equal(new Set(bank.map((q) => q.moduleKey)).size, 11);

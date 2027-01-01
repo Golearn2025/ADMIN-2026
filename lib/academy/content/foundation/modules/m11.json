@@ -81,7 +81,7 @@
       "objective": "Respond to a complaint calmly and pass it to dispatch.",
       "statement": "Listen first, put right what you can and pass on the rest.",
       "body": [
-        "You collect Mr Bennett in Knightsbridge. Heavy traffic delayed you, and he is clearly annoyed as he gets into the car."
+        "You collect Mr Fairfax in Knightsbridge. Heavy traffic delayed you, and he is clearly annoyed as he gets into the car."
       ],
       "choice": {
         "quote": "This is unacceptable. I expect a refund for today.",
