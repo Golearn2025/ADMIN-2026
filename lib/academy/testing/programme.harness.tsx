@@ -159,6 +159,16 @@ const cases: Array<[string, () => Promise<void>]> = [
     await see("Not passed this time");
     await unchanged();
   }],
+  ["import is paused before the migration", async () => {
+    await fetch("/pending?on");
+    await show("import");
+    await see("is paused until");
+    await click("Open package");
+    await see("Import paused");
+    ok(find("Import selected")!.disabled, "paused");
+    await fetch("/pending");
+    await unchanged();
+  }],
   ["import with exclusion, confirmation and no duplicates", async () => {
     await show("import");
     await type("[aria-label='Paste JSON']", "{nope");
@@ -244,6 +254,31 @@ const cases: Array<[string, () => Promise<void>]> = [
     await click("Save Lesson");
     await tick(300);
     ok(allLessons(await load()).find((l) => l.id === temp.id)!.title === "Renamed image", "image saved");
+  }],
+  ["studio keeps edits after a conflict and shares bank questions", async () => {
+    const kc = allLessons(await load()).find((l) => l.content.questions?.length)!;
+    await mount(<CourseStudioPage />, `lesson=${kc.id}`);
+    await see("shared with the course question bank");
+    await type("#lesson-title", "Second save");
+    await click("Save Lesson");
+    await tick(300);
+    await type("#lesson-title", "Third save");
+    await click("Save Lesson");
+    await tick(300);
+    ok(allLessons(await load()).find((l) => l.id === kc.id)!.title === "Third save", "consecutive saves");
+    await fetch(`/api/admin/academy/lessons/${kc.id}`, { method: "PATCH", body: JSON.stringify({ title: "Elsewhere", expectedRevision: (await (await fetch(`/api/admin/academy/lessons/${kc.id}`)).json()).lesson.revision }) });
+    await type("#lesson-title", "Mine");
+    await click("Save Lesson");
+    await see("changed in another window");
+    ok($<HTMLInputElement>("#lesson-title")!.value === "Mine", "edits kept");
+    await show("questions");
+    await type("[aria-label='Filter by type']", "practice");
+    await click("Edit");
+    await see("shared with its module knowledge check");
+    await type("#q-text", "Shared question?");
+    await click("Save question");
+    await see("Shared question?");
+    ok(allLessons(await load()).find((l) => l.id === kc.id)!.content.practice!.prompt === "Shared question?", "synced");
   }],
 ];
 

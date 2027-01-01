@@ -10,7 +10,7 @@ import type {
   ModuleRecord,
 } from "../domain";
 import type { AcademyDbRow } from "./types";
-import { decodeStoredLesson, encodeStoredLesson } from "../programme/storage";
+import { collapseQuestions, expandQuestions } from "../programme/bank";
 import { normaliseLessonContent } from "../validation/lesson";
 import { objectPositionFromFocal, storedMediaUrl } from "../media-library/framing";
 
@@ -130,7 +130,7 @@ export function snapshotFromRows(rows: {
         sortOrder: num(row.sort_order, 1),
       })
     ),
-    lessons: rows.lessons.map(
+    lessons: expandQuestions(rows.lessons.map(
       (row): LessonRecord => ({
         id: text(row.id),
         moduleId: text(row.module_id),
@@ -141,14 +141,12 @@ export function snapshotFromRows(rows: {
         mediaId: nullableText(row.media_id),
         ...(framing(row.media_focal_x, row.media_focal_y) ? { mediaObjectPosition: framing(row.media_focal_x, row.media_focal_y) } : {}),
         sortOrder: num(row.sort_order, 1),
-        ...decodeStoredLesson(
-          text(row.template, "text") as LessonRecord["template"],
-          normaliseLessonContent(row.content && typeof row.content === "object" ? (row.content as Partial<LessonRecord["content"]>) : null)
-        ),
+        template: text(row.template, "text") as LessonRecord["template"],
+        content: normaliseLessonContent(row.content && typeof row.content === "object" ? (row.content as Partial<LessonRecord["content"]>) : null),
         createdAt: text(row.created_at),
         updatedAt: text(row.updated_at),
       })
-    ),
+    )),
     learners: (rows.learners ?? []).map((row) => ({
       id: text(row.id),
       organizationId: text(row.organization_id),
@@ -266,7 +264,7 @@ export function rowsFromSnapshot(snapshot: AcademyStoreSnapshot) {
       summary: row.summary,
       sort_order: row.sortOrder,
     })),
-    academy_lessons: snapshot.lessons.map((row) => ({
+    academy_lessons: collapseQuestions(snapshot.lessons).map((row) => ({
       id: row.id,
       organization_id:
         snapshot.courses.find(
@@ -275,12 +273,12 @@ export function rowsFromSnapshot(snapshot: AcademyStoreSnapshot) {
       module_id: row.moduleId,
       course_version_id: row.courseVersionId,
       title: row.title,
-      template: encodeStoredLesson(row).template,
+      template: row.template,
       minutes: row.minutes,
       icon: row.icon,
       media_id: row.mediaId,
       sort_order: row.sortOrder,
-      content: encodeStoredLesson(row).content,
+      content: row.content,
       created_at: row.createdAt,
       updated_at: row.updatedAt,
     })),

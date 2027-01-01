@@ -45,7 +45,7 @@ function QuestionForm({ initial, w, edit, saving, onDone }: PanelProps & { initi
         <Check label="Practice only (kept out of exams)" checked={q.practice} onChange={(practice) => set({ practice })} />
         <Check label="Approved" checked={q.status === "approved"} onChange={(a) => set({ status: a ? "approved" : "draft" })} />
       </div>
-      {q.practice ? <p className="academy-hint">Editing here does not change the copy used in the module knowledge check. Edit that lesson in Studio.</p> : null}
+      {q.practice ? <p className="academy-hint">This question is shared with its module knowledge check. Changes here appear there too. Unticking practice removes it from that lesson.</p> : null}
       <div className="academy-actions">
         <button type="button" className="academy-primary-btn" disabled={saving} onClick={async () => { if (await edit({ action: "question", question: q })) onDone(); }}>Save question</button>
         <button type="button" className="academy-outline-btn" onClick={onDone}>Cancel</button>
@@ -106,7 +106,7 @@ export function QuestionsPanel(props: PanelProps) {
                 {w.canEdit ? <div className="academy-actions">
                   <button type="button" className="academy-outline-btn" onClick={() => { setEditing(q); window.scrollTo({ top: 0 }); }}>Edit</button>
                   <button type="button" className="academy-outline-btn" disabled={saving} onClick={() => void edit({ action: "approve-questions", ids: [q.id], approved: q.status !== "approved" })}>{q.status === "approved" ? "Return to draft" : "Approve"}</button>
-                  <button type="button" className="academy-ghost-btn" disabled={saving} onClick={() => window.confirm("Delete this question from the draft?") && void edit({ action: "delete-question", id: q.id })}>Delete</button>
+                  <button type="button" className="academy-ghost-btn" disabled={saving} onClick={() => window.confirm(q.practice ? "Delete this question from the draft and from its knowledge check?" : "Delete this question from the draft?") && void edit({ action: "delete-question", id: q.id })}>Delete</button>
                 </div> : null}
               </div>
             </details>
@@ -171,7 +171,7 @@ export function AssessmentPanel(props: PanelProps) {
           <ul className="ap-bullets">
             <li><strong>Practice knowledge check:</strong> inside each module, with instant feedback and no score.</li>
             <li><strong>Admin simulation:</strong> the full exam for you to try. Scored on the server and never recorded.</li>
-            <li><strong>Official exam:</strong> uses approved questions only. It stays off until the proposed database migration is approved and applied.</li>
+            <li><strong>Official exam:</strong> uses approved questions only. It arrives in a later Academy step.</li>
           </ul>
         </Card>
       </div>

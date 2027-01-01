@@ -1,3 +1,4 @@
+import { afterLessonWrite, assertRevision, bankLinked, lessonRevision } from "./revision";
 import type { LessonBuilderView, LessonWriteInput } from "../contracts";
 import { nowIso } from "../ids";
 import { resolveOptionalMedia, toMediaView } from "../media";
@@ -50,6 +51,8 @@ export function getLessonBuilder(lessonId: string): LessonBuilderView {
       courseId: course.id,
       courseTitle: course.title,
       versionStatus: version.status,
+      revision: lessonRevision(lesson),
+      ...(bankLinked(snapshot, lesson) ? { bankLinked: true } : {}),
     },
     templates: LESSON_TEMPLATES.map((item) => ({
       id: item.id,
@@ -74,6 +77,7 @@ export function updateLesson(lessonId: string, input: LessonWriteInput, actor: s
   if (!isMutableVersionStatus(version.status)) {
     throw new AcademyServiceError("Published lessons cannot be edited in place.", 409);
   }
+  assertRevision(input.expectedRevision, lessonRevision(lesson));
   const validated = validateLessonWrite(input, {
     title: lesson.title,
     template: lesson.template,
@@ -96,6 +100,7 @@ export function updateLesson(lessonId: string, input: LessonWriteInput, actor: s
   lesson.mediaId = validated.value.mediaId;
   lesson.content = validated.value.content;
   lesson.updatedAt = stamp;
+  afterLessonWrite(snapshot, version.id, lesson.id);
   const course = snapshot.courses.find((item) => item.id === version.courseId);
   if (course) course.updatedAt = stamp;
   appendAudit(snapshot, { actor, action: "lesson.update", objectType: "lesson", objectId: lesson.id });

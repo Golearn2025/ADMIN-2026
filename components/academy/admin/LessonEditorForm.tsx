@@ -224,7 +224,7 @@ export function LessonEditorForm({
     if (validateLessonDraft(state).length) return showSummary();
     setSaving(true);
     try {
-      const body = JSON.stringify(!savedId && draft?.prepared ? { ...draftToPayload(state), preparedKey: draft.prepared.key } : draftToPayload(state));
+      const body = JSON.stringify(!savedId && draft?.prepared ? { ...draftToPayload(state), preparedKey: draft.prepared.key } : savedId && view?.lesson.revision ? { ...draftToPayload(state), expectedRevision: view.lesson.revision } : draftToPayload(state));
       let response = savedId
         ? await apiFetch(`/api/admin/academy/lessons/${savedId}`, { method: "PATCH", body })
         : await apiFetch(`/api/admin/academy/courses/${draft!.courseId}/modules/${draft!.moduleId}/lessons`, { method: "POST", body });
@@ -316,6 +316,7 @@ export function LessonEditorForm({
               ) : null}
               {practice ? (
                 <>
+                  {view?.lesson.bankLinked && template === "knowledge_check" ? <p className="academy-hint">These questions are shared with the course question bank. Saving changes them there too.</p> : null}
                   <QuestionEditor practice={practice} scenario={template === "interactive_scenario"} error={errorFor((f) => f === "practice.prompt")} onChange={(next) => setContent({ practice: next })} />
                   {errorFor((f) => f.startsWith("practice") && f !== "practice.prompt") ? <p className="academy-error">{errorFor((f) => f.startsWith("practice") && f !== "practice.prompt")}</p> : null}
                 </>

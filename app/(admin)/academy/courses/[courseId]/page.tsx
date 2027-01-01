@@ -19,11 +19,11 @@ import { parseStoredMediaUrl } from "@/lib/academy/media-library/framing";
 import { isImplementedLessonTemplate, isProgrammeTemplate } from "@/lib/academy/templates";
 import "@/components/academy/chauffeur/concept-c.css";
 
-type CourseSettings = { title: string; description: string; category: string; cover: LessonMediaChoice };
+type CourseSettings = { revision?: string; title: string; description: string; category: string; cover: LessonMediaChoice };
 
 function settingsFrom(body: CourseBuilderView): CourseSettings {
   const { course } = body;
-  return { title: course.title, description: course.description, category: course.category, cover: mediaChoiceFromView(course.coverMediaId, course.cover) };
+  return { revision: course.revision, title: course.title, description: course.description, category: course.category, cover: mediaChoiceFromView(course.coverMediaId, course.cover) };
 }
 
 const cleanTitle = (title: string) => title.replace(/^\d+\s/, "");
@@ -147,6 +147,7 @@ function CourseStudioInner() {
       const response = await apiFetch(`/api/admin/academy/courses/${courseId}`, {
         method: "PATCH",
         body: JSON.stringify({
+          expectedRevision: settings.revision,
           title: settings.title,
           description: settings.description,
           category: settings.category,

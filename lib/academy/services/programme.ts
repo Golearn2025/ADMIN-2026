@@ -13,17 +13,29 @@ import type { AssessmentProgramme, ContentPackage, LessonMeta } from "../program
 import { parseCertificate, parseConfig, parseQuestion } from "../programme/validate";
 import type { Workspace, WorkspaceModule, WorkspaceSource } from "../programme/workspace";
 import { getAcademyRepository } from "../repository";
-import { persistHostedImport } from "../repository/supabase-commands";
+import { applyHostedImport, findHostedImport, hostedContentReady, saveHostedDraft, type DraftImportResult } from "../repository/supabase-commands";
+import { detachQuestion, sameQuestion, syncBank } from "../programme/bank";
 import { academyCommandContext, academyUsesDatabase, getAcademyCommandRepository } from "../runtime";
 import { isProgrammeTemplate } from "../templates";
 import { asTrimmedString, type FieldError } from "../validation/shared";
 import { AcademyServiceError, appendAudit, lessonsForVersion, workingVersion } from "./helpers";
 
-type Store = { read(): Promise<AcademyStoreSnapshot>; write(before: AcademyStoreSnapshot, after: AcademyStoreSnapshot, versionId: string): Promise<void>; hosted: boolean; scoped: boolean };
+type ImportRequest = { key: string; fingerprint: string; imported: Map<string, "replaced" | "linked">; outcome: ImportOutcome[] };
+type Store = {
+  read(): Promise<AcademyStoreSnapshot>;
+  write(before: AcademyStoreSnapshot, after: AcademyStoreSnapshot, versionId: string): Promise<void>;
+  ready(): Promise<boolean>;
+  findImport(key: string, fingerprint: string): Promise<DraftImportResult | null>;
+  applyImport(before: AcademyStoreSnapshot, after: AcademyStoreSnapshot, versionId: string, request: ImportRequest): Promise<DraftImportResult | null>;
+  hosted: boolean; scoped: boolean;
+};
+
+export const MIGRATION_PENDING = "Saving imported content is paused until the Academy content migration is approved and applied. You can still preview everything.";
 
 function store(ctx: AcademyAccessContext): Store {
   if (!academyUsesDatabase()) {
-    return { read: async () => getAcademyRepository().read(), write: async (_, after) => getAcademyRepository().write(after), hosted: false, scoped: false };
+    const write = async (_: AcademyStoreSnapshot, after: AcademyStoreSnapshot) => getAcademyRepository().write(after);
+    return { read: async () => getAcademyRepository().read(), write, ready: async () => true, findImport: async () => null, applyImport: async (b, a) => (await write(b, a), null), hosted: false, scoped: false };
   }
   const repo = getAcademyCommandRepository();
   const c = academyCommandContext(ctx.organizationId, ctx.actorUserId);
@@ -31,7 +43,14 @@ function store(ctx: AcademyAccessContext): Store {
   return {
     hosted, scoped: true,
     read: () => repo.readSnapshot(c),
-    write: (before, after, versionId) => (hosted ? persistHostedImport(c, before, after, versionId) : repo.persistCatalog(c, before, after)),
+    write: (before, after, versionId) => (hosted ? saveHostedDraft(c, before, after, versionId, true) : repo.persistCatalog(c, before, after)),
+    ready: async () => !hosted || hostedContentReady(),
+    findImport: async (key, fp) => (hosted ? findHostedImport(c, key, fp) : null),
+    applyImport: async (before, after, versionId, request) => {
+      if (hosted) return applyHostedImport(c, { before, after, versionId, ...request });
+      await repo.persistCatalog(c, before, after);
+      return null;
+    },
   };
 }
 
@@ -166,8 +185,9 @@ export function applyWorkspaceEdit(t: ImportTarget, body: Record<string, unknown
       check(errors);
       const old = a.questions.find((q) => q.id === next.id);
       if (!old && a.questions.length >= 1000) throw new AcademyServiceError("The question bank is full.", 400);
-      const contentChanged = old && fingerprint({ ...old, status: 0, version: 0 }) !== fingerprint({ ...next, status: 0, version: 0 });
+      const contentChanged = old && !sameQuestion(old, next);
       next.version = old ? old.version + (contentChanged ? 1 : 0) : 1;
+      if (old?.practice && !next.practice) detachQuestion(t.snapshot, t.version.id, next.id, now);
       a.questions = old ? a.questions.map((q) => (q.id === next.id ? next : q)) : [...a.questions, next];
       detail = next.id;
       break;
@@ -181,6 +201,7 @@ export function applyWorkspaceEdit(t: ImportTarget, body: Record<string, unknown
     }
     case "delete-question": {
       const a = bank();
+      detachQuestion(t.snapshot, t.version.id, String(body.id), now);
       a.questions = a.questions.filter((q) => q.id !== body.id);
       detail = String(body.id);
       break;
@@ -209,17 +230,20 @@ export function applyWorkspaceEdit(t: ImportTarget, body: Record<string, unknown
       throw new AcademyServiceError("Unknown action.", 400);
   }
   lesson!.updatedAt = now;
+  syncBank(t.snapshot, t.version.id, { now });
   appendAudit(t.snapshot, { actor, action: `programme.${body.action}`, objectType: "lesson", objectId: lesson!.id, metadata: { detail } });
 }
 
 export function editWorkspace(ctx: AcademyAccessContext, courseId: string, body: Record<string, unknown>) {
   return exclusive(courseId, async () => {
     const { db, target } = await load(ctx, courseId);
+    if (!(await db.ready())) throw new AcademyServiceError(MIGRATION_PENDING, 503);
     const before = structuredClone(target.snapshot);
     applyWorkspaceEdit(target, body, ctx.actorUserId);
     try {
       await db.write(before, target.snapshot, target.version.id);
-    } catch {
+    } catch (error) {
+      if (error instanceof AcademyServiceError) throw error;
       throw new AcademyServiceError("The change could not be saved. Reload the page and try again.", 409);
     }
     return getWorkspace(ctx, courseId, "course");
@@ -238,17 +262,21 @@ function sourcePackage(body: Record<string, unknown>): { pkg: ContentPackage | n
 export async function importContext(ctx: AcademyAccessContext, courseId: string) {
   const { db, target } = await load(ctx, courseId);
   return {
-    courseTitle: target.version.title, hosted: db.hosted, canEdit: target.version.status === "draft",
+    courseTitle: target.version.title, hosted: db.hosted, pending: (await db.ready()) ? null : MIGRATION_PENDING, canEdit: target.version.status === "draft",
     packages: BUILT_IN_PACKAGES.map((p) => ({ ...p, matches: p.courseCode === target.course.code })),
     modules: target.snapshot.modules.filter((m) => m.courseVersionId === target.version.id).sort((a, b) => a.sortOrder - b.sortOrder).map((m) => ({ id: m.id, title: clean(m.title) })),
   };
 }
 
 export async function previewImport(ctx: AcademyAccessContext, courseId: string, body: Record<string, unknown>) {
-  const { target } = await load(ctx, courseId);
+  const { db, target } = await load(ctx, courseId);
   const { pkg, errors } = sourcePackage(body);
   if (!pkg) return { errors, plan: null, workspace: null };
   const plan = planImport(pkg, target, asTrimmedString(body.targetModuleId) || null);
+  if (!(await db.ready())) {
+    plan.canImport = false;
+    plan.warnings.unshift({ where: "Import paused", message: MIGRATION_PENDING });
+  }
   const workspace: Workspace = {
     ...buildWorkspace(target, false, "course"), source: "package", canEdit: false, missing: [],
     modules: pkg.modules.map((m, i) => ({
@@ -270,27 +298,34 @@ export function confirmImport(ctx: AcademyAccessContext, courseId: string, body:
     const { db, target } = await load(ctx, courseId);
     const { pkg, errors } = sourcePackage(body);
     if (!pkg) throw new AcademyServiceError(errors[0]?.message ?? "Invalid content.", 400);
-    const plan = planImport(pkg, target, asTrimmedString(body.targetModuleId) || null);
+    if (!(await db.ready())) throw new AcademyServiceError(MIGRATION_PENDING, 503);
+    const targetModuleId = asTrimmedString(body.targetModuleId) || null;
+    const selection = { add: strings(body.add), replace: strings(body.replace), link: body.link === true };
+    // The same confirmed preview always maps to the same key, so a retry returns the first result.
+    const fp = fingerprint({ courseId, version: target.version.id, token: body.token, pkg, targetModuleId, add: [...selection.add].sort(), replace: [...selection.replace].sort(), link: selection.link });
+    const key = `import-${fp}`;
+    const replay = (r: DraftImportResult) => ({ outcomes: r.outcome as ImportOutcome[], error: null, duration: r.duration, atomic: true, replayed: r.replayed });
+    const earlier = await db.findImport(key, fp);
+    if (earlier) return replay(earlier);
+
+    const plan = planImport(pkg, target, targetModuleId);
     if (!plan.canImport) throw new AcademyServiceError("Published course versions cannot be changed.", 409);
     if (body.token !== plan.token) throw new AcademyServiceError("The course changed after this preview. Review the import again.", 409);
     const before = structuredClone(target.snapshot);
-    let outcomes: ImportOutcome[] = applyImport(pkg, target, plan, { add: strings(body.add), replace: strings(body.replace), link: body.link === true }, ctx.actorUserId, nowIso());
-    let error: string | null = null;
-    try {
-      await db.write(before, target.snapshot, target.version.id);
-    } catch {
-      error = "The import stopped part-way. Lessons already saved are kept. Run the import again to add the rest.";
-      const after = (await load(ctx, courseId)).target;
-      outcomes = outcomes.map((o) => {
-        if (o.outcome === "skipped") return o;
-        const saved = after.snapshot.lessons.find((l) => l.id === o.lessonId);
-        const wanted = target.snapshot.lessons.find((l) => l.id === o.lessonId);
-        const ok = saved && fingerprint(saved.content.meta) === fingerprint(wanted?.content.meta) && saved.title === wanted?.title;
-        return ok ? o : { ...o, outcome: "failed" as const, lessonId: saved ? saved.id : null };
-      });
-    }
+    const outcomes = applyImport(pkg, target, plan, selection, ctx.actorUserId, nowIso());
     const duration = lessonsForVersion(target.snapshot, target.version.id).reduce((s, l) => s + l.minutes, 0);
-    return { outcomes, error, duration, atomic: !db.hosted };
+    if (outcomes.every((o) => o.outcome === "skipped")) return { outcomes, error: null, duration, atomic: true, replayed: false };
+    const imported = new Map<string, "replaced" | "linked">();
+    for (const o of outcomes) if (o.lessonId && (o.outcome === "replaced" || o.outcome === "linked")) imported.set(o.lessonId, o.outcome);
+    try {
+      const saved = await db.applyImport(before, target.snapshot, target.version.id, { key, fingerprint: fp, imported, outcome: outcomes });
+      if (saved) return replay(saved);
+    } catch (error) {
+      if (error instanceof AcademyServiceError) throw error;
+      console.error("Academy import failed", error instanceof Error ? error.message : error);
+      throw new AcademyServiceError("The import could not be confirmed. It is saved in full or not at all. Try again; it will not be imported twice.", 500);
+    }
+    return { outcomes, error: null, duration, atomic: true, replayed: false };
   });
 }
 

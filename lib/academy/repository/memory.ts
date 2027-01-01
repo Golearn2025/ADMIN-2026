@@ -2,6 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "fs";
 import { dirname, join } from "path";
 import { createDemoAcademySnapshot, DEMO_VERSION_ID } from "../content/demo-course";
 import type { AcademyStoreSnapshot } from "../domain";
+import { collapseQuestions, expandQuestions } from "../programme/bank";
 import { normaliseLessonContent } from "../validation/lesson";
 import type { AcademyRepository } from "./types";
 
@@ -64,10 +65,11 @@ export function createMemoryAcademyRepository(options?: { persist?: boolean; dat
 
   return {
     read() {
-      return clone(snapshot);
+      const copy = clone(snapshot);
+      return { ...copy, lessons: expandQuestions(copy.lessons) };
     },
     write(next) {
-      snapshot = clone(next);
+      snapshot = clone({ ...next, lessons: collapseQuestions(next.lessons) });
       if (persist) saveToDisk(dataPath, snapshot);
     },
     reset() {

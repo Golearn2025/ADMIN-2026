@@ -1,4 +1,7 @@
-import { encodeStoredLesson } from "../programme/storage";
+import { collapseQuestions } from "../programme/bank";
+import { AcademyServiceError } from "../services/helpers";
+import { CONFLICT_MESSAGE } from "../services/revision";
+import { buildDraftChanges, changedDraft } from "./draft-changes";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type {
@@ -242,7 +245,9 @@ async function persistCatalogRows(
     }
   }
 
-  for (const lesson of after.lessons) {
+  // The question bank goes first when rows are written one by one.
+  const ordered = collapseQuestions(after.lessons).sort((a, b) => Number(b.template === "final_assessment") - Number(a.template === "final_assessment"));
+  for (const lesson of ordered) {
     const previous = before.lessons.find((item) => item.id === lesson.id);
     if (!previous) {
       const { error } = await client.from("academy_lessons").insert({
@@ -251,32 +256,35 @@ async function persistCatalogRows(
         module_id: lesson.moduleId,
         course_version_id: lesson.courseVersionId,
         title: lesson.title,
-        template: encodeStoredLesson(lesson).template,
+        template: lesson.template,
         minutes: lesson.minutes,
         icon: lesson.icon,
         media_id: lesson.mediaId,
         ...framingColumns("media", lesson.mediaObjectPosition),
         sort_order: lesson.sortOrder,
-        content: encodeStoredLesson(lesson).content,
+        content: lesson.content,
       });
       throwIfError(error, "Academy lesson insert failed.");
     } else if (!sameJson(previous, lesson) && draftVersionIds.has(lesson.courseVersionId)) {
-      const { error } = await client
+      const { data, error } = await client
         .from("academy_lessons")
         .update({
           title: lesson.title,
-          template: encodeStoredLesson(lesson).template,
+          template: lesson.template,
           minutes: lesson.minutes,
           icon: lesson.icon,
           media_id: lesson.mediaId,
           ...framingColumns("media", lesson.mediaObjectPosition, previous.mediaObjectPosition),
           sort_order: lesson.sortOrder,
-          content: encodeStoredLesson(lesson).content,
+          content: lesson.content,
           updated_at: new Date().toISOString(),
         })
         .eq("id", lesson.id)
-        .eq("organization_id", org);
+        .eq("organization_id", org)
+        .eq("updated_at", previous.updatedAt)
+        .select("id");
       throwIfError(error, "Academy lesson update failed.");
+      if (!data?.length) throw new AcademyServiceError(CONFLICT_MESSAGE, 409);
     }
   }
 
@@ -354,6 +362,8 @@ export function createSupabaseAcademyCommandRepository(): AcademyCommandReposito
 
     async persistCatalog(ctx, before, after) {
       assertContext(ctx);
+      const versionId = changedDraft(before, after);
+      if (versionId && (await hostedContentReady(client))) return saveHostedDraft(ctx, before, after, versionId, false, client);
       await persistCatalogRows(client, ctx, before, after);
     },
 
@@ -514,70 +524,65 @@ export async function createHostedDraftCourse(
   return result.course_id;
 }
 
-/**
- * Writes an import in module-sized batches. Each batch is one statement, but the whole
- * import is not atomic. Deterministic lesson IDs make a concurrent duplicate fail on the
- * primary key, and updates apply only if the row is unchanged since it was read.
- */
-export async function persistHostedImport(
-  ctx: AcademyCommandContext,
-  before: AcademyStoreSnapshot,
-  after: AcademyStoreSnapshot,
-  versionId: string
-) {
-  assertContext(ctx);
-  const client = getHostedClient();
-  const org = ctx.organizationId;
-  const version = after.versions.find((item) => item.id === versionId);
-  if (!version || version.status !== "draft") throw new Error("Only draft versions accept imports.");
+export type DraftImportResult = { replayed: boolean; duration: number; outcome: unknown };
 
-  const knownModules = new Map(before.modules.map((item) => [item.id, item]));
-  const knownLessons = new Map(before.lessons.map((item) => [item.id, item]));
-  for (const courseModule of after.modules.filter((item) => item.courseVersionId === versionId)) {
-    const previous = knownModules.get(courseModule.id);
-    if (!previous) {
-      const { error } = await client.from("academy_modules").insert({
-        id: courseModule.id, organization_id: org, course_version_id: versionId,
-        title: courseModule.title, summary: courseModule.summary, sort_order: courseModule.sortOrder,
-      });
-      throwIfError(error, "Academy module insert failed.");
-    } else if (previous.summary !== courseModule.summary) {
-      const { error } = await client.from("academy_modules").update({ summary: courseModule.summary })
-        .eq("id", courseModule.id).eq("organization_id", org).eq("summary", previous.summary);
-      throwIfError(error, "Academy module update failed.");
-    }
-    const lessons = after.lessons.filter((item) => item.moduleId === courseModule.id);
-    const added = lessons.filter((item) => !knownLessons.has(item.id));
-    if (added.length) {
-      const { error } = await client.from("academy_lessons").insert(added.map((lesson) => ({
-        id: lesson.id, organization_id: org, module_id: lesson.moduleId, course_version_id: versionId,
-        title: lesson.title, minutes: lesson.minutes, icon: lesson.icon, media_id: lesson.mediaId,
-        ...framingColumns("media", lesson.mediaObjectPosition),
-        sort_order: lesson.sortOrder, ...encodeStoredLesson(lesson),
-      })));
-      throwIfError(error, "Academy lesson insert failed.");
-    }
-    for (const lesson of lessons) {
-      const old = knownLessons.get(lesson.id);
-      if (!old || sameJson(old, lesson)) continue;
-      const { data, error } = await client.from("academy_lessons").update({
-        title: lesson.title, minutes: lesson.minutes, icon: lesson.icon, media_id: lesson.mediaId,
-        ...framingColumns("media", lesson.mediaObjectPosition, old.mediaObjectPosition),
-        ...encodeStoredLesson(lesson), updated_at: new Date().toISOString(),
-      }).eq("id", lesson.id).eq("organization_id", org).eq("updated_at", old.updatedAt).select("id");
-      throwIfError(error, "Academy lesson update failed.");
-      if (!data?.length) throw new Error("A lesson changed while saving.");
-    }
-  }
-  const oldVersion = before.versions.find((item) => item.id === versionId);
-  if (oldVersion && oldVersion.estimatedDurationMinutes !== version.estimatedDurationMinutes) {
-    const { error } = await client.from("academy_course_versions")
-      .update({ estimated_duration_minutes: version.estimatedDurationMinutes, updated_at: new Date().toISOString() })
-      .eq("id", versionId).eq("organization_id", org).eq("status", "draft");
-    throwIfError(error, "Academy course duration update failed.");
-  }
-  const knownAudit = new Set(before.audit.map((item) => item.id));
-  for (const event of after.audit) {
-    if (!knownAudit.has(event.id) && isUuid(event.objectId)) await insertAudit(client, ctx, event);
-  }
+const IMPORT_COMMAND = "academy_apply_import";
+
+/** True once migration 005 is applied. */
+export async function hostedContentReady(client: SupabaseClient = getHostedClient()): Promise<boolean> {
+  const { data, error } = await client.rpc("academy_content_schema_version");
+  if (!error) return data === 1;
+  if (error.code === "PGRST202" || error.code === "42883") return false;
+  throw new Error(error.message || "Academy schema check failed.");
+}
+
+function actorOf(ctx: AcademyCommandContext) {
+  assertContext(ctx);
+  if (!ctx.actorUserId || !isUuid(ctx.actorUserId)) throw new AcademyServiceError("An authorised Admin identity is required.", 403);
+  return ctx.actorUserId;
+}
+
+function draftError(error: { code?: string; message: string }): Error {
+  if (error.code === "PT409" || error.code === "23505" || error.code === "40P01") return new AcademyServiceError(CONFLICT_MESSAGE, 409);
+  if (error.code === "42501") return new AcademyServiceError("You are not allowed to change this course.", 403);
+  return new Error(error.message || "Academy draft write failed.");
+}
+
+export async function saveHostedDraft(
+  ctx: AcademyCommandContext, before: AcademyStoreSnapshot, after: AcademyStoreSnapshot, versionId: string,
+  exact = false, client: SupabaseClient = getHostedClient()
+) {
+  const actor = actorOf(ctx);
+  const { error } = await client.rpc("academy_save_draft", {
+    p_organization_id: ctx.organizationId, p_actor_user_id: actor, p_version_id: versionId,
+    p_changes: buildDraftChanges(before, after, versionId, { exact }),
+  });
+  if (error) throw draftError(error);
+}
+
+export async function findHostedImport(ctx: AcademyCommandContext, key: string, fingerprint: string, client: SupabaseClient = getHostedClient()): Promise<DraftImportResult | null> {
+  assertContext(ctx);
+  const { data, error } = await client.from("academy_command_idempotency").select("request_fingerprint, result")
+    .eq("organization_id", ctx.organizationId).eq("command", IMPORT_COMMAND).eq("idempotency_key", key).maybeSingle();
+  throwIfError(error, "Academy import lookup failed.");
+  if (!data) return null;
+  if (data.request_fingerprint !== fingerprint) throw new AcademyServiceError("This import request was already used for different content.", 409);
+  return { ...(data.result as DraftImportResult), replayed: true };
+}
+
+/** All rows, the audit event and the idempotency record are written in one transaction. */
+export async function applyHostedImport(
+  ctx: AcademyCommandContext,
+  input: { before: AcademyStoreSnapshot; after: AcademyStoreSnapshot; versionId: string; key: string; fingerprint: string; imported: Map<string, "replaced" | "linked">; outcome: unknown },
+  client: SupabaseClient = getHostedClient()
+): Promise<DraftImportResult> {
+  const actor = actorOf(ctx);
+  const { data, error } = await client.rpc("academy_apply_import", {
+    p_organization_id: ctx.organizationId, p_actor_user_id: actor, p_version_id: input.versionId,
+    p_idempotency_key: input.key, p_request_fingerprint: input.fingerprint,
+    p_changes: buildDraftChanges(input.before, input.after, input.versionId, { imported: input.imported }),
+    p_outcome: input.outcome,
+  });
+  if (error) throw draftError(error);
+  return data as DraftImportResult;
 }

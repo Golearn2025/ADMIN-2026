@@ -4,7 +4,6 @@ import {
   addLesson,
   addModule,
   createCourse,
-  createLocalPublishedSnapshot,
   duplicateCourse,
   duplicateLesson,
   getCourseBuilder,
@@ -21,7 +20,6 @@ import {
   dbConvertLearnerToDriver,
   dbCreateCourse,
   dbCreateExternalLearner,
-  dbCreateLocalPublishedSnapshot,
   dbDuplicateCourse,
   dbDuplicateLesson,
   dbEnrolIdentity,
@@ -96,11 +94,6 @@ export async function academyUpdateCourse(ctx: AcademyAccessContext, courseId: s
 export async function academyDuplicateCourse(ctx: AcademyAccessContext, courseId: string) {
   if (academyUsesDatabase()) return dbDuplicateCourse(ctx.organizationId, ctx.actorUserId, courseId);
   return duplicateCourse(courseId, ctx.actorUserId);
-}
-
-export async function academyPublishSnapshot(ctx: AcademyAccessContext, courseId: string) {
-  if (academyUsesDatabase()) return dbCreateLocalPublishedSnapshot(ctx.organizationId, ctx.actorUserId, courseId);
-  return createLocalPublishedSnapshot(courseId, ctx.actorUserId);
 }
 
 export async function academyAddModule(ctx: AcademyAccessContext, courseId: string, input: ModuleWriteInput) {

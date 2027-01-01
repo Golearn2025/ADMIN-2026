@@ -13,7 +13,7 @@ import { certificateLesson } from "./programme/workspace";
 import { getCourseBuilder } from "./services/courses";
 import { getLessonBuilder, updateLesson } from "./services/lessons";
 import { getPreviewCourse } from "./services/preview";
-import { confirmImport, editWorkspace, getWorkspace, importContext, previewImport, simulateExam } from "./services/programme";
+import { MIGRATION_PENDING, confirmImport, editWorkspace, getWorkspace, importContext, previewImport, simulateExam } from "./services/programme";
 import { foundationFixture } from "./testing/foundation-fixture";
 
 const chrome = [process.env.CHROME_PATH, "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/usr/bin/google-chrome", "/usr/bin/chromium"].find((p) => p && existsSync(p));
@@ -41,12 +41,22 @@ it("programme workspace in a headless browser", { skip: chrome ? false : "Chrome
     }],
   });
 
+  let pending = false;
   async function route(path: string, q: URLSearchParams, body: any) {
+    if (path === "/pending") return (pending = q.has("on"));
+    if (pending && path.endsWith("/import")) {
+      if (!body) return { ...(await importContext(ctx, courseId)), pending: MIGRATION_PENDING };
+      const p = await previewImport(ctx, courseId, body);
+      p.plan!.canImport = false;
+      p.plan!.warnings.unshift({ where: "Import paused", message: MIGRATION_PENDING });
+      return p;
+    }
     if (path === "/unchanged") return JSON.stringify(repo.read()) === initial;
     if (path.includes("/media")) return { durableStorageReady: true, items: [{ id: mediaId, source: "local", durable: true, category: "General", alt: "Black car", caption: "", focalPoint: { x: 50, y: 40 }, width: 800, height: 600, byteSize: 2048, status: "ready", thumbUrl: "/academy/photos/01-welcome.jpg", displayUrl: "/academy/photos/01-welcome.jpg", originalUrl: "/academy/photos/01-welcome.jpg", objectPosition: "50% 40%", usage: { courseCovers: [], lessons: [] } }] };
     if (path.includes("/player/")) return getPreviewCourse(courseId);
     if (path.includes("/lessons/")) {
       const id = path.split("/").pop()!;
+      if (body && !body.expectedRevision) throw new Error("missing revision");
       return body ? updateLesson(id, body, "admin") : getLessonBuilder(id);
     }
     const sub = path.split("/programme")[1];
@@ -94,7 +104,7 @@ it("programme workspace in a headless browser", { skip: chrome ? false : "Chrome
   try {
     const results: Array<{ name: string; error?: string }> = JSON.parse(await done);
     for (const result of results) await t.test(result.name, () => assert.equal(result.error, undefined));
-    assert.equal(results.length, 10);
+    assert.equal(results.length, 12);
     const after = repo.read();
     assert.equal(after.lessons.length, 94);
     assert.equal(after.modules.length, 12);

@@ -90,7 +90,7 @@ export function reviewWorkspace(w: Workspace) {
     ...(legal ? [`${legal} legal points to verify`] : []),
     ...assessmentProblems,
     ...certificateProblems,
-    "Official exams and certificates need the proposed database migration (005).",
+    "Official exams and certificates arrive in a later Academy step.",
   ];
   return {
     modules: w.modules.length,

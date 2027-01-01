@@ -49,12 +49,14 @@ export type CourseBuilderView = {
     cover: MediaView | null;
     draftVersionId: string | null;
     publishedVersionId: string | null;
+    revision?: string;
   };
   modules: Array<{
     id: string;
     title: string;
     summary: string;
     sortOrder: number;
+    revision?: string;
     lessons: LessonSummaryView[];
   }>;
   versions: Array<{
@@ -107,6 +109,9 @@ export type LessonBuilderView = {
     courseId: string;
     courseTitle: string;
     versionStatus: CourseVersionStatus;
+    revision?: string;
+    /** Questions are shared with the question bank of this course version. */
+    bankLinked?: boolean;
   };
   templates: Array<{ id: LessonTemplateId; number: string; title: string; implemented: boolean }>;
   mediaLibrary: MediaView[];
@@ -199,6 +204,7 @@ export type OverviewView = {
 };
 
 export type CourseWriteInput = {
+  expectedRevision?: unknown;
   title?: unknown;
   description?: unknown;
   coverMediaId?: unknown;
@@ -213,6 +219,7 @@ export type CourseWriteInput = {
 };
 
 export type LessonWriteInput = {
+  expectedRevision?: unknown;
   title?: unknown;
   template?: unknown;
   minutes?: unknown;
@@ -237,6 +244,7 @@ export type LessonWriteInput = {
 };
 
 export type ModuleWriteInput = {
+  expectedRevision?: unknown;
   title?: unknown;
   summary?: unknown;
 };

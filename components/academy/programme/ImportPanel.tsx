@@ -7,7 +7,7 @@ import { allLessons, formatMinutes, type Workspace } from "@/lib/academy/program
 import { TEMPLATE_GALLERY_TITLES } from "@/components/academy/admin/TemplateCardPreview";
 import { api, Card, Check, LessonPeek, page, request, Select, Stat, Tag } from "./client";
 
-type Context = { courseTitle: string; hosted: boolean; canEdit: boolean; packages: Array<{ id: string; name: string; courseCode: string; matches: boolean }>; modules: Array<{ id: string; title: string }> };
+type Context = { courseTitle: string; hosted: boolean; pending?: string | null; canEdit: boolean; packages: Array<{ id: string; name: string; courseCode: string; matches: boolean }>; modules: Array<{ id: string; title: string }> };
 type Source = { packageId: string } | { content: unknown };
 type Preview = { errors: ImportIssue[]; plan: ImportPlan | null; workspace: Workspace | null; name?: string };
 type Result = { outcomes: ImportOutcome[]; error: string | null; duration: number; atomic: boolean };
@@ -121,6 +121,7 @@ export function ImportPanel({ courseId, autoOpen }: { courseId: string; autoOpen
         </Card>
       ) : null}
 
+      {!preview && ctx?.pending ? <p className="academy-notice" role="status">{ctx.pending}</p> : null}
       {!preview && ctx ? (
         <div className="ap-grid">
           <Card title="Prepared packages">
@@ -236,7 +237,7 @@ export function ImportPanel({ courseId, autoOpen }: { courseId: string; autoOpen
               <>
                 <p role="status">
                   Add <strong>{add.length}</strong> and replace <strong>{replace.length}</strong> lessons in the draft of “{ctx.courseTitle}”? Nothing is published.
-                  {ctx.hosted ? " Lessons are saved module by module. If saving is interrupted, run the import again to finish." : ""}
+                   Everything is saved together, or nothing is.
                 </p>
                 <div className="academy-actions">
                   <button type="button" className="academy-outline-btn" disabled={busy} onClick={() => setConfirming(false)}>Cancel</button>

@@ -145,21 +145,32 @@ export const BADGES = [
 /** Days of gap allowed between one certificate expiring and the next being earned. */
 export const CONTINUITY_GRACE_DAYS = 0;
 
-/** Awards come only from verified records. Sample certificates never qualify. */
+/**
+ * Start of the unbroken certification period that covers `now`, or null when none does.
+ * Expiry followed by a gap ends a period. A revoked certificate voids itself and everything
+ * before it. Replaced certificates are ignored because their replacement keeps the same dates.
+ */
+export function certifiedSince(certificates: IssuedCertificate[], now: string): string | null {
+  const at = Date.parse(now);
+  const real = certificates.filter((c) => !c.sample && c.status !== "replaced" && Date.parse(c.completedAt) <= at);
+  const cut = Math.max(-Infinity, ...real.filter((c) => c.status === "revoked").map((c) => Date.parse(c.completedAt)));
+  const chain = real.filter((c) => c.status === "issued" && Date.parse(c.completedAt) > cut)
+    .sort((a, b) => Date.parse(a.completedAt) - Date.parse(b.completedAt) || a.reference.localeCompare(b.reference));
+  let since: string | null = null;
+  let until = -Infinity;
+  for (const c of chain) {
+    if (since === null || Date.parse(c.completedAt) > until + CONTINUITY_GRACE_DAYS * DAY) since = c.completedAt;
+    until = Math.max(until, c.expiresAt ? Date.parse(c.expiresAt) : Infinity);
+  }
+  return until > at ? since : null;
+}
+
+/** Awards are derived only from verified records. Sample certificates never qualify. */
 export function earnedBadges(input: { lessonsCompleted: boolean; certificates: IssuedCertificate[]; now: string }): string[] {
   const earned: string[] = input.lessonsCompleted ? ["foundation-completed"] : [];
-  const real = input.certificates
-    .filter((c) => !c.sample && c.status === "issued")
-    .sort((a, b) => Date.parse(a.completedAt) - Date.parse(b.completedAt));
-  const current = real.find((c) => certificateState(c, input.now) === "valid");
-  if (!current) return earned;
+  const since = certifiedSince(input.certificates, input.now);
+  if (!since) return earned;
   earned.push("academy-certified");
-  let since = current.completedAt;
-  for (const c of [...real].reverse()) {
-    if (Date.parse(c.completedAt) >= Date.parse(since)) continue;
-    if (c.expiresAt && Date.parse(c.expiresAt) + CONTINUITY_GRACE_DAYS * DAY < Date.parse(since)) break;
-    since = c.completedAt;
-  }
   for (const badge of BADGES) if (badge.years && Date.parse(addMonths(since, badge.years * 12)) <= Date.parse(input.now)) earned.push(badge.id);
   return earned;
 }

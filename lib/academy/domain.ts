@@ -113,6 +113,8 @@ export type LessonContent = {
   } | null;
   /** Further questions after `practice`, used by multi-question knowledge checks. */
   questions?: PracticeDefinition[];
+  /** Stored form only: IDs of questions held in the question bank of the same course version. */
+  questionRefs?: string[];
   objective?: string;
   meta?: LessonMeta;
   /** Question bank and exam rules. Stored on the final assessment lesson only. */

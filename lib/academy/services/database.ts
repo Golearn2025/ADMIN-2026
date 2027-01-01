@@ -1,3 +1,4 @@
+import { afterLessonWrite, assertRevision, bankLinked, courseRevision, lessonRevision, moduleRevision } from "./revision";
 import { duplicateContent } from "../programme/storage";
 import { isProgrammeTemplate } from "../templates";
 import { evaluateLessonAnswer } from "../assessment";
@@ -104,6 +105,7 @@ function builderFromSnapshot(snapshot: AcademyStoreSnapshot, courseId: string): 
       title: module.title,
       summary: module.summary,
       sortOrder: module.sortOrder,
+      revision: moduleRevision(module),
       lessons: snapshot.lessons
         .filter((lesson) => lesson.moduleId === module.id)
         .sort((a, b) => a.sortOrder - b.sortOrder)
@@ -116,6 +118,7 @@ function builderFromSnapshot(snapshot: AcademyStoreSnapshot, courseId: string): 
       coverMediaId: version.coverMediaId,
       draftVersionId: course.currentDraftVersionId,
       publishedVersionId: course.currentPublishedVersionId,
+      revision: courseRevision(version),
     },
     modules,
     versions: snapshot.versions
@@ -307,6 +310,7 @@ export async function dbUpdateCourse(
 ) {
   return mutateCourse(organizationId, actorUserId, courseId, (snapshot, course, version) => {
     requireDraftVersion(version);
+    assertRevision(input.expectedRevision, courseRevision(version), isAcademyHostedRepositoryEnabled());
     const validated = validateCourseWrite(input, {
       title: version.title,
       description: version.description,
@@ -439,7 +443,8 @@ export async function dbUpdateModule(
     requireDraftVersion(version);
     const courseModule = snapshot.modules.find((item) => item.id === moduleId && item.courseVersionId === version.id);
     if (!courseModule) throw new AcademyServiceError("Module not found.", 404);
-    const validated = validateModuleWrite({
+  assertRevision(input.expectedRevision, moduleRevision(courseModule), isAcademyHostedRepositoryEnabled());
+  const validated = validateModuleWrite({
       title: input.title ?? courseModule.title,
       summary: input.summary ?? courseModule.summary,
     });
@@ -552,7 +557,8 @@ export async function dbAddLesson(
       updatedAt: stamp,
     });
     courseRecord.updatedAt = stamp;
-    appendAudit(snapshot, { actor: actorUserId, action: "lesson.create", objectType: "lesson", objectId: lessonId });
+    afterLessonWrite(snapshot, version.id);
+  appendAudit(snapshot, { actor: actorUserId, action: "lesson.create", objectType: "lesson", objectId: lessonId });
   });
   return { course, lessonId };
 }
@@ -579,7 +585,8 @@ export async function dbDuplicateLesson(organizationId: string, actorUserId: str
       updatedAt: stamp,
     });
     courseRecord.updatedAt = stamp;
-    appendAudit(snapshot, { actor: actorUserId, action: "lesson.duplicate", objectType: "lesson", objectId: nextId });
+    afterLessonWrite(snapshot, version.id);
+  appendAudit(snapshot, { actor: actorUserId, action: "lesson.duplicate", objectType: "lesson", objectId: nextId });
   });
   return { course, lessonId: nextId };
 }
@@ -602,6 +609,7 @@ export async function dbRemoveDraftLesson(organizationId: string, actorUserId: s
 }
 
 export async function dbCreateLocalPublishedSnapshot(organizationId: string, actorUserId: string, courseId: string) {
+  if (isAcademyHostedRepositoryEnabled()) throw new AcademyServiceError("Publishing is not available yet.", 403);
   return mutateCourse(organizationId, actorUserId, courseId, (snapshot, course, version) => {
     requireDraftVersion(version);
     const lessons = lessonsForVersion(snapshot, version.id);
@@ -712,6 +720,8 @@ export async function dbGetLessonBuilder(organizationId: string, actorUserId: st
       courseId: course.id,
       courseTitle: course.title,
       versionStatus: version.status,
+      revision: lessonRevision(lesson),
+      ...(bankLinked(snapshot, lesson) ? { bankLinked: true } : {}),
     },
     templates: LESSON_TEMPLATES.map((item) => ({
       id: item.id,
@@ -742,6 +752,7 @@ export async function dbUpdateLesson(
   if (!isMutableVersionStatus(version.status)) {
     throw new AcademyServiceError("Published lessons cannot be edited in place.", 409);
   }
+  assertRevision(input.expectedRevision, lessonRevision(lesson), isAcademyHostedRepositoryEnabled());
   const validated = validateLessonWrite(input, {
     title: lesson.title,
     template: lesson.template,
@@ -768,6 +779,7 @@ export async function dbUpdateLesson(
   lesson.mediaId = validated.value.mediaId;
   lesson.content = validated.value.content;
   lesson.updatedAt = stamp;
+  afterLessonWrite(snapshot, version.id, lesson.id);
   const course = snapshot.courses.find((item) => item.id === version.courseId);
   if (course) course.updatedAt = stamp;
   appendAudit(snapshot, { actor: actorUserId, action: "lesson.update", objectType: "lesson", objectId: lesson.id });

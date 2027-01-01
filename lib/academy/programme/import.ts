@@ -6,8 +6,9 @@ import { appendAudit } from "../services/helpers";
 import { isImplementedLessonTemplate, isLessonTemplateId, isProgrammeTemplate, type LessonTemplateId } from "../templates";
 import { normaliseLessonContent, validateLessonWrite } from "../validation/lesson";
 import { asTrimmedString } from "../validation/shared";
+import { bankLesson, resolveQuestions, sameQuestion, syncBank } from "./bank";
 import { NEUTRAL_PHOTO, photoStatus, temporaryPhoto } from "./photos";
-import { PACKAGE_FORMAT, type ContentPackage, type PackageLesson, type PackageModule } from "./types";
+import { PACKAGE_FORMAT, type AssessmentProgramme, type BankQuestion, type CertificateSettings, type ContentPackage, type PackageLesson, type PackageModule } from "./types";
 import { CONTENT_ID, record } from "./validate";
 
 export type ImportIssue = { where: string; message: string };
@@ -212,6 +213,42 @@ function resolveMedia(lesson: PackageLesson, target: ImportTarget, warnings?: Im
   return { ...lesson, mediaId, mediaObjectPosition: mediaObjectPosition ?? null, content: { ...lesson.content, meta } };
 }
 
+/** Keeps every saved question. Only untouched questions take the incoming version; new IDs are added. */
+export function mergeAssessment(current: AssessmentProgramme, incoming: AssessmentProgramme, untouched: boolean): AssessmentProgramme {
+  const next = new Map(incoming.questions.map((q) => [q.id, q]));
+  const known = new Set(current.questions.map((q) => q.id));
+  const questions = current.questions.map((q) => {
+    const other = next.get(q.id);
+    return untouched && other && q.version === 1 && q.status === "draft" && !sameQuestion(q, other) ? { ...other, practice: q.practice || other.practice } : q;
+  });
+  return { config: untouched ? incoming.config : current.config, questions: [...questions, ...incoming.questions.filter((q) => !known.has(q.id))] };
+}
+
+function mergeCertificate(current: CertificateSettings, incoming: CertificateSettings, untouched: boolean): CertificateSettings {
+  return untouched && !current.approved ? incoming : current;
+}
+
+/** What replacing `current` with `incoming` would save. */
+function merged(current: LessonRecord, incoming: PackageLesson, bank: Map<string, BankQuestion> | null): PackageLesson {
+  const untouched = current.content.meta?.importHash === lessonHash(current);
+  const content = { ...incoming.content };
+  let minutes = incoming.minutes;
+  if (content.assessment && current.content.assessment) {
+    content.assessment = mergeAssessment(current.content.assessment, content.assessment, untouched);
+    if (!untouched) minutes = current.minutes;
+  }
+  if (content.certificate && current.content.certificate) content.certificate = mergeCertificate(current.content.certificate, content.certificate, untouched);
+  return { ...incoming, minutes, content: bank && incoming.template === "knowledge_check" ? resolveQuestions(content, bank) : content };
+}
+
+/** The bank that will apply after this import, as far as saved questions are concerned. */
+function targetBank(pkg: ContentPackage, target: ImportTarget): Map<string, BankQuestion> | null {
+  const current = bankLesson(target.snapshot.lessons, target.version.id)?.content.assessment;
+  const incoming = pkg.modules.flatMap((m) => m.lessons).find((l) => l.content.assessment)?.content.assessment;
+  if (!current && !incoming) return null;
+  return new Map([...(incoming?.questions ?? []), ...(current?.questions ?? [])].map((q) => [q.id, q]));
+}
+
 export function planImport(pkg: ContentPackage, target: ImportTarget, targetModuleId?: string | null): ImportPlan {
   const { snapshot, course, version } = target;
   const warnings: ImportIssue[] = [];
@@ -224,6 +261,11 @@ export function planImport(pkg: ContentPackage, target: ImportTarget, targetModu
   const forced = targetModuleId ? modules.find((m) => m.id === targetModuleId) : undefined;
   const used = new Set<string>();
   const claimed = new Set<string>();
+  const bank = targetBank(pkg, target);
+  const hasBank = Boolean(bankLesson(lessons, version.id));
+  if (hasBank && pkg.modules.some((m) => m.lessons.some((l) => l.template === "knowledge_check" || l.template === "final_assessment"))) {
+    warnings.push({ where: "Question bank", message: "Replacing a lesson keeps your edited and approved questions, exam rules and certificate settings. Only new questions are added." });
+  }
 
   const planned = pkg.modules.map((mod): PlanModule => {
     const ids = new Set(mod.lessons.map((l) => l.contentId));
@@ -248,7 +290,7 @@ export function planImport(pkg: ContentPackage, target: ImportTarget, targetModu
     const inModule = lessons.filter((l) => l.moduleId === match?.id);
 
     const rows = mod.lessons.map((source): PlanLesson => {
-      const incoming = resolveMedia(source, target, warnings);
+      let incoming = resolveMedia(source, target, warnings);
       const open = (l: LessonRecord) => !claimed.has(l.id);
       let matchedByLesson: PlanLesson["matchedBy"] = "id";
       let existing = lessons.find((l) => open(l) && l.content.meta?.contentId === source.contentId);
@@ -264,6 +306,7 @@ export function planImport(pkg: ContentPackage, target: ImportTarget, targetModu
       if (!existing) return { ...base, status: "new", existingId: null, matchedBy: null, photo: photoStatus(incoming), differences: [] };
       claimed.add(existing.id);
       const current = existing;
+      incoming = merged(current, incoming, hasBank ? bank : null);
       const currentHash = lessonHash(current);
       const same = currentHash === lessonHash(incoming);
       const untouched = current.content.meta?.importHash === currentHash;
@@ -276,6 +319,7 @@ export function planImport(pkg: ContentPackage, target: ImportTarget, targetModu
         differences: same ? [] : COMPARED.filter(([, get]) => canonical(get(a)) !== canonical(get(incoming))).map(([field, get]) => {
           let [x, y] = [describe(get(a)), describe(get(incoming))];
           if (x === y) [x, y] = [`${x} (current version)`, `${y} (different content)`];
+          if (field === "Question bank") [x, y] = [`${current.content.assessment?.questions.length ?? 0} questions`, `${incoming.content.assessment?.questions.length ?? 0} questions after merging. Saved questions are kept.`];
           return { field, current: x, incoming: y };
         }),
       };
@@ -297,6 +341,7 @@ export function applyImport(pkg: ContentPackage, target: ImportTarget, plan: Imp
   const add = new Set(selection.add);
   const replace = new Set(selection.replace);
   const outcomes: ImportOutcome[] = [];
+  const bank = bankLesson(snapshot.lessons, version.id) ? targetBank(pkg, target) : null;
   let nextModule = Math.max(0, ...snapshot.modules.filter((m) => m.courseVersionId === version.id).map((m) => m.sortOrder));
 
   pkg.modules.forEach((mod, i) => {
@@ -331,7 +376,16 @@ export function applyImport(pkg: ContentPackage, target: ImportTarget, plan: Imp
       const lesson = snapshot.lessons.find((l) => l.id === row.existingId)!;
       const old = lesson.content.meta ?? {};
       if (row.status !== "identical" && replace.has(source.contentId)) {
-        const content = stamp(incoming);
+        const result = merged(lesson, incoming, bank);
+        const content = stamp(result);
+        // Merged results that differ from the package stay marked as edited.
+        content.meta!.importHash = lessonHash(incoming);
+        if (old.review?.length) {
+          const kept = new Map(old.review.map((r) => [r.id, r]));
+          const review = (content.meta!.review ?? []).map((r) => (kept.get(r.id)?.note === r.note ? kept.get(r.id)! : r));
+          const ids = new Set(review.map((r) => r.id));
+          content.meta!.review = [...review, ...old.review.filter((r) => !ids.has(r.id))];
+        }
         if (lesson.mediaId) delete content.meta!.temporaryPhoto;
         else {
           if (old.temporaryPhoto) content.meta!.temporaryPhoto = old.temporaryPhoto;
@@ -341,7 +395,7 @@ export function applyImport(pkg: ContentPackage, target: ImportTarget, plan: Imp
           }
         }
         if (old.photoSuggestion) content.meta!.photoSuggestion = old.photoSuggestion;
-        Object.assign(lesson, { title: incoming.title, template: incoming.template, minutes: incoming.minutes, content, updatedAt: now });
+        Object.assign(lesson, { title: incoming.title, template: incoming.template, minutes: result.minutes, content, updatedAt: now });
         return void done("replaced", lesson.id);
       }
       if (!old.contentId && (add.size || replace.size || selection.link)) {
@@ -358,6 +412,7 @@ export function applyImport(pkg: ContentPackage, target: ImportTarget, plan: Imp
 
   const count = (o: string) => outcomes.filter((x) => x.outcome === o).length;
   if (count("added") + count("replaced") + count("linked")) {
+    syncBank(snapshot, version.id, { now });
     syncDuration(snapshot, version);
     appendAudit(snapshot, { actor, action: "course.import", objectType: "course_version", objectId: version.id, metadata: { package: pkg.id, version: pkg.version, added: count("added"), replaced: count("replaced"), linked: count("linked"), skipped: count("skipped") } });
   }

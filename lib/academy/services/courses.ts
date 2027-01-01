@@ -1,3 +1,4 @@
+import { afterLessonWrite, assertRevision, courseRevision, moduleRevision } from "./revision";
 import { duplicateContent } from "../programme/storage";
 import { isProgrammeTemplate } from "../templates";
 import type { CourseBuilderView, CourseWriteInput, LessonWriteInput, ModuleWriteInput } from "../contracts";
@@ -62,6 +63,7 @@ export function getCourseBuilder(courseId: string): CourseBuilderView {
       title: module.title,
       summary: module.summary,
       sortOrder: module.sortOrder,
+      revision: moduleRevision(module),
       lessons: snapshot.lessons
         .filter((lesson) => lesson.moduleId === module.id)
         .sort((a, b) => a.sortOrder - b.sortOrder)
@@ -76,6 +78,7 @@ export function getCourseBuilder(courseId: string): CourseBuilderView {
       cover,
       draftVersionId: course.currentDraftVersionId,
       publishedVersionId: course.currentPublishedVersionId,
+      revision: courseRevision(version),
     },
     modules,
     versions: snapshot.versions
@@ -257,7 +260,8 @@ export function updateCourse(courseId: string, input: CourseWriteInput, actor: s
   if (!course) throw new AcademyServiceError("Course not found.", 404);
   const version = workingVersion(snapshot, course);
   requireDraftVersion(version);
-  const validated = validateCourseWrite(input, {
+  assertRevision(input.expectedRevision, courseRevision(version));
+    const validated = validateCourseWrite(input, {
     title: version.title,
     description: version.description,
     coverMediaId: version.coverMediaId,
@@ -328,6 +332,7 @@ export function updateModule(courseId: string, moduleId: string, input: ModuleWr
   requireDraftVersion(version);
   const courseModule = snapshot.modules.find((item) => item.id === moduleId && item.courseVersionId === version.id);
   if (!courseModule) throw new AcademyServiceError("Module not found.", 404);
+  assertRevision(input.expectedRevision, moduleRevision(courseModule));
   const validated = validateModuleWrite({
     title: input.title ?? courseModule.title,
     summary: input.summary ?? courseModule.summary,
@@ -440,6 +445,7 @@ export function addLesson(courseId: string, moduleId: string, input: LessonWrite
     updatedAt: stamp,
   });
   course.updatedAt = stamp;
+  afterLessonWrite(snapshot, version.id);
   appendAudit(snapshot, { actor, action: "lesson.create", objectType: "lesson", objectId: lessonId });
   repo.write(snapshot);
   return { course: getCourseBuilder(courseId), lessonId };
@@ -469,6 +475,7 @@ export function duplicateLesson(courseId: string, lessonId: string, actor: strin
     updatedAt: stamp,
   });
   course.updatedAt = stamp;
+  afterLessonWrite(snapshot, version.id);
   appendAudit(snapshot, { actor, action: "lesson.duplicate", objectType: "lesson", objectId: nextId });
   repo.write(snapshot);
   return { course: getCourseBuilder(courseId), lessonId: nextId };

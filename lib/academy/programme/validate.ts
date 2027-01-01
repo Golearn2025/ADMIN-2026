@@ -59,10 +59,15 @@ export function parseQuestion(value: unknown, errors: FieldError[]): BankQuestio
   const id = asTrimmedString(raw.id);
   const field = `question.${id || "new"}`;
   const fail = (message: string) => errors.push({ field, message: `${id || "Question"}: ${message}` });
-  const options = (Array.isArray(raw.options) ? raw.options : []).map((item) => ({
-    id: asTrimmedString(record(item).id),
-    label: asTrimmedString(record(item).label),
-  }));
+  const options = (Array.isArray(raw.options) ? raw.options : []).map((item) => {
+    const feedback = asOptionalString(record(item).feedback);
+    return { id: asTrimmedString(record(item).id), label: asTrimmedString(record(item).label), ...(feedback ? { feedback } : {}) };
+  });
+  const display: NonNullable<BankQuestion["display"]> = {};
+  for (const key of ["label", "heading", "quote", "feedbackCorrectTitle", "feedbackReviewTitle", "feedbackReviewBody", "approvedReply"] as const) {
+    const text = asOptionalString(record(raw.display)[key]);
+    if (text) display[key] = text;
+  }
   const question: BankQuestion = {
     id,
     moduleKey: asTrimmedString(raw.moduleKey),
@@ -78,6 +83,7 @@ export function parseQuestion(value: unknown, errors: FieldError[]): BankQuestio
     status: raw.status === "approved" ? "approved" : "draft",
     version: Number.isInteger(raw.version) && (raw.version as number) > 0 ? (raw.version as number) : 1,
     practice: raw.practice === true,
+    ...(Object.keys(display).length ? { display } : {}),
   };
   if (!CONTENT_ID.test(id)) fail("invalid ID.");
   if (!question.moduleKey || !question.moduleTitle) fail("choose a module.");

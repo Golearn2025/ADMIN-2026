@@ -10,7 +10,6 @@ import * as cert from "./programme/certificates";
 import { AttemptLedger, examPool, requiredCorrect, scoreAttempt, seededRandom, selectQuestions, attemptView } from "./programme/exam";
 import { lessonHash, parsePackage, planImport } from "./programme/import";
 import { TEMPORARY_PHOTOS } from "./programme/photos";
-import { decodeStoredLesson, encodeStoredLesson } from "./programme/storage";
 import { DEFAULT_ASSESSMENT_CONFIG as CONFIG } from "./programme/validate";
 import { allLessons, assessmentLesson, certificateLesson, reviewWorkspace } from "./programme/workspace";
 import { rowsFromSnapshot, snapshotFromRows } from "./repository/mapping";
@@ -212,18 +211,16 @@ describe("Content import", () => {
     await assert.rejects(run(), /Published/);
   });
 
-  it("fits the applied database constraints", async () => {
+  it("stores native types and a single copy of each question", async () => {
     await run();
     const s = f.repo.read();
-    for (const l of s.lessons) {
-      const stored = encodeStoredLesson(l);
-      assert.ok((IMPLEMENTED_LESSON_TEMPLATES as string[]).includes(stored.template));
-      assert.ok(stored.template !== "image" || l.mediaId);
-      assert.deepEqual(decodeStoredLesson(stored.template, stored.content), { template: l.template, content: l.content });
-    }
-    const back = snapshotFromRows({ media: [], courses: [], versions: [], modules: [], enrolments: [], progress: [], audit: [], lessons: rowsFromSnapshot(s).academy_lessons } as never);
-    assert.deepEqual(back.lessons.map((l) => l.template), s.lessons.map((l) => l.template));
-    assert.equal(encodeStoredLesson({ ...s.lessons[2], mediaId: "m" }).template, "image");
+    const stored = rowsFromSnapshot(s).academy_lessons;
+    assert.deepEqual(stored.map((l) => l.template), s.lessons.map((l) => l.template));
+    const checks = stored.filter((l) => l.template === "knowledge_check");
+    assert.ok(checks.every((l) => l.content.practice === null && !l.content.questions && l.content.questionRefs?.length === 5));
+    assert.equal(JSON.stringify(stored).split(JSON.stringify(bank[0].text)).length, 2);
+    const back = snapshotFromRows({ media: [], courses: [], versions: [], modules: [], enrolments: [], progress: [], audit: [], lessons: stored } as never);
+    assert.deepEqual(back.lessons.map(lessonHash), s.lessons.map(lessonHash));
   });
 
   it("supports owner edits and keeps answer keys from learners", async () => {

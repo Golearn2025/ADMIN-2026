@@ -1,14 +1,9 @@
-import { NextRequest, NextResponse } from "next/server";
-import { academyAccessContext, academyErrorResponse, requireAcademyAdmin } from "@/lib/academy/http";
-import { academyPublishSnapshot } from "@/lib/academy/facade";
+import { NextResponse } from "next/server";
+import { requireAcademyAdmin } from "@/lib/academy/http";
 
-export async function POST(_: NextRequest, context: { params: Promise<{ courseId: string }> }) {
+/** Closed. Publishing returns only with the validated publication step. */
+export async function POST() {
   const gate = await requireAcademyAdmin();
   if ("error" in gate && gate.error) return gate.error;
-  try {
-    const { courseId } = await context.params;
-    return NextResponse.json(await academyPublishSnapshot(academyAccessContext(gate), courseId));
-  } catch (error) {
-    return academyErrorResponse(error);
-  }
+  return NextResponse.json({ error: "This publishing route has been closed." }, { status: 410 });
 }

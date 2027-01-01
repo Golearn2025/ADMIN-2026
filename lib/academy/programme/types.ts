@@ -1,4 +1,4 @@
-import type { LessonContent } from "../domain";
+import type { LessonContent, PracticeDefinition } from "../domain";
 import type { LessonTemplateId } from "../templates";
 
 export type ReviewKind = "policy" | "legal" | "operational";
@@ -34,7 +34,7 @@ export type BankQuestion = {
   lessonContentId: string;
   lessonTitle: string;
   text: string;
-  options: Array<{ id: string; label: string }>;
+  options: Array<{ id: string; label: string; feedback?: string }>;
   correctOptionId: string;
   explanation: string;
   difficulty: QuestionDifficulty;
@@ -43,6 +43,8 @@ export type BankQuestion = {
   version: number;
   /** Also used in a practice knowledge check, so excluded from official exams. */
   practice: boolean;
+  /** Non-default presentation used when the question appears in a knowledge check. */
+  display?: Partial<Pick<PracticeDefinition, "label" | "heading" | "quote" | "feedbackCorrectTitle" | "feedbackReviewTitle" | "feedbackReviewBody" | "approvedReply">>;
 };
 
 export type AssessmentConfig = {
