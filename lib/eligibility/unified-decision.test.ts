@@ -104,6 +104,7 @@ test("Ready also requires approved mandatory photographs", () => {
     restrictionReasons: ["Photographs are pending administrator approval."],
   });
   assert.equal(decision.jobEligibility, "Restricted");
+  assert.equal(decision.complianceStatus, "Compliant");
 });
 
 test("BMW 7 Series bookings accept BMW i7 and reject Mercedes S-Class", () => {

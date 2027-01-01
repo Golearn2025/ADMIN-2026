@@ -73,6 +73,9 @@ function row(overrides: Partial<DriverFleetStatus> = {}): DriverFleetStatus {
     defaultDailyQueue: true,
     internalRemediationOpen: false,
     photographsReady: true,
+    commercialStandardsReady: true,
+    remainingAdministrativeActions: 1,
+    attentionActionOwner: "Admin Action Required",
     ...overrides,
   };
 }

@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  attentionActionOwner,
   classifyDriverLifecycle,
+  isDailyAdminDecision,
   isDefaultWorkQueueLifecycle,
+  needsAttentionReasons,
   operationalBlockerCount,
 } from "./driver-lifecycle";
 
@@ -84,5 +87,42 @@ test("one remaining operational blocker ignores official and audit notes", () =>
       "MOT currently not required. Exemption is confirmed from the applicable authority rule and first registration date.",
     ]),
     1
+  );
+});
+
+test("Needs Attention ignores assessment, MOT exempt and official notes", () => {
+  const reasons = needsAttentionReasons({
+    restrictionReasons: [
+      "Professional assessment is outstanding.",
+      "MOT currently not required. Exemption is confirmed from the applicable authority rule and first registration date.",
+      "Official driving licence verification is outstanding.",
+      "The MOT result is not a confirmed pass.",
+    ],
+    remainingOfficialItems: 1,
+    internalRemediationOpen: true,
+    remainingAdminItems: 1,
+    actionOwner: "Admin Action Required",
+  });
+  assert.equal(reasons.includes("The MOT result is not a confirmed pass."), true);
+  assert.equal(reasons.some((reason) => reason.toLowerCase().includes("assessment")), false);
+  assert.equal(reasons.some((reason) => reason.toLowerCase().includes("currently not required")), false);
+});
+
+test("Daily Admin Decisions require an administrator action on active or pending drivers", () => {
+  assert.equal(
+    isDailyAdminDecision({ lifecycleCategory: "active_not_ready", actionOwner: "Admin Action Required" }),
+    true
+  );
+  assert.equal(
+    isDailyAdminDecision({ lifecycleCategory: "incomplete", actionOwner: "Admin Action Required" }),
+    false
+  );
+  assert.equal(
+    attentionActionOwner({
+      lifecycleCategory: "active_ready",
+      remainingOfficialItems: 1,
+      jobEligibility: "Ready",
+    }),
+    "Internal Follow-up"
   );
 });
