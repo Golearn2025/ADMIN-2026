@@ -197,7 +197,7 @@ export function UnifiedDocumentReview({
   const isIssue = (field: FieldComparison) =>
     field.key === focusField || field.reconciliation?.needsAction === true || blockers.some((item) => item.fieldKey === field.key);
   const allFields = reviewVisibleFields(record.fields).filter((field) => !field.notApplicable || field.key === focusField || isIssue(field));
-  const issueFields = allFields.filter(isIssue);
+  const issueFields = allFields.filter((field) => field.reconciliation?.needsAction === true || blockers.some((item) => item.fieldKey === field.key));
   const mainFields = allFields.filter((field) => {
     const role = fieldRequirement(type, field.key);
     return isIssue(field) || role === "critical" || role === "required" || field.key in draft;

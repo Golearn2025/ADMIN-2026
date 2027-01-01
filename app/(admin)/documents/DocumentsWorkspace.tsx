@@ -307,7 +307,7 @@ export default function DocumentsWorkspace() {
         documentId: row.status === "missing" || row.id.startsWith("missing-") ? null : row.id,
         documentType: row.document_type,
         entityType: resolveDocumentEntityType(row),
-        vehicleId: row.vehicle_id,
+        vehicleId: resolveDocumentEntityType(row) === "vehicle_document" ? row.vehicle_id : null,
         status: row.status,
         fileUrl: row.file_url,
         expiryDate: row.expiry_date,
