@@ -1,3 +1,4 @@
+import { invalidateFleetDriverStatusCache } from "@/lib/compliance/fleet-driver-status";
 import { getUserRole } from "@/lib/auth/roles";
 import { createClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
@@ -113,6 +114,8 @@ export async function POST(
       console.error("Failed to log to audit_logs:", logError);
       // Don't fail the request, just log the error
     }
+
+invalidateFleetDriverStatusCache();
 
     return NextResponse.json({ 
       success: true,

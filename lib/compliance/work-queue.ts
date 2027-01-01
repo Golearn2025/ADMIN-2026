@@ -1,3 +1,4 @@
+import type { ReviewIssue, WorkQueueGroup } from "./review-engine";
 import { classifyBlocker, listKnownBlockerCodes } from "@/lib/eligibility/blocker-catalog";
 
 export type WorkQueueHrefRow = {
@@ -375,4 +376,77 @@ export function officialVerificationOnlyReady(row: {
     (row.remainingDriverItems || 0) === 0 &&
     (row.remainingPhotoItems || 0) === 0
   );
+}
+
+export const OPERATIONAL_QUEUE_GROUPS: WorkQueueGroup[] = ["Ready after one fix", "Admin Action Required", "Both", "Driver Upload Required", "Expired Documents"];
+export const INFORMATIONAL_QUEUE_GROUPS: WorkQueueGroup[] = ["Genuine Data Conflicts", "OCR Technical Exceptions", "Internal Follow-up"];
+
+export type GroupedQueueRow = {
+  driverId: string;
+  driverCode?: string | null;
+  lifecycleCategory?: string;
+  blockers?: ReviewIssue[];
+  qualityIssues?: ReviewIssue[];
+  workQueueGroups?: WorkQueueGroup[];
+};
+
+/** Active drivers and applicants waiting for approval. */
+export function inWorkQueue(row: GroupedQueueRow) {
+  return ["active_ready", "active_not_ready", "pending_approval"].includes(row.lifecycleCategory || "");
+}
+
+/** The issue to show first for the selected group. */
+export function leadQueueIssue(row: GroupedQueueRow, group?: string): ReviewIssue | null {
+  const blockers = row.blockers || [];
+  const all = [...blockers, ...(row.qualityIssues || [])];
+  const match: Partial<Record<string, (issue: ReviewIssue) => boolean>> = {
+    "Expired Documents": (issue) => issue.kind === "expired",
+    "Genuine Data Conflicts": (issue) => issue.kind === "conflict",
+    "OCR Technical Exceptions": (issue) => issue.kind === "ocr" || issue.kind === "classification",
+    "Internal Follow-up": (issue) => issue.scope === "quality",
+    "Driver Upload Required": (issue) => issue.owner === "Driver",
+  };
+  const test = group ? match[group] : undefined;
+  return (test && all.find(test)) || all[0] || null;
+}
+
+function queueRank(row: GroupedQueueRow) {
+  const groups = row.workQueueGroups || [];
+  const blockers = row.blockers || [];
+  const adminOnly = blockers.length > 0 && blockers.every((issue) => issue.owner === "Admin");
+  if (groups.includes("Ready after one fix") && adminOnly) return 0;
+  if (adminOnly) return 1;
+  if (groups.includes("Ready after one fix")) return 2;
+  if (groups.includes("Both")) return 3;
+  if (blockers.length) return 4;
+  return 5;
+}
+
+/** Admin-solvable drivers first, then the fewest blockers. */
+export function compareGroupedQueueRows(a: GroupedQueueRow, b: GroupedQueueRow) {
+  return (
+    queueRank(a) - queueRank(b) ||
+    (a.blockers?.length || 0) - (b.blockers?.length || 0) ||
+    (b.qualityIssues?.length || 0) - (a.qualityIssues?.length || 0) ||
+    String(a.driverCode || "").localeCompare(String(b.driverCode || ""))
+  );
+}
+
+export function nextQueueDriver(rows: GroupedQueueRow[], current: string): string | null {
+  const queue = rows.filter((row) => inWorkQueue(row) && (row.workQueueGroups || []).length).sort(compareGroupedQueueRows);
+  const index = queue.findIndex((row) => row.driverId === current);
+  return (queue[index + 1] || (index < 0 ? queue[0] : undefined))?.driverId || null;
+}
+
+export function reviewIssueHref(driverId: string, issue: ReviewIssue | null) {
+  if (issue && issue.target !== "document") {
+    const tab = issue.target === "vehicles" ? "vehicles" : issue.target === "upload" ? "documents" : "details";
+    return `/drivers?driver=${encodeURIComponent(driverId)}&tab=${tab}`;
+  }
+  const params = new URLSearchParams({ driver: driverId });
+  if (issue?.documentId) params.set("document", issue.documentId);
+  if (issue?.documentType) params.set("documentType", issue.documentType);
+  if (issue?.vehicleId) params.set("vehicle", issue.vehicleId);
+  if (issue?.fieldKey) params.set("field", issue.fieldKey);
+  return `/documents/review?${params.toString()}`;
 }

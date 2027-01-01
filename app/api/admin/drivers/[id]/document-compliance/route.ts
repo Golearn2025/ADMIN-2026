@@ -13,7 +13,7 @@ export async function GET(
     if (!scope.ok) return scope.response;
 
     const supabase = await createClient();
-    const payload = await getDriverCompliancePayload(supabase, id);
+    const payload = await getDriverCompliancePayload(supabase, id, { withReview: true });
     return NextResponse.json(payload);
   } catch (error) {
     console.error("Document compliance GET error:", error);

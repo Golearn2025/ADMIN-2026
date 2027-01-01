@@ -1,5 +1,7 @@
 import { requireDriverDocumentScope } from "@/lib/auth/document-staff";
+import { invalidateFleetDriverStatusCache } from "@/lib/compliance/fleet-driver-status";
 import {
+  getDriverCompliancePayload,
   scanDocumentOcr,
   scanDriverDocumentsOcr,
 } from "@/lib/document-intelligence/service";
@@ -33,21 +35,23 @@ export async function POST(
         driverId: id,
         actorId: scope.staff.userId,
       });
-      return NextResponse.json(payload);
+      invalidateFleetDriverStatusCache();
+      return NextResponse.json({ ...(await getDriverCompliancePayload(supabase, id, { withReview: true })), scanFailures: (payload as { scanFailures?: string[] }).scanFailures });
     }
 
     if (!ENTITY_TYPES.includes(body.entityType)) {
       return NextResponse.json({ error: "entityType is invalid" }, { status: 400 });
     }
 
-    const payload = await scanDocumentOcr(supabase, {
+    await scanDocumentOcr(supabase, {
       driverId: id,
       actorId: scope.staff.userId,
       entityType: body.entityType,
       documentId: typeof body.documentId === "string" ? body.documentId : null,
       documentType: typeof body.documentType === "string" ? body.documentType : "",
     });
-    return NextResponse.json(payload);
+    invalidateFleetDriverStatusCache();
+    return NextResponse.json(await getDriverCompliancePayload(supabase, id, { withReview: true }));
   } catch (error) {
     console.error("Document OCR error:", error);
     return NextResponse.json(

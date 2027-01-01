@@ -1,3 +1,4 @@
+import { invalidateFleetDriverStatusCache } from "@/lib/compliance/fleet-driver-status";
 import { NextRequest, NextResponse } from "next/server";
 import { getUserRole } from "@/lib/auth/roles";
 import { createClient } from "@/lib/supabase/server";
@@ -57,6 +58,7 @@ export async function PATCH(
       );
     }
 
+    invalidateFleetDriverStatusCache();
     return NextResponse.json(vehicle);
   } catch (error) {
     console.error('Error in vehicle status PATCH:', error);

@@ -1,3 +1,4 @@
+import { invalidateFleetDriverStatusCache } from "@/lib/compliance/fleet-driver-status";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentOrg } from "@/lib/auth/org";
@@ -84,13 +85,14 @@ export async function GET(request: NextRequest) {
     if (readyOnly) {
       const { loadFleetDriverStatuses } = await import("@/lib/compliance/fleet-driver-status");
       const fleet = await loadFleetDriverStatuses({ allowStale: true });
-      const readyDriverIds = new Set(
-        fleet.filter((row) => row.jobEligibility === "Ready").map((row) => row.driverId)
+      const readyVehicles = new Map(
+        fleet.filter((row) => row.jobEligibility === "Ready").map((row) => [row.driverId, row.vehicleId])
       );
       result = (result || []).filter(
         (vehicle) =>
           Boolean(vehicle.driver_id) &&
-          readyDriverIds.has(vehicle.driver_id) &&
+          readyVehicles.has(vehicle.driver_id) &&
+          (!readyVehicles.get(vehicle.driver_id) || readyVehicles.get(vehicle.driver_id) === vehicle.id) &&
           vehicle.status === "active"
       );
       total = result.length;
@@ -283,6 +285,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    invalidateFleetDriverStatusCache();
     return NextResponse.json(vehicle);
   } catch (error) {
     console.error('Error in vehicles POST:', error);

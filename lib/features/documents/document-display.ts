@@ -1,3 +1,4 @@
+import { canonicalAuthority } from "@/lib/document-intelligence/authority-catalogue";
 import {
   DRIVER_DOC_LABELS,
   OPTIONAL_DRIVER_DOCUMENT_TYPES,
@@ -94,6 +95,15 @@ export function fieldText(
   return value?.trim() || null;
 }
 
+/** Only a recognised authority is shown. Unrecognised text stays visible in the review workspace. */
+function authorityText(type: string, fields: StructuredFields | FieldComparison[] | null | undefined, fallback?: string | null) {
+  const field = Array.isArray(fields) ? fields.find((item) => item.key === "issuing_authority") : undefined;
+  const raw = field?.reconciliation ? field.reconciliation.authoritative || field.confirmed || field.declared : fieldText(fields, "issuing_authority") || fallback;
+  if (!raw) return null;
+  if (type === "operator_licence") return raw;
+  return canonicalAuthority(raw, type) || "Authority not recognised";
+}
+
 export function statusDimensionsFromRow(input: StatusDimensionInput) {
   return resolveDocumentStatusDimensions(input);
 }
@@ -126,13 +136,13 @@ export function keyInformation(input: {
   if (type === "driving_licence") {
     return joinParts([
       fieldText(fields, "licence_number") || input.licenceNumber,
-      fieldText(fields, "issuing_authority") || input.issuingAuthority,
+      authorityText(type, fields, input.issuingAuthority),
     ]);
   }
   if (type === "pco_licence" || type === "phv_licence") {
     return joinParts([
       fieldText(fields, "licence_number") || input.licenceNumber,
-      fieldText(fields, "issuing_authority") || input.issuingAuthority,
+      authorityText(type, fields, input.issuingAuthority),
       type === "phv_licence"
         ? fieldText(fields, "vehicle_registration") || input.vehiclePlate
         : null,
@@ -210,7 +220,7 @@ export function keyInformation(input: {
   }
   return joinParts([
     fieldText(fields, "licence_number") || input.licenceNumber,
-    fieldText(fields, "issuing_authority") || input.issuingAuthority,
+    authorityText(type, fields, input.issuingAuthority),
   ]);
 }
 
@@ -273,6 +283,7 @@ export function dataCheckLabel(
     officialStatus: record && "officialStatus" in record ? record.officialStatus : null,
     motDue: record && "motDue" in record ? record.motDue : null,
   };
+  if (record && "review" in record && record.review) return record.review.dataQuality;
   if (!input.documentType && !(fields || []).length) return "—";
   return resolveDocumentStatusDimensions(input).listDataCheck;
 }

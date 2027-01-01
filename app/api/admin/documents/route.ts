@@ -17,6 +17,9 @@ import {
   listMissingDocumentRows,
 } from "@/lib/document-intelligence/missing-documents";
 import type { StructuredFields } from "@/lib/document-intelligence/types";
+import { loadFleetDriverStatuses } from "@/lib/compliance/fleet-driver-status";
+import { listReviewFromFleet } from "@/lib/compliance/review-payload";
+import { invalidateFleetDriverStatusCache } from "@/lib/compliance/fleet-driver-status";
 import { londonDatePlusDays, londonTodayIso } from "@/lib/utils/uk-date";
 
 export async function GET(request: NextRequest) {
@@ -562,8 +565,10 @@ export async function GET(request: NextRequest) {
       });
     }
 
+    const fleet = await loadFleetDriverStatuses({ allowStale: true }).catch(() => []);
+    const fleetById = new Map(fleet.map((row) => [row.driverId, row]));
     return NextResponse.json({
-      documents: enriched.slice(from, from + pageSize),
+      documents: enriched.slice(from, from + pageSize).map((doc) => ({ ...doc, ...listReviewFromFleet(doc as never, fleetById.get(String((doc as { driver_id?: string | null }).driver_id || ""))) })),
       total: enriched.length,
       page,
       pageSize,
@@ -651,5 +656,7 @@ export async function DELETE(request: NextRequest) {
   } catch (error) {
     console.error("Error in documents DELETE:", error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+  } finally {
+    invalidateFleetDriverStatusCache();
   }
 }

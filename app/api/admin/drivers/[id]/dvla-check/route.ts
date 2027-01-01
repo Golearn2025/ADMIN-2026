@@ -1,3 +1,4 @@
+import { invalidateFleetDriverStatusCache } from "@/lib/compliance/fleet-driver-status";
 import { requireDriverDocumentScope } from "@/lib/auth/document-staff";
 import {
   getDriverCompliancePayload,
@@ -17,6 +18,7 @@ export async function GET(
     if (!scope.ok) return scope.response;
     const supabase = await createClient();
     const payload = await getDriverCompliancePayload(supabase, id);
+    invalidateFleetDriverStatusCache();
     return NextResponse.json({ checks: payload.dvlaChecks });
   } catch (error) {
     console.error("DVLA check GET error:", error);
@@ -47,6 +49,7 @@ export async function POST(
         verificationDate: body.verificationDate,
         notes: body.notes,
       });
+      invalidateFleetDriverStatusCache();
       return NextResponse.json({ check });
     }
 
@@ -56,6 +59,7 @@ export async function POST(
       documentId: typeof body.documentId === "string" ? body.documentId : null,
       checkCode: body.checkCode,
     });
+    invalidateFleetDriverStatusCache();
     return NextResponse.json({ check });
   } catch (error) {
     console.error("DVLA check POST error:", error);

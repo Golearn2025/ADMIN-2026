@@ -60,10 +60,12 @@ export function isIncompleteDriver(driver: Driver): boolean {
 }
 
 export function isMissingDocuments(driver: Driver): boolean {
+  if (driver.fleet_job_eligibility && driver.documents_missing_count != null) return driver.documents_missing_count > 0;
   return driver.compliance_status === "missing";
 }
 
 export function isExpiredDocuments(driver: Driver): boolean {
+  if (driver.fleet_job_eligibility && driver.documents_expired_count != null) return driver.documents_expired_count > 0;
   return driver.compliance_status === "expired";
 }
 

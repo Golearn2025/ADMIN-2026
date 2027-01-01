@@ -1,5 +1,5 @@
 import { requireDriverDocumentScope } from "@/lib/auth/document-staff";
-import { applyAdminCorrection } from "@/lib/document-intelligence/service";
+import { applyAdminCorrection, getDriverCompliancePayload } from "@/lib/document-intelligence/service";
 import { invalidateFleetDriverStatusCache } from "@/lib/compliance/fleet-driver-status";
 import type { DocumentEntityType } from "@/lib/document-intelligence/types";
 import { createClient } from "@/lib/supabase/server";
@@ -26,7 +26,7 @@ export async function PATCH(
     }
 
     const supabase = await createClient();
-    const payload = await applyAdminCorrection(supabase, {
+    await applyAdminCorrection(supabase, {
       driverId: id,
       actorId: scope.staff.userId,
       entityType: body.entityType,
@@ -34,10 +34,11 @@ export async function PATCH(
       documentType: typeof body.documentType === "string" ? body.documentType : "",
       fields: body.fields,
       partial: body.partial === true,
+      onlyIncoming: body.onlyIncoming === true,
     });
 
     invalidateFleetDriverStatusCache();
-    return NextResponse.json(payload);
+    return NextResponse.json(await getDriverCompliancePayload(supabase, id, { withReview: true }));
   } catch (error) {
     console.error("Document compliance PATCH error:", error);
     return NextResponse.json(

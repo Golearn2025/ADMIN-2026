@@ -1,3 +1,4 @@
+import { invalidateFleetDriverStatusCache } from "@/lib/compliance/fleet-driver-status";
 import { getUserRole } from "@/lib/auth/roles";
 import { applyAdminCorrection } from "@/lib/document-intelligence/service";
 import { createClient } from "@/lib/supabase/server";
@@ -91,6 +92,8 @@ export async function PATCH(
         { status: 500 }
       );
     }
+
+    invalidateFleetDriverStatusCache();
 
     return NextResponse.json({ driver });
   } catch (error) {

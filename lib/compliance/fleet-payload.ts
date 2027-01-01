@@ -59,7 +59,7 @@ export type WorkQueueListRow = Pick<
 > & {
   primaryReasonCode?: string | null;
   blockingReasonCount?: number;
-};
+} & Partial<Pick<DriverFleetStatus, "blockers" | "qualityIssues" | "workQueueGroups" | "dossierCounts" | "motExempt">>;
 
 export type WorkQueueFilters = {
   bucket?: string;
@@ -132,6 +132,11 @@ export function toWorkQueueListRow(row: DriverFleetStatus): WorkQueueListRow {
     documentsPhotoValid: row.documentsPhotoValid,
     documentsPhotoRequired: row.documentsPhotoRequired,
     blockingReasonCount: row.restrictionReasons.length,
+    blockers: row.blockers,
+    qualityIssues: row.qualityIssues,
+    workQueueGroups: row.workQueueGroups,
+    dossierCounts: row.dossierCounts,
+    motExempt: row.motExempt,
   };
 }
 

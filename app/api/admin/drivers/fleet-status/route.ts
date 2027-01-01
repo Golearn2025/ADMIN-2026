@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireDocumentStaff } from "@/lib/auth/document-staff";
 import { loadDriverFleetStatus, loadFleetDriverStatuses, summarizeFleet } from "@/lib/compliance/fleet-driver-status";
+import { nextQueueDriver } from "@/lib/compliance/work-queue";
 import { compactFleetApiPayload, toIndividualDriverStatus } from "@/lib/compliance/fleet-payload";
 import { isEligibilityEnforcementEnabled } from "@/lib/eligibility/enforcement";
 
@@ -12,6 +13,8 @@ export async function GET(request: NextRequest) {
   const staff = await requireDocumentStaff();
   if (!staff.ok) return staff.response;
   const params = request.nextUrl.searchParams;
+  const after = params.get("nextAfter");
+  if (after) return NextResponse.json({ nextDriverId: nextQueueDriver(await loadFleetDriverStatuses({ allowStale: true }), after) });
   const driverId = params.get("driver");
   if (params.get("summary") === "1") {
     const drivers = await loadFleetDriverStatuses({ allowStale: true });

@@ -5,6 +5,8 @@ import {
   isValidNationalInsuranceNumber,
   maskNationalInsuranceNumber,
 } from "@/lib/features/drivers/national-insurance";
+import { loadFleetDriverStatuses } from "@/lib/compliance/fleet-driver-status";
+import { validatedAuthority } from "@/lib/compliance/sql-overlay";
 import { NextRequest, NextResponse } from "next/server";
 
 export async function GET(request: NextRequest) {
@@ -34,13 +36,17 @@ export async function GET(request: NextRequest) {
 
   const { data, error, count } = await query;
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  const fleet = new Map((await loadFleetDriverStatuses({ allowStale: true }).catch(() => [])).map((row) => [row.driverId, row]));
   const rows = (data || []).map((row) => {
     const record = row as Record<string, unknown>;
+    const status = fleet.get(String(record.driver_id));
     const masked = maskNationalInsuranceNumber(
       typeof record.national_insurance_number === "string" ? record.national_insurance_number : null
     );
     return {
       ...record,
+      phv_issuing_authority: status ? status.driverAuthority : validatedAuthority(record.phv_issuing_authority as string | null),
+      ...(status ? { compliance_status: status.complianceStatus, can_receive_jobs: status.jobEligibility === "Ready", job_eligibility: status.jobEligibility } : {}),
       national_insurance_number: masked,
       national_insurance_masked: masked,
     };

@@ -1,3 +1,4 @@
+import { invalidateFleetDriverStatusCache } from "@/lib/compliance/fleet-driver-status";
 import { getUserRole } from "@/lib/auth/roles";
 import { createClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
@@ -54,6 +55,8 @@ export async function POST(
         { status: 500 }
       );
     }
+
+    invalidateFleetDriverStatusCache();
 
     return NextResponse.json({ success: true });
   } catch (error) {

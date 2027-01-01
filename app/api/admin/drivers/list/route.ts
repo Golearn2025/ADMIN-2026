@@ -305,6 +305,7 @@ export async function GET(request: NextRequest) {
       const vehicleDocRows = vehicle ? vehicleDocsByVehicle.get(vehicle.id) || [] : [];
       const vehicleLicence = vehicleDocRows.find((doc) => doc.document_type === "phv_licence");
       const mot = vehicle ? motByVehicle.get(vehicle.id) : undefined;
+      const sqlExempt = fleetByDriver.get(driver.id)?.motExempt ?? mot?.exempt === true;
       const catalogModel = vehicle?.model_id
         ? VEHICLE_MODEL_LABELS[vehicle.model_id] ||
           modelById.get(vehicle.model_id)?.name ||
@@ -319,8 +320,8 @@ export async function GET(request: NextRequest) {
       const summary = buildDocumentSummary({
         driverDocs: docs,
         vehicleDocs: vehicleDocRows,
-        motExempt: mot?.exempt === true,
-        motComplianceDue: mot?.exempt === true ? null : mot?.operatorDue || null,
+        motExempt: sqlExempt,
+        motComplianceDue: sqlExempt ? null : mot?.operatorDue || null,
         identitySatisfiedByLicence,
         profilePhotoStatus: driver.profile_photo_status,
         ocrIssueCount: ocrByDriver.get(driver.id) || 0,
@@ -340,19 +341,20 @@ export async function GET(request: NextRequest) {
         vehicle_class: vehicle?.category_id
           ? categoryById.get(vehicle.category_id) || VEHICLE_CATEGORY_LABELS[vehicle.category_id] || vehicle.category_id
           : null,
-        driver_authority: displayAuthority(fleetByDriver.get(driver.id)?.driverAuthority || licence?.issuing_authority),
-        vehicle_authority: displayAuthority(fleetByDriver.get(driver.id)?.vehicleAuthority || vehicleLicence?.issuing_authority),
-        licensing_authority: displayAuthority(fleetByDriver.get(driver.id)?.driverAuthority || licence?.issuing_authority),
+        driver_authority: fleetByDriver.has(driver.id) ? fleetByDriver.get(driver.id)!.driverAuthority : displayAuthority(licence?.issuing_authority),
+        vehicle_authority: fleetByDriver.has(driver.id) ? fleetByDriver.get(driver.id)!.vehicleAuthority : displayAuthority(vehicleLicence?.issuing_authority),
+        licensing_authority: fleetByDriver.has(driver.id) ? fleetByDriver.get(driver.id)!.driverAuthority : displayAuthority(licence?.issuing_authority),
         licence_number: licence?.licence_number ?? null,
         completed_jobs: jobsByDriver.get(driver.id) ?? 0,
         last_online_at: extra?.last_online_at ?? driver.last_online_at ?? null,
         last_device_login_at: extra?.last_device_login_at ?? null,
         driver_code: extra?.driver_code ?? null,
         chauffeur_level: extra?.chauffeur_level ?? null,
-        mot_exempt: mot?.exempt === true,
-        mot_operator_due: mot?.operatorDue ?? null,
+        mot_exempt: sqlExempt,
+        mot_operator_due: sqlExempt ? null : mot?.operatorDue ?? null,
         mot_certificate_expiry: mot?.certificateExpiry ?? null,
         ...summary,
+        ...fleetByDriver.get(driver.id)?.dossierSummary,
       };
       const fleet = fleetByDriver.get(driver.id);
       const display = buildEligibilityDisplay({

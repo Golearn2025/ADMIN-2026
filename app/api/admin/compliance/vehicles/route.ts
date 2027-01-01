@@ -1,5 +1,7 @@
 import { requireComplianceStaff } from "@/lib/compliance/auth";
 import { rangeFor, readListParams, sanitizeSearch } from "@/lib/compliance/list";
+import { loadFleetDriverStatuses } from "@/lib/compliance/fleet-driver-status";
+import { validatedAuthority } from "@/lib/compliance/sql-overlay";
 import { NextRequest, NextResponse } from "next/server";
 
 export async function GET(request: NextRequest) {
@@ -26,7 +28,17 @@ export async function GET(request: NextRequest) {
   const { data, error, count } = await query;
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   return NextResponse.json({
-    rows: data || [],
+    rows: await (async () => {
+      const fleet = new Map((await loadFleetDriverStatuses({ allowStale: true }).catch(() => [])).map((row) => [row.vehicleId, row]));
+      return ((data || []) as Array<Record<string, unknown>>).map((row) => {
+        const status = fleet.get(String(row.vehicle_id));
+        return {
+          ...row,
+          phv_issuing_authority: status ? status.vehicleAuthority : validatedAuthority(row.phv_issuing_authority as string | null),
+          ...(status?.motExempt ? { mot_exempt: true } : {}),
+        };
+      });
+    })(),
     total: count || 0,
     page: params.page,
     pageSize: params.pageSize,

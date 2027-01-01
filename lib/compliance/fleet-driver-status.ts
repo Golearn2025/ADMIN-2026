@@ -42,9 +42,10 @@ import {
   officialVerificationOnlyReady,
   pickPrimaryProblemDocument,
   prioritizeRestrictionPairs,
-  prioritizeRestrictionReasons,
 } from "@/lib/compliance/work-queue";
-import { classifyBlocker } from "@/lib/eligibility/blocker-catalog";
+import { buildDriverReview, parseSqlEligibility, type ReviewDocument, type ReviewIssue, type WorkQueueGroup } from "@/lib/compliance/review-engine";
+import type { DossierCounts } from "@/lib/compliance/dossier";
+import { applySqlDecision } from "@/lib/compliance/sql-overlay";
 import { buildDocumentSummary } from "@/lib/features/drivers/fleet-table";
 import type { ShadowException } from "@/lib/document-intelligence/shadow/types";
 import type { StructuredFields } from "@/lib/document-intelligence/types";
@@ -145,6 +146,12 @@ export type DriverFleetStatus = {
   commercialStandardsReady: boolean;
   remainingAdministrativeActions: number;
   attentionActionOwner: AttentionActionOwner;
+  blockers?: ReviewIssue[];
+  qualityIssues?: ReviewIssue[];
+  workQueueGroups?: WorkQueueGroup[];
+  dossierCounts?: DossierCounts;
+  motExempt?: boolean;
+  dossierSummary?: ReturnType<typeof import("./sql-overlay").dossierListSummary>;
 };
 
 export type WorkQueueBucket =
@@ -437,11 +444,16 @@ function fleetCacheKey() {
   return String(process.env.ADMIN_ORGANIZATION_ID || "admin");
 }
 
+let fleetCacheGeneration = 0;
+
 export function invalidateFleetDriverStatusCache() {
+  fleetCacheGeneration += 1;
+  fleetStatusInflight = null;
   if (fleetStatusCache) fleetStatusCache.at = 0;
 }
 
 export function invalidateDriverFleetStatus(driverId: string) {
+  invalidateFleetDriverStatusCache();
   if (!fleetStatusCache) return;
   fleetStatusCache = {
     ...fleetStatusCache,
@@ -538,38 +550,27 @@ type SqlFleetRow = {
   job_eligibility: DriverFleetStatus["jobEligibility"];
   currently_compliant: boolean;
   restriction_reasons?: unknown;
+  pending_review?: boolean;
+  vehicle_id?: string | null;
 };
-
-function sqlRestrictionMessages(value: unknown): string[] {
-  if (!Array.isArray(value)) return [];
-  return value
-    .map((item) => {
-      if (typeof item === "string") return item.trim();
-      if (item && typeof item === "object" && "message" in item) {
-        return String((item as { message?: unknown }).message || "").trim();
-      }
-      return "";
-    })
-    .filter(Boolean);
-}
-
-function sqlRestrictionCodes(value: unknown): string[] {
-  if (!Array.isArray(value)) return [];
-  return value
-    .map((item) => {
-      if (item && typeof item === "object" && "code" in item) {
-        return String((item as { code?: unknown }).code || "").trim();
-      }
-      return "";
-    })
-    .filter(Boolean);
-}
 
 async function loadSqlFleetEligibility(): Promise<Map<string, SqlFleetRow> | null> {
   const supabase = createAdminClient();
   if (!supabase) return null;
+  const detailed = await supabase.rpc("admin_fleet_eligibility_v2");
+  if (!detailed.error && Array.isArray(detailed.data) && detailed.data.length) {
+    return new Map(
+      (detailed.data as Array<{ driver_id: string; payload: SqlFleetRow & { reasons?: unknown } }>).map((row) => [
+        String(row.driver_id),
+        { ...row.payload, driver_id: String(row.driver_id), restriction_reasons: row.payload.reasons },
+      ])
+    );
+  }
   const { data, error } = await supabase.rpc("admin_fleet_eligibility_v1");
-  if (error || !Array.isArray(data) || data.length === 0) return null;
+  if (error || !Array.isArray(data) || data.length === 0) {
+    if (error) console.error("[fleet-status] SQL eligibility unavailable:", error.message);
+    return null;
+  }
   return new Map(
     data.map((row: SqlFleetRow) => [String(row.driver_id), row])
   );
@@ -583,16 +584,27 @@ async function loadSqlDriverEligibility(driverId: string): Promise<SqlFleetRow |
     p_vehicle_id: null,
     p_leg_id: null,
   });
-  if (error || !data || typeof data !== "object") return null;
+  if (error || !data || typeof data !== "object") {
+    if (error) console.error("[fleet-status] SQL eligibility unavailable:", error.message);
+    return null;
+  }
   const payload = data as Record<string, unknown>;
-  return {
-    driver_id: driverId,
-    account_status: (payload.account_status as SqlFleetRow["account_status"]) || "Approved / Active",
-    compliance_status: (payload.compliance_status as SqlFleetRow["compliance_status"]) || "Needs Review",
-    job_eligibility: (payload.job_eligibility as SqlFleetRow["job_eligibility"]) || "Restricted",
-    currently_compliant: payload.currently_compliant === true,
-    restriction_reasons: payload.restriction_reasons || payload.reasons,
-  };
+  if (!payload.job_eligibility) return null;
+  return { ...(payload as SqlFleetRow), driver_id: driverId, restriction_reasons: payload.reasons };
+}
+
+function refreshFleetCache(orgKey: string) {
+  const generation = fleetCacheGeneration;
+  const run: Promise<DriverFleetStatus[]> = computeFleetDriverStatuses()
+    .then((rows) => {
+      if (generation === fleetCacheGeneration) fleetStatusCache = { at: Date.now(), orgKey, rows };
+      return rows;
+    })
+    .finally(() => {
+      if (fleetStatusInflight === run) fleetStatusInflight = null;
+    });
+  fleetStatusInflight = run;
+  return run;
 }
 
 export async function loadFleetDriverStatuses(options?: { allowStale?: boolean }): Promise<DriverFleetStatus[]> {
@@ -601,34 +613,11 @@ export async function loadFleetDriverStatuses(options?: { allowStale?: boolean }
   if (fleetStatusCache && fleetStatusCache.orgKey === orgKey && age < FLEET_STATUS_CACHE_MS) {
     return fleetStatusCache.rows;
   }
-  if (
-    options?.allowStale &&
-    fleetStatusCache &&
-    fleetStatusCache.orgKey === orgKey &&
-    age < FLEET_STATUS_STALE_MS
-  ) {
-    if (!fleetStatusInflight) {
-      fleetStatusInflight = computeFleetDriverStatuses()
-        .then((rows) => {
-          fleetStatusCache = { at: Date.now(), orgKey, rows };
-          return rows;
-        })
-        .finally(() => {
-          fleetStatusInflight = null;
-        });
-    }
+  if (options?.allowStale && fleetStatusCache && fleetStatusCache.orgKey === orgKey && age < FLEET_STATUS_STALE_MS) {
+    if (!fleetStatusInflight) refreshFleetCache(orgKey).catch((error) => console.error("[fleet-status]", error));
     return fleetStatusCache.rows;
   }
-  if (fleetStatusInflight) return fleetStatusInflight;
-  fleetStatusInflight = computeFleetDriverStatuses()
-    .then((rows) => {
-      fleetStatusCache = { at: Date.now(), orgKey, rows };
-      return rows;
-    })
-    .finally(() => {
-      fleetStatusInflight = null;
-    });
-  return fleetStatusInflight;
+  return fleetStatusInflight || refreshFleetCache(orgKey);
 }
 
 async function computeFleetDriverStatuses(scopeDriverId?: string): Promise<DriverFleetStatus[]> {
@@ -727,6 +716,30 @@ async function computeFleetDriverStatuses(scopeDriverId?: string): Promise<Drive
     if (Object.keys(ocr).length) ocrByVehicleType.set(`${doc.vehicle_id}:${doc.document_type}`, ocr);
   }
 
+  const skipSql = process.env.PHASE6_SKIP_SQL_OVERLAY === "1";
+  const sqlFleet = skipSql
+    ? null
+    : scopeDriverId
+      ? new Map(
+          [[scopeDriverId, await loadSqlDriverEligibility(scopeDriverId)]].filter(
+            (entry): entry is [string, SqlFleetRow] => Boolean(entry[1])
+          )
+        )
+      : await loadSqlFleetEligibility();
+  // The v1 fleet function omits the chosen vehicle, which matters only with several vehicles.
+  if (sqlFleet && !scopeDriverId) {
+    const activeCount = new Map<string, number>();
+    for (const item of vehicles) {
+      if (!item.deleted_at && item.status === "active") activeCount.set(String(item.driver_id), (activeCount.get(String(item.driver_id)) || 0) + 1);
+    }
+    await Promise.all(
+      [...activeCount].filter(([id, count]) => count > 1 && sqlFleet.get(id)?.vehicle_id === undefined).map(async ([id]) => {
+        const detailed = await loadSqlDriverEligibility(id);
+        if (detailed) sqlFleet.set(id, detailed);
+      })
+    );
+  }
+
   const statuses: DriverFleetStatus[] = [];
   for (const driver of drivers.filter((row) => !row.deleted_at)) {
     const driverId = String(driver.id);
@@ -781,7 +794,9 @@ async function computeFleetDriverStatuses(scopeDriverId?: string): Promise<Drive
       evaluated.vehicles.find(
         (item) => item.compliant && !item.reasons.some((reason) => reason.code === "vehicle_year_policy")
       ) || evaluated.vehicles.find((item) => item.compliant);
+    const sqlVehicleId = sqlFleet?.get(driverId)?.vehicle_id;
     const vehicle =
+      (sqlVehicleId && driverVehicles.find((item) => String(item.id) === sqlVehicleId)) ||
       driverVehicles.find((item) => String(item.id) === eligibleVehicle?.vehicleId) || driverVehicles[0] || null;
     const vdocs = vehicle ? scopedVehicleDocs.filter((row) => String(row.vehicle_id) === String(vehicle.id)) : [];
     const dl = currentFile(docsForDriver, "driving_licence");
@@ -1326,16 +1341,6 @@ async function computeFleetDriverStatuses(scopeDriverId?: string): Promise<Drive
     });
   }
 
-  const sqlFleet =
-    process.env.PHASE6_SKIP_SQL_OVERLAY === "1"
-      ? null
-      : scopeDriverId
-        ? new Map(
-            [[scopeDriverId, await loadSqlDriverEligibility(scopeDriverId)]].filter(
-              (entry): entry is [string, SqlFleetRow] => Boolean(entry[1])
-            )
-          )
-        : await loadSqlFleetEligibility();
   const docsByDriver = new Map<string, Json[]>();
   for (const doc of driverDocs) {
     const id = String(doc.driver_id);
@@ -1343,130 +1348,60 @@ async function computeFleetDriverStatuses(scopeDriverId?: string): Promise<Drive
     list.push(doc);
     docsByDriver.set(id, list);
   }
+  const driverById = new Map(drivers.map((row) => [String(row.id), row]));
+  const toReviewDoc = (doc: Json): ReviewDocument => {
+    const layer = layers.get(String(doc.id)) || {};
+    return {
+      documentId: String(doc.id),
+      documentType: String(doc.document_type),
+      vehicleId: text(doc.vehicle_id),
+      status: text(doc.status),
+      fileUrl: text(doc.file_url),
+      expiry: text(doc.expiry_date),
+      tableAuthority: text(doc.issuing_authority),
+      tableLicence: text(doc.licence_number),
+      declared: fieldsOf(layer.declared),
+      ocr: fieldsOf(layer.ocr_extracted),
+      confirmed: fieldsOf(layer.admin_confirmed),
+      official: fieldsOf(layer.officially_verified),
+      confirmedAt: text(layer.admin_confirmed?.confirmed_at),
+      extractedAt: text(layer.ocr_extracted?.extracted_at),
+    };
+  };
+  const docsByVehicle = new Map<string, Json[]>();
+  for (const doc of scopedVehicleDocs) {
+    const id = String(doc.vehicle_id);
+    docsByVehicle.set(id, [...(docsByVehicle.get(id) || []), doc]);
+  }
   const overlaid = statuses.map((row) => {
     const sql = sqlFleet?.get(row.driverId);
-    const sqlReasons = sqlRestrictionMessages(sql?.restriction_reasons);
-    const sqlCodes = sqlRestrictionCodes(sql?.restriction_reasons);
-    const overlayAccount = sql?.account_status || row.accountStatus;
-    const overlayEligibility = sql?.job_eligibility || row.jobEligibility;
-    const next = sql
-      ? {
-          ...row,
-          accountStatus: overlayAccount,
-          complianceStatus: row.complianceStatus,
-          jobEligibility: overlayEligibility,
-          currentlyCompliant: sql.currently_compliant === true,
-          canReceiveJobsIfEnforced: overlayEligibility === "Ready",
-          lifecycleCategory: classifyDriverLifecycle({
-            status:
-              overlayAccount === "Approved / Active"
-                ? "approved"
-                : overlayAccount === "Pending Review"
-                  ? "pending_approval"
-                  : overlayAccount === "Suspended"
-                    ? "suspended"
-                    : overlayAccount === "Inactive"
-                      ? "inactive"
-                      : "draft",
-            is_approved: overlayAccount === "Approved / Active",
-            is_active: overlayAccount === "Approved / Active",
-            jobEligibility: overlayEligibility,
-          }),
-          eligibilitySource: "admin_fleet_eligibility_v1" as const,
-          restrictionReasons: (() => {
-            const keptTs = (row.restrictionReasonCodes || [])
-              .map((code, index) => ({ code, message: row.restrictionReasons[index] || classifyBlocker(code).recommendedAction }))
-              .filter((pair) => {
-                const category = classifyBlocker(pair.code).category;
-                return category === "COMMERCIAL" || category === "INTERNAL" || category === "INFORMATIONAL" || pair.code === "classification_needs_review" || pair.code === "administrator_review_required";
-              });
-            const sqlPairs = sqlCodes.map((code, index) => ({
-              code,
-              message: sqlReasons[index] || classifyBlocker(code).recommendedAction,
-            }));
-            const merged = prioritizeRestrictionPairs([...sqlPairs, ...keptTs]);
-            return merged.map((pair) => pair.message);
-          })(),
-          restrictionReasonCodes: (() => {
-            const keptTs = (row.restrictionReasonCodes || []).filter((code) => {
-              const category = classifyBlocker(code).category;
-              return category === "COMMERCIAL" || category === "INTERNAL" || category === "INFORMATIONAL" || code === "classification_needs_review" || code === "administrator_review_required";
-            });
-            return prioritizeRestrictionPairs(
-              [...sqlCodes.map((code) => ({ code, message: code })), ...keptTs.map((code) => ({ code, message: code }))]
-            ).map((pair) => pair.code);
-          })(),
-        }
-      : row;
-    const overlayVehicleDocs = row.vehicleId
-      ? scopedVehicleDocs.filter((doc) => String(doc.vehicle_id) === String(row.vehicleId))
-      : [];
-    const primary = pickPrimaryProblemDocument({
-      reasons: next.restrictionReasons,
-      driverDocs: docsByDriver.get(row.driverId) || [],
-      vehicleDocs: overlayVehicleDocs,
+    if (!sql) return row;
+    const eligibility = parseSqlEligibility({ ...sql, vehicle_id: sql.vehicle_id === undefined ? row.vehicleId : sql.vehicle_id });
+    if (!eligibility) return row;
+    const driver = driverById.get(row.driverId) || {};
+    const own = vehicles.filter((item) => String(item.driver_id) === row.driverId && !item.deleted_at);
+    const built = buildDriverReview({
+      today,
+      eligibility,
+      internalFollowUp: row.needsOfficialVerification || row.internalRemediationOpen,
+      vehicles: own.map((item) => ({
+        id: String(item.id),
+        plate: text(item.license_plate),
+        year: item.year == null ? null : Number(item.year),
+        model: catalogueVehicleLabel(item).makeModel,
+        motExempt: motByVehicle.get(String(item.id))?.exempt,
+        motDue: motByVehicle.get(String(item.id))?.operatorDue,
+      })),
+      documents: [
+        ...(docsByDriver.get(row.driverId) || []).filter((doc) => doc.document_type !== "profile_photo").map(toReviewDoc),
+        ...own.flatMap((item) => (docsByVehicle.get(String(item.id)) || []).map(toReviewDoc)),
+        {
+          documentId: null, documentType: "profile_photo", vehicleId: null, status: text(driver.profile_photo_status),
+          fileUrl: text(driver.profile_photo_url), declared: {}, ocr: {}, confirmed: {}, official: {},
+        },
+      ],
     });
-    const workQueueBucket = workQueueBucketFor({
-      nextAction: next.nextAction,
-      needsAdminIntervention: next.needsAdminIntervention,
-      needsDriverUpload: next.needsDriverUpload,
-      needsPhotoUpload: next.needsPhotoUpload,
-      needsOfficialVerification: next.needsOfficialVerification,
-      pendingReview: next.pendingReview,
-      systemIssue: next.workQueueBucket === "System Issues",
-      jobEligibility: next.jobEligibility,
-      currentlyCompliant: next.currentlyCompliant,
-      remainingAdminItems: next.remainingAdminItems,
-      remainingDriverItems: next.remainingDriverItems,
-      remainingPhotoItems: next.remainingPhotoItems,
-    });
-    const remainingOperationalBlockers = operationalBlockerCount(next.restrictionReasons, next.restrictionReasonCodes);
-    const owner = attentionActionOwner({
-      lifecycleCategory: next.lifecycleCategory,
-      needsAdminIntervention: next.needsAdminIntervention,
-      needsDriverUpload: next.needsDriverUpload,
-      needsPhotoUpload: next.needsPhotoUpload,
-      pendingReview: next.pendingReview || (next.remainingPhotoItems || 0) > 0,
-      remainingAdminItems: next.remainingAdminItems,
-      remainingDriverItems: next.remainingDriverItems,
-      remainingPhotoItems: next.remainingPhotoItems,
-      remainingOfficialItems: next.remainingOfficialItems,
-      internalRemediationOpen: next.internalRemediationOpen,
-      jobEligibility: next.jobEligibility,
-    });
-    const attention = needsAttentionReasons({
-      restrictionReasons: next.restrictionReasons,
-      restrictionReasonCodes: next.restrictionReasonCodes,
-      remainingOfficialItems: next.remainingOfficialItems,
-      internalRemediationOpen: next.internalRemediationOpen,
-      remainingAdminItems: next.remainingAdminItems,
-      remainingDriverItems: next.remainingDriverItems,
-      remainingPhotoItems: next.remainingPhotoItems,
-      actionOwner: owner,
-    });
-    return {
-      ...next,
-      remainingOperationalBlockers,
-      nonBlockingProblemCount: Math.max(0, (next.remainingActions || 0) - remainingOperationalBlockers),
-      needsAttention: attention.length > 0,
-      needsAttentionReasons: attention,
-      defaultDailyQueue: isDailyAdminDecision({ lifecycleCategory: next.lifecycleCategory, actionOwner: owner }),
-      attentionActionOwner: owner,
-      remainingAdministrativeActions: next.remainingAdminItems + next.remainingOfficialItems + (next.remainingPhotoItems || 0),
-      primaryProblemDocumentId: primary.documentId || next.primaryProblemDocumentId,
-      primaryProblemDocumentType: primary.documentType || next.primaryProblemDocumentType,
-      workQueueBucket,
-      actionCategory: actionCategoryFor({
-        workQueueBucket,
-        pendingReview: next.pendingReview,
-        needsAdminIntervention: next.needsAdminIntervention,
-        needsDriverUpload: next.needsDriverUpload,
-        needsPhotoUpload: next.needsPhotoUpload,
-        needsOfficialVerification: next.needsOfficialVerification,
-        systemIssue: next.workQueueBucket === "System Issues",
-        nextAction: next.nextAction,
-      }),
-    };
+    return applySqlDecision(row, built.review, built.dossier.totals, built);
   });
 
   return overlaid.sort(compareWorkQueueRows);

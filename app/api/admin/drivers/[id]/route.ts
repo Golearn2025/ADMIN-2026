@@ -188,6 +188,8 @@ export async function GET(
       driver_documents: driverDocsResult.data || [],
       vehicle_documents: vehicleDocsResult.data || [],
       ...display,
+      ...fleet?.dossierSummary,
+      can_receive_jobs: fleet?.jobEligibility === "Ready",
       fleet_currently_compliant: fleet?.currentlyCompliant,
       fleet_activation_ready: fleet?.activationReady,
       fleet_identity_reviewed: fleet?.identityReviewed,

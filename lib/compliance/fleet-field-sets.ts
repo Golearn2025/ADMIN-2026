@@ -10,6 +10,9 @@ export const FLEET_FIELD_KEYS = [
   "_extraction_status",
   "_classification_template",
   "_confirmation_kind",
+  "_classification_decision",
+  "_reviewed",
+  "policy_number",
   "issuing_authority",
   "expiry_date",
   "test_date",
@@ -46,6 +49,8 @@ export const FLEET_FIELD_SET_SELECT = [
   "vehicle_id",
   "document_type",
   "layer",
+  "confirmed_at",
+  "extracted_at",
   ...FLEET_FIELD_KEYS.map((key) => `${key}:fields->>${key}`),
 ].join(", ");
 
@@ -62,6 +67,8 @@ export function compactFieldSetRow(row: Json): Json {
     vehicle_id: row.vehicle_id,
     document_type: row.document_type,
     layer: row.layer,
+    confirmed_at: row.confirmed_at,
+    extracted_at: row.extracted_at,
     fields,
   };
 }

@@ -1,5 +1,6 @@
 import { requireDriverDocumentScope } from "@/lib/auth/document-staff";
-import { confirmDeclaredFields } from "@/lib/document-intelligence/service";
+import { invalidateFleetDriverStatusCache } from "@/lib/compliance/fleet-driver-status";
+import { confirmDeclaredFields, getDriverCompliancePayload } from "@/lib/document-intelligence/service";
 import type { DocumentEntityType } from "@/lib/document-intelligence/types";
 import { createClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
@@ -25,7 +26,7 @@ export async function POST(
     }
 
     const supabase = await createClient();
-    const payload = await confirmDeclaredFields(supabase, {
+    await confirmDeclaredFields(supabase, {
       driverId: id,
       actorId: scope.staff.userId,
       entityType: body.entityType,
@@ -33,7 +34,8 @@ export async function POST(
       documentType: typeof body.documentType === "string" ? body.documentType : "",
     });
 
-    return NextResponse.json(payload);
+    invalidateFleetDriverStatusCache();
+    return NextResponse.json(await getDriverCompliancePayload(supabase, id, { withReview: true }));
   } catch (error) {
     console.error("Document compliance confirm error:", error);
     return NextResponse.json(
