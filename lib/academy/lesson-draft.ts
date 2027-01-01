@@ -2,7 +2,8 @@
  * Unsaved lesson editor state. Pure functions shared by the editor and the live preview.
  * Nothing here performs I/O.
  */
-import { evaluatePractice, toPlayerPractice } from "./assessment";
+import { evaluateLessonAnswer, evaluatePractice, playerExtras, toPlayerPractice } from "./assessment";
+import { lessonMedia } from "./programme/photos";
 import type { LessonBuilderView, LessonWriteInput, MediaView, PlayerLessonView, PracticeFeedbackView } from "./contracts";
 import type { LessonContent, PracticeDefinition } from "./domain";
 import { DEFAULT_OBJECT_POSITION, parseStoredMediaUrl } from "./media-library/framing";
@@ -55,6 +56,16 @@ export function hasQuestion(template: LessonTemplateId) {
 
 export function hasInteraction(template: LessonTemplateId) {
   return hasQuestion(template) || template === "interactive_checklist";
+}
+
+/** Conversations may optionally end with a choice of replies. */
+export function draftHasQuestion(draft: Pick<LessonDraft, "template" | "content">) {
+  return hasQuestion(draft.template) || (draft.template === "conversation_simulation" && Boolean(draft.content.practice));
+}
+
+export function blankQuestion(template: LessonTemplateId, id: string): PracticeDefinition {
+  const base = blankPractice(template);
+  return { ...base, id, heading: template === "conversation_simulation" ? "How would you reply?" : base.heading, answers: base.answers.map((a, i) => ({ ...a, id: `${id}-${i + 1}` })), correctAnswerId: `${id}-1` };
 }
 
 function blankPractice(template: LessonTemplateId): PracticeDefinition {
@@ -148,8 +159,10 @@ export function draftFromLesson(view: LessonBuilderView): LessonDraft {
 function withoutDerivedReply(content: LessonContent): LessonContent {
   const practice = content.practice;
   const correct = practice?.answers.find((answer) => answer.id === practice.correctAnswerId);
-  if (!practice || !correct || practice.approvedReply !== correct.label) return content;
-  return { ...content, practice: { ...practice, approvedReply: null } };
+  const strip = (p: PracticeDefinition) => (p.approvedReply && p.approvedReply === p.answers.find((a) => a.id === p.correctAnswerId)?.label ? { ...p, approvedReply: null } : p);
+  const next = content.questions ? { ...content, questions: content.questions.map(strip) } : content;
+  if (!practice || !correct || practice.approvedReply !== correct.label) return next;
+  return { ...next, practice: { ...practice, approvedReply: null } };
 }
 
 export function mediaViewFromChoice(choice: LessonMediaChoice): MediaView | null {
@@ -166,12 +179,16 @@ export function mediaViewFromChoice(choice: LessonMediaChoice): MediaView | null
 
 function relevantContent(draft: LessonDraft): LessonContent {
   const { template, content } = draft;
-  let practice = hasQuestion(template) ? content.practice : null;
-  if (practice) {
-    const correct = practice.answers.find((answer) => answer.id === practice!.correctAnswerId);
-    practice = { ...practice, approvedReply: practice.approvedReply?.trim() || correct?.label.trim() || null };
-  }
+  const withReply = (p: PracticeDefinition): PracticeDefinition => {
+    const correct = p.answers.find((answer) => answer.id === p.correctAnswerId);
+    return { ...p, approvedReply: p.approvedReply?.trim() || correct?.label.trim() || null };
+  };
+  const practice = draftHasQuestion(draft) && content.practice ? withReply(content.practice) : null;
+  const questions = template === "knowledge_check" ? (content.questions ?? []).map(withReply) : [];
   return {
+    ...(content.questions ? { questions } : {}),
+    ...(content.objective !== undefined ? { objective: content.objective.trim() } : {}),
+    ...(content.meta ? { meta: content.meta } : {}),
     statement: content.statement?.trim() || null,
     body: content.body?.trim() || null,
     instructions: content.instructions,
@@ -185,8 +202,9 @@ function relevantContent(draft: LessonDraft): LessonContent {
 }
 
 export function draftToPayload(draft: LessonDraft): LessonWriteInput {
-  const content = relevantContent(draft);
+  const { meta, ...content } = relevantContent(draft);
   return {
+    ...(meta?.photoSuggestion !== undefined ? { photoSuggestion: meta.photoSuggestion } : {}),
     title: draft.title.trim(),
     template: draft.template,
     minutes: draft.minutes,
@@ -228,7 +246,7 @@ export function friendlyLessonErrors(errors: FieldError[]): FieldError[] {
 }
 
 export function validateLessonDraft(draft: LessonDraft): FieldError[] {
-  const validated = validateLessonWrite(draftToPayload(draft));
+  const validated = validateLessonWrite(draftToPayload(draft), undefined, { meta: draft.content.meta });
   const errors = validated.ok ? [] : friendlyLessonErrors(validated.errors);
   if (draft.media.mediaId && !draft.media.durable) {
     errors.push({
@@ -240,7 +258,7 @@ export function validateLessonDraft(draft: LessonDraft): FieldError[] {
 }
 
 export function draftFeedback(draft: LessonDraft, answerId: string): PracticeFeedbackView {
-  return evaluatePractice(relevantContent(draft).practice, answerId);
+  return evaluateLessonAnswer(relevantContent(draft), answerId);
 }
 
 export function draftFeedbackForMode(draft: LessonDraft, mode: LessonFeedbackMode): PracticeFeedbackView | null {
@@ -283,7 +301,8 @@ export function draftToPlayerLesson(draft: LessonDraft, context: LessonPreviewCo
     checklist: content.checklist ? { items: items(content.checklist.items, "Item") } : null,
     timeline: content.timeline ? { steps: items(content.timeline.steps, "Step") } : null,
     policy: content.policy ? { rules: items(content.policy.rules, "Rule"), closing: content.policy.closing } : null,
-    media: mediaViewFromChoice(draft.media),
+    media: lessonMedia(mediaViewFromChoice(draft.media), content),
+    ...playerExtras(content),
     practice: practice
       ? {
           ...practice,

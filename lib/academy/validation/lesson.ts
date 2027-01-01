@@ -9,7 +9,8 @@ import type {
   PracticeDefinition,
   TimelineStep,
 } from "../domain";
-import { isImplementedLessonTemplate, isLessonTemplateId, type LessonTemplateId } from "../templates";
+import { isImplementedLessonTemplate, isLessonTemplateId, isProgrammeTemplate, type LessonTemplateId } from "../templates";
+import { parseAssessment, parseCertificate, parseMeta } from "../programme/validate";
 import { asOptionalString, asPositiveInt, asTrimmedString, type FieldError, type ValidationResult } from "./shared";
 
 export type ValidLessonWrite = {
@@ -72,9 +73,11 @@ function parsePractice(value: unknown, errors: FieldError[]): PracticeDefinition
   const answersRaw = Array.isArray(record.answers) ? record.answers : [];
   const answers = answersRaw.slice(0, 6).map((item, index) => {
     const answer = asRecord(item) ?? {};
+    const feedback = asOptionalString(answer.feedback);
     return {
       id: asTrimmedString(answer.id) || `answer-${index + 1}`,
       label: asTrimmedString(answer.label),
+      ...(feedback ? { feedback } : {}),
     };
   });
   if (answers.length < 2) {
@@ -228,7 +231,15 @@ export function normaliseLessonContent(content: Partial<LessonContent> | null | 
   };
 }
 
-export function validateLessonWrite(input: LessonWriteInput, current?: ValidLessonWrite): ValidationResult<ValidLessonWrite> {
+/**
+ * `programme` is set only by content import and the programme workspace. Ordinary lesson
+ * edits keep the stored identity, review notes and exam data and cannot supply their own.
+ */
+export function validateLessonWrite(
+  input: LessonWriteInput,
+  current?: ValidLessonWrite,
+  programme?: Pick<LessonContent, "meta" | "assessment" | "certificate">
+): ValidationResult<ValidLessonWrite> {
   const errors: FieldError[] = [];
   const title = input.title === undefined && current ? current.title : asTrimmedString(input.title);
   const templateRaw = input.template === undefined && current ? current.template : asTrimmedString(input.template);
@@ -243,7 +254,7 @@ export function validateLessonWrite(input: LessonWriteInput, current?: ValidLess
   }
   if (!isLessonTemplateId(templateRaw)) {
     errors.push({ field: "template", message: "Choose a lesson template." });
-  } else if (!isImplementedLessonTemplate(templateRaw)) {
+  } else if (!isImplementedLessonTemplate(templateRaw) && !(programme && isProgrammeTemplate(templateRaw))) {
     errors.push({
       field: "template",
       message: "This template is prepared for a later phase and cannot be used yet.",
@@ -290,11 +301,35 @@ export function validateLessonWrite(input: LessonWriteInput, current?: ValidLess
   let policy = currentContent.policy;
   if (input.policy !== undefined) policy = parsePolicy(input.policy, errors);
 
+  let questions = currentContent.questions ?? [];
+  if (input.questions !== undefined) {
+    const list = Array.isArray(input.questions) ? input.questions : [];
+    if (input.questions != null && !Array.isArray(input.questions)) errors.push({ field: "questions", message: "Questions must be a list." });
+    if (list.length > 19) errors.push({ field: "questions", message: "A knowledge check can hold up to 20 questions." });
+    questions = list.slice(0, 19).flatMap((item) => {
+      const parsed = parsePractice(item ?? {}, errors);
+      return parsed ? [parsed] : [];
+    });
+  }
+  if (questions.length) {
+    const ids = [practice, ...questions].flatMap((item) => item?.answers.map((answer) => answer.id) ?? []);
+    if (new Set(ids).size !== ids.length) errors.push({ field: "questions", message: "Each answer in a knowledge check needs its own ID." });
+  }
+  const objective = input.objective === undefined ? currentContent.objective ?? null : asOptionalString(input.objective);
+  const meta = parseMeta(programme ? programme.meta : currentContent.meta, errors);
+  if (!programme && input.photoSuggestion !== undefined) {
+    const suggestion = asOptionalString(input.photoSuggestion);
+    if (suggestion) meta.photoSuggestion = suggestion.slice(0, 600);
+    else delete meta.photoSuggestion;
+  }
+  const assessment = programme && templateRaw === "final_assessment" ? parseAssessment(programme.assessment, errors) : null;
+  const certificate = programme && templateRaw === "certificate_presentation" ? parseCertificate(programme.certificate, errors) : null;
+
   if (isImplementedLessonTemplate(templateRaw)) {
     if ((templateRaw === "text" || templateRaw === "image") && !statement && !body) {
       errors.push({ field: "body", message: "This lesson needs a statement or supporting text." });
     }
-    if (templateRaw === "image" && !mediaId) {
+    if (templateRaw === "image" && !mediaId && !meta.temporaryPhoto) {
       errors.push({ field: "mediaId", message: "An image lesson needs a photograph." });
     }
     if (templateRaw === "do_dont") {
@@ -340,6 +375,11 @@ export function validateLessonWrite(input: LessonWriteInput, current?: ValidLess
         checklist,
         timeline,
         policy,
+        ...(questions.length ? { questions } : {}),
+        ...(objective ? { objective } : {}),
+        ...(Object.keys(meta).length ? { meta } : {}),
+        ...(assessment ? { assessment } : {}),
+        ...(certificate ? { certificate } : {}),
       },
     },
   };

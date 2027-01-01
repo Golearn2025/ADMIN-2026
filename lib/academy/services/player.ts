@@ -1,6 +1,7 @@
+import { evaluateLessonAnswer } from "../assessment";
 import { LOCAL_LEARNER_KEY } from "../content/demo-course";
 import type { PlayerCourseView, PracticeFeedbackView } from "../contracts";
-import { evaluatePractice } from "../assessment";
+
 import { createId, nowIso } from "../ids";
 import { resolveOptionalMedia } from "../media";
 import { getAcademyRepository } from "../repository";
@@ -90,7 +91,7 @@ export function submitPlayerAnswer(courseId: string, lessonId: string, answerId:
   const lesson = snapshot.lessons.find((item) => item.id === lessonId && item.courseVersionId === version.id);
   if (!lesson) throw new AcademyServiceError("Lesson not found.", 404);
   const selected = typeof answerId === "string" ? answerId : null;
-  const feedback = evaluatePractice(lesson.content.practice, selected);
+  const feedback = evaluateLessonAnswer(lesson.content, selected);
   if (!selected || feedback.title === "Choose a reply" || feedback.title === "Choose a listed reply") {
     throw new AcademyServiceError(feedback.body, 400);
   }

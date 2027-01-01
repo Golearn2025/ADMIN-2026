@@ -81,6 +81,11 @@ export function isImplementedLessonTemplate(value: unknown): value is LessonTemp
   return isLessonTemplateId(value) && LESSON_TEMPLATES.some((item) => item.id === value && item.implemented);
 }
 
+/** Templates 10 and 11 are created through content import and managed in the programme workspace. */
+export function isProgrammeTemplate(value: unknown): value is "final_assessment" | "certificate_presentation" {
+  return value === "final_assessment" || value === "certificate_presentation";
+}
+
 export function templateById(id: LessonTemplateId) {
   return LESSON_TEMPLATES.find((item) => item.id === id) ?? null;
 }

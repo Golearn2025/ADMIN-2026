@@ -1,3 +1,5 @@
+import { duplicateContent } from "../programme/storage";
+import { isProgrammeTemplate } from "../templates";
 import type { CourseBuilderView, CourseWriteInput, LessonWriteInput, ModuleWriteInput } from "../contracts";
 import { seedContentForTemplate } from "../content/lesson-seeds";
 import type { CourseRecord, CourseVersionRecord, LessonRecord } from "../domain";
@@ -452,6 +454,7 @@ export function duplicateLesson(courseId: string, lessonId: string, actor: strin
   requireDraftVersion(version);
   const lesson = snapshot.lessons.find((item) => item.id === lessonId && item.courseVersionId === version.id);
   if (!lesson) throw new AcademyServiceError("Lesson not found.", 404);
+    if (isProgrammeTemplate(lesson.template)) throw new AcademyServiceError("A course can have only one of these lessons.", 409);
   const stamp = nowIso();
   const nextId = createId("lesson");
   const sortOrder =
@@ -461,7 +464,7 @@ export function duplicateLesson(courseId: string, lessonId: string, actor: strin
     id: nextId,
     title: `${lesson.title} copy`.slice(0, 120),
     sortOrder,
-    content: cloneLessonContent(lesson),
+    content: duplicateContent(cloneLessonContent(lesson)),
     createdAt: stamp,
     updatedAt: stamp,
   });

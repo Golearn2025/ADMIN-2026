@@ -10,6 +10,7 @@ import type {
   ModuleRecord,
 } from "../domain";
 import type { AcademyDbRow } from "./types";
+import { decodeStoredLesson, encodeStoredLesson } from "../programme/storage";
 import { normaliseLessonContent } from "../validation/lesson";
 import { objectPositionFromFocal, storedMediaUrl } from "../media-library/framing";
 
@@ -135,14 +136,14 @@ export function snapshotFromRows(rows: {
         moduleId: text(row.module_id),
         courseVersionId: text(row.course_version_id),
         title: text(row.title),
-        template: text(row.template, "text") as LessonRecord["template"],
         minutes: num(row.minutes, 1),
         icon: text(row.icon, "shield"),
         mediaId: nullableText(row.media_id),
         ...(framing(row.media_focal_x, row.media_focal_y) ? { mediaObjectPosition: framing(row.media_focal_x, row.media_focal_y) } : {}),
         sortOrder: num(row.sort_order, 1),
-        content: normaliseLessonContent(
-          row.content && typeof row.content === "object" ? (row.content as Partial<LessonRecord["content"]>) : null
+        ...decodeStoredLesson(
+          text(row.template, "text") as LessonRecord["template"],
+          normaliseLessonContent(row.content && typeof row.content === "object" ? (row.content as Partial<LessonRecord["content"]>) : null)
         ),
         createdAt: text(row.created_at),
         updatedAt: text(row.updated_at),
@@ -274,12 +275,12 @@ export function rowsFromSnapshot(snapshot: AcademyStoreSnapshot) {
       module_id: row.moduleId,
       course_version_id: row.courseVersionId,
       title: row.title,
-      template: row.template,
+      template: encodeStoredLesson(row).template,
       minutes: row.minutes,
       icon: row.icon,
       media_id: row.mediaId,
       sort_order: row.sortOrder,
-      content: row.content,
+      content: encodeStoredLesson(row).content,
       created_at: row.createdAt,
       updated_at: row.updatedAt,
     })),

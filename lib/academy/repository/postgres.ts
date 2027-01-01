@@ -1,3 +1,4 @@
+import { encodeStoredLesson } from "../programme/storage";
 import type { PoolClient } from "pg";
 import type {
   AcademyStoreSnapshot,
@@ -478,12 +479,12 @@ async function persistCatalogRows(
           lesson.moduleId,
           lesson.courseVersionId,
           lesson.title,
-          lesson.template,
+          encodeStoredLesson(lesson).template,
           lesson.minutes,
           lesson.icon,
           lesson.mediaId,
           lesson.sortOrder,
-          JSON.stringify(lesson.content),
+          JSON.stringify(encodeStoredLesson(lesson).content),
         ]
       );
     } else if (!sameJson(previous, lesson) && draftVersionIds.has(lesson.courseVersionId)) {
@@ -496,12 +497,12 @@ async function persistCatalogRows(
           lesson.id,
           org,
           lesson.title,
-          lesson.template,
+          encodeStoredLesson(lesson).template,
           lesson.minutes,
           lesson.icon,
           lesson.mediaId,
           lesson.sortOrder,
-          JSON.stringify(lesson.content),
+          JSON.stringify(encodeStoredLesson(lesson).content),
         ]
       );
     }

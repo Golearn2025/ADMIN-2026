@@ -1,3 +1,4 @@
+import { encodeStoredLesson } from "../programme/storage";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type {
@@ -250,13 +251,13 @@ async function persistCatalogRows(
         module_id: lesson.moduleId,
         course_version_id: lesson.courseVersionId,
         title: lesson.title,
-        template: lesson.template,
+        template: encodeStoredLesson(lesson).template,
         minutes: lesson.minutes,
         icon: lesson.icon,
         media_id: lesson.mediaId,
         ...framingColumns("media", lesson.mediaObjectPosition),
         sort_order: lesson.sortOrder,
-        content: lesson.content,
+        content: encodeStoredLesson(lesson).content,
       });
       throwIfError(error, "Academy lesson insert failed.");
     } else if (!sameJson(previous, lesson) && draftVersionIds.has(lesson.courseVersionId)) {
@@ -264,13 +265,13 @@ async function persistCatalogRows(
         .from("academy_lessons")
         .update({
           title: lesson.title,
-          template: lesson.template,
+          template: encodeStoredLesson(lesson).template,
           minutes: lesson.minutes,
           icon: lesson.icon,
           media_id: lesson.mediaId,
           ...framingColumns("media", lesson.mediaObjectPosition, previous.mediaObjectPosition),
           sort_order: lesson.sortOrder,
-          content: lesson.content,
+          content: encodeStoredLesson(lesson).content,
           updated_at: new Date().toISOString(),
         })
         .eq("id", lesson.id)
@@ -511,4 +512,72 @@ export async function createHostedDraftCourse(
     throw new Error("Academy atomic draft course creation returned no course.");
   }
   return result.course_id;
+}
+
+/**
+ * Writes an import in module-sized batches. Each batch is one statement, but the whole
+ * import is not atomic. Deterministic lesson IDs make a concurrent duplicate fail on the
+ * primary key, and updates apply only if the row is unchanged since it was read.
+ */
+export async function persistHostedImport(
+  ctx: AcademyCommandContext,
+  before: AcademyStoreSnapshot,
+  after: AcademyStoreSnapshot,
+  versionId: string
+) {
+  assertContext(ctx);
+  const client = getHostedClient();
+  const org = ctx.organizationId;
+  const version = after.versions.find((item) => item.id === versionId);
+  if (!version || version.status !== "draft") throw new Error("Only draft versions accept imports.");
+
+  const knownModules = new Map(before.modules.map((item) => [item.id, item]));
+  const knownLessons = new Map(before.lessons.map((item) => [item.id, item]));
+  for (const courseModule of after.modules.filter((item) => item.courseVersionId === versionId)) {
+    const previous = knownModules.get(courseModule.id);
+    if (!previous) {
+      const { error } = await client.from("academy_modules").insert({
+        id: courseModule.id, organization_id: org, course_version_id: versionId,
+        title: courseModule.title, summary: courseModule.summary, sort_order: courseModule.sortOrder,
+      });
+      throwIfError(error, "Academy module insert failed.");
+    } else if (previous.summary !== courseModule.summary) {
+      const { error } = await client.from("academy_modules").update({ summary: courseModule.summary })
+        .eq("id", courseModule.id).eq("organization_id", org).eq("summary", previous.summary);
+      throwIfError(error, "Academy module update failed.");
+    }
+    const lessons = after.lessons.filter((item) => item.moduleId === courseModule.id);
+    const added = lessons.filter((item) => !knownLessons.has(item.id));
+    if (added.length) {
+      const { error } = await client.from("academy_lessons").insert(added.map((lesson) => ({
+        id: lesson.id, organization_id: org, module_id: lesson.moduleId, course_version_id: versionId,
+        title: lesson.title, minutes: lesson.minutes, icon: lesson.icon, media_id: lesson.mediaId,
+        ...framingColumns("media", lesson.mediaObjectPosition),
+        sort_order: lesson.sortOrder, ...encodeStoredLesson(lesson),
+      })));
+      throwIfError(error, "Academy lesson insert failed.");
+    }
+    for (const lesson of lessons) {
+      const old = knownLessons.get(lesson.id);
+      if (!old || sameJson(old, lesson)) continue;
+      const { data, error } = await client.from("academy_lessons").update({
+        title: lesson.title, minutes: lesson.minutes, icon: lesson.icon, media_id: lesson.mediaId,
+        ...framingColumns("media", lesson.mediaObjectPosition, old.mediaObjectPosition),
+        ...encodeStoredLesson(lesson), updated_at: new Date().toISOString(),
+      }).eq("id", lesson.id).eq("organization_id", org).eq("updated_at", old.updatedAt).select("id");
+      throwIfError(error, "Academy lesson update failed.");
+      if (!data?.length) throw new Error("A lesson changed while saving.");
+    }
+  }
+  const oldVersion = before.versions.find((item) => item.id === versionId);
+  if (oldVersion && oldVersion.estimatedDurationMinutes !== version.estimatedDurationMinutes) {
+    const { error } = await client.from("academy_course_versions")
+      .update({ estimated_duration_minutes: version.estimatedDurationMinutes, updated_at: new Date().toISOString() })
+      .eq("id", versionId).eq("organization_id", org).eq("status", "draft");
+    throwIfError(error, "Academy course duration update failed.");
+  }
+  const knownAudit = new Set(before.audit.map((item) => item.id));
+  for (const event of after.audit) {
+    if (!knownAudit.has(event.id) && isUuid(event.objectId)) await insertAudit(client, ctx, event);
+  }
 }

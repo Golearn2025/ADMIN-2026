@@ -5,6 +5,7 @@
 
 import type { CourseAudience, CourseLanguage, CourseStatus, CourseVersionStatus, LessonProgressStatus } from "./statuses";
 import type { LessonTemplateId } from "./templates";
+import type { LessonMeta } from "./programme/types";
 import type {
   ChecklistItem,
   ConversationTurn,
@@ -78,6 +79,7 @@ export type LessonSummaryView = {
   sortOrder: number;
   hasMedia: boolean;
   hasPractice: boolean;
+  contentId?: string;
 };
 
 export type LessonBuilderView = {
@@ -98,6 +100,9 @@ export type LessonBuilderView = {
       checklist: { items: ChecklistItem[] } | null;
       timeline: { steps: TimelineStep[] } | null;
       policy: { rules: PolicyRule[]; closing: string | null } | null;
+      questions?: PracticeDefinition[];
+      objective?: string;
+      meta?: LessonMeta;
     };
     courseId: string;
     courseTitle: string;
@@ -141,6 +146,8 @@ export type PlayerLessonView = {
   policy: { rules: PolicyRule[]; closing: string | null } | null;
   media: MediaView | null;
   practice: PlayerPracticeView | null;
+  questions?: PlayerPracticeView[];
+  objective?: string;
   progress: CourseProgressView;
 };
 
@@ -221,6 +228,12 @@ export type LessonWriteInput = {
   checklist?: unknown;
   timeline?: unknown;
   policy?: unknown;
+  questions?: unknown;
+  objective?: unknown;
+  /** Only the suggested replacement text is editable here. */
+  photoSuggestion?: unknown;
+  /** Client-side draft validation only. The server ignores it. */
+  meta?: unknown;
 };
 
 export type ModuleWriteInput = {

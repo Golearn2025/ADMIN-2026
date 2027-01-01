@@ -12,7 +12,8 @@ import type {
 } from "../domain";
 import { resolveOptionalMedia } from "../media";
 import { calculateCourseProgress } from "../progress";
-import { toPlayerPractice } from "../assessment";
+import { playerExtras, toPlayerPractice } from "../assessment";
+import { lessonMedia } from "../programme/photos";
 import { normaliseLessonContent } from "../validation/lesson";
 import type { FieldError } from "../validation/shared";
 
@@ -85,6 +86,7 @@ export function toLessonSummary(lesson: LessonRecord): LessonSummaryView {
     sortOrder: lesson.sortOrder,
     hasMedia: Boolean(lesson.mediaId),
     hasPractice: Boolean(lesson.content.practice),
+    ...(lesson.content.meta?.contentId ? { contentId: lesson.content.meta.contentId } : {}),
   };
 }
 
@@ -128,7 +130,8 @@ export function toPlayerLesson(
     checklist: content.checklist,
     timeline: content.timeline,
     policy: content.policy,
-    media: resolveOptionalMedia(lesson.mediaId, snapshot.media, lesson.mediaObjectPosition),
+    media: lessonMedia(resolveOptionalMedia(lesson.mediaId, snapshot.media, lesson.mediaObjectPosition), content),
+    ...playerExtras(content),
     practice: toPlayerPractice(content.practice),
     progress: enrolmentProgress(snapshot, enrolmentId, lesson.courseVersionId),
   };

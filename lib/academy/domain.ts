@@ -10,6 +10,7 @@ import type {
   MediaKind,
 } from "./statuses";
 import type { LessonTemplateId } from "./templates";
+import type { AssessmentProgramme, CertificateSettings, LessonMeta } from "./programme/types";
 
 export type AcademyId = string;
 
@@ -37,6 +38,8 @@ export type InstructionBlock = {
 export type AnswerOptionDefinition = {
   id: AcademyId;
   label: string;
+  /** Explanation shown when this incorrect answer is chosen. */
+  feedback?: string;
 };
 
 export type PracticeDefinition = {
@@ -108,6 +111,13 @@ export type LessonContent = {
     rules: PolicyRule[];
     closing: string | null;
   } | null;
+  /** Further questions after `practice`, used by multi-question knowledge checks. */
+  questions?: PracticeDefinition[];
+  objective?: string;
+  meta?: LessonMeta;
+  /** Question bank and exam rules. Stored on the final assessment lesson only. */
+  assessment?: AssessmentProgramme;
+  certificate?: CertificateSettings;
 };
 
 export type CourseRecord = {

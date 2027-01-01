@@ -1,3 +1,6 @@
+import { duplicateContent } from "../programme/storage";
+import { isProgrammeTemplate } from "../templates";
+import { evaluateLessonAnswer } from "../assessment";
 import type { CourseBuilderView, CourseWriteInput, LessonBuilderView, LessonWriteInput, ModuleWriteInput, OverviewView, PlayerCourseView, PracticeFeedbackView } from "../contracts";
 import { seedContentForTemplate } from "../content/lesson-seeds";
 import type { AcademyStoreSnapshot, CourseRecord, CourseVersionRecord, EnrolmentRecord, LearnerRecord, LessonRecord } from "../domain";
@@ -14,7 +17,7 @@ import { isImplementedLessonTemplate, LESSON_TEMPLATES } from "../templates";
 import { validateCourseWrite, validateModuleWrite, validateReorder } from "../validation/course";
 import { emptyLessonContent, normaliseLessonContent, validateLessonWrite } from "../validation/lesson";
 import { asTrimmedString } from "../validation/shared";
-import { evaluatePractice } from "../assessment";
+
 import {
   AcademyServiceError,
   appendAudit,
@@ -560,6 +563,7 @@ export async function dbDuplicateLesson(organizationId: string, actorUserId: str
     requireDraftVersion(version);
     const lesson = snapshot.lessons.find((item) => item.id === lessonId && item.courseVersionId === version.id);
     if (!lesson) throw new AcademyServiceError("Lesson not found.", 404);
+    if (isProgrammeTemplate(lesson.template)) throw new AcademyServiceError("A course can have only one of these lessons.", 409);
     const stamp = nowIso();
     nextId = createUuid();
     const sortOrder =
@@ -570,7 +574,7 @@ export async function dbDuplicateLesson(organizationId: string, actorUserId: str
       id: nextId,
       title: `${lesson.title} copy`.slice(0, 120),
       sortOrder,
-      content: cloneLessonContent(lesson),
+      content: duplicateContent(cloneLessonContent(lesson)),
       createdAt: stamp,
       updatedAt: stamp,
     });
@@ -1197,7 +1201,7 @@ export async function dbEvaluatePreviewAnswerForCourse(
 
 export function dbEvaluatePreviewAnswer(lesson: LessonRecord, answerId: unknown): PracticeFeedbackView {
   const selected = typeof answerId === "string" ? answerId : null;
-  const feedback = evaluatePractice(lesson.content.practice, selected);
+  const feedback = evaluateLessonAnswer(lesson.content, selected);
   if (!selected || feedback.title === "Choose a reply" || feedback.title === "Choose a listed reply") {
     throw new AcademyServiceError(feedback.body, 400);
   }

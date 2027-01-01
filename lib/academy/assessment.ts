@@ -1,5 +1,5 @@
 import type { PracticeFeedbackView } from "./contracts";
-import type { PracticeDefinition } from "./domain";
+import type { LessonContent, PracticeDefinition } from "./domain";
 
 export function evaluatePractice(
   practice: PracticeDefinition | null,
@@ -41,7 +41,7 @@ export function evaluatePractice(
   return {
     correct: false,
     title: practice.feedbackReviewTitle,
-    body: practice.feedbackReviewBody,
+    body: practice.answers.find((answer) => answer.id === answerId)?.feedback || practice.feedbackReviewBody,
     approvedReply: practice.approvedReply,
   };
 }
@@ -55,5 +55,22 @@ export function toPlayerPractice(practice: PracticeDefinition | null) {
     quote: practice.quote,
     prompt: practice.prompt,
     answers: practice.answers.map((answer) => ({ id: answer.id, label: answer.label })),
+  };
+}
+
+/** Finds the question an answer belongs to. Answer IDs are unique across a multi-question lesson. */
+export function practiceForAnswer(content: Pick<LessonContent, "practice" | "questions">, answerId: string | null) {
+  const extra = (content.questions ?? []).find((item) => item.answers.some((answer) => answer.id === answerId));
+  return extra ?? content.practice;
+}
+
+export function evaluateLessonAnswer(content: Pick<LessonContent, "practice" | "questions">, answerId: string | null) {
+  return evaluatePractice(practiceForAnswer(content, answerId), answerId);
+}
+
+export function playerExtras(content: Pick<LessonContent, "questions" | "objective">) {
+  return {
+    ...(content.questions?.length ? { questions: content.questions.map((item) => toPlayerPractice(item)!) } : {}),
+    ...(content.objective ? { objective: content.objective } : {}),
   };
 }
