@@ -960,7 +960,7 @@ BEGIN
   VALUES (
     CASE WHEN upper(p_status) = 'COMPLETED' THEN 'booking_completed' ELSE 'booking_status_updated' END,
     'booking_leg',
-    p_leg_id::text,
+    p_leg_id,
     jsonb_build_object(
       'driver_id', driver_id,
       'vehicle_id', vehicle_id,
@@ -1359,7 +1359,7 @@ BEGIN
   VALUES (
     'job_eligibility_incident',
     'booking_leg',
-    p_leg_id::text,
+    p_leg_id,
     jsonb_build_object(
       'driver_id', p_driver_id,
       'vehicle_id', p_vehicle_id,

@@ -326,6 +326,13 @@ test("RC SQL is local only and includes rollback", () => {
   assert.match(rollback, /Driver eligibility can only be read for the authenticated driver/);
   assert.match(rollback, /booking_leg_status_transition_allowed/);
   assert.match(rollback, /PERFORM 1\s+FROM booking_legs\s+WHERE id = p_leg_id\s+FOR UPDATE;/);
+  assert.doesNotMatch(sql, /p_leg_id::text/);
+  assert.doesNotMatch(sql, /booking_leg_id::text/);
+  assert.doesNotMatch(sql, /current_user IN \('postgres', 'service_role'\)/);
+  assert.match(sql, /jwt_role = 'service_role'/);
+  assert.match(sql, /staff_id := auth\.uid\(\)/);
+  assert.doesNotMatch(rollback, /p_leg_id::text/);
+  assert.doesNotMatch(rollback, /booking_leg_id::text/);
 });
 
 test("vehicle year outside policy stays legally compliant and commercially blocked", () => {

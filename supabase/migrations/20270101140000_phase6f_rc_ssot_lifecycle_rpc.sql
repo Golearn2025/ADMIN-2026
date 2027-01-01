@@ -1026,7 +1026,7 @@ BEGIN
   VALUES (
     'job_eligibility_incident',
     'booking_leg',
-    p_leg_id::text,
+    p_leg_id,
     jsonb_build_object(
       'driver_id', p_driver_id,
       'vehicle_id', p_vehicle_id,
@@ -1429,7 +1429,7 @@ BEGIN
   VALUES (
     CASE WHEN upper(p_status) = 'COMPLETED' THEN 'booking_completed' ELSE 'booking_status_updated' END,
     'booking_leg',
-    p_leg_id::text,
+    p_leg_id,
     jsonb_build_object(
       'driver_id', driver_id,
       'vehicle_id', vehicle_id,
@@ -1475,39 +1475,35 @@ BEGIN
   IF p_organization_id IS NULL THEN
     RETURN false;
   END IF;
-
-  IF jwt_role = 'service_role' OR current_user IN ('postgres', 'service_role') THEN
-    staff_id := coalesce(p_staff_user_id, auth.uid());
-    IF staff_id IS NULL THEN
-      RETURN false;
-    END IF;
-    IF to_regclass('public.organization_members') IS NULL THEN
-      RETURN true;
-    END IF;
-    RETURN EXISTS (
-      SELECT 1
-      FROM public.organization_members m
-      WHERE m.user_id = staff_id
-        AND m.organization_id = p_organization_id
-        AND m.role IN ('root', 'owner', 'admin')
-    ) OR EXISTS (
-      SELECT 1
-      FROM public.organization_members m
-      WHERE m.user_id = staff_id
-        AND m.role = 'root'
-    );
-  END IF;
-
-  IF jwt_role IS DISTINCT FROM 'authenticated' OR auth.uid() IS NULL THEN
-    RETURN false;
-  END IF;
   IF to_regclass('public.organization_members') IS NULL THEN
     RETURN false;
   END IF;
+
+  -- Authenticated callers are identified only by auth.uid().
+  -- p_staff_user_id is ignored as identity and cannot impersonate another member.
+  IF jwt_role = 'authenticated' THEN
+    staff_id := auth.uid();
+    IF staff_id IS NULL THEN
+      RETURN false;
+    END IF;
+    IF p_staff_user_id IS NOT NULL AND p_staff_user_id IS DISTINCT FROM staff_id THEN
+      RETURN false;
+    END IF;
+  ELSIF jwt_role = 'service_role' THEN
+    -- Trusted backend path: service_role JWT plus an explicit administrator id.
+    -- current_user is the SECURITY DEFINER owner and is never used as identity.
+    staff_id := p_staff_user_id;
+    IF staff_id IS NULL THEN
+      RETURN false;
+    END IF;
+  ELSE
+    RETURN false;
+  END IF;
+
   RETURN EXISTS (
     SELECT 1
     FROM public.organization_members m
-    WHERE m.user_id = auth.uid()
+    WHERE m.user_id = staff_id
       AND m.role IN ('root', 'owner', 'admin')
       AND (m.organization_id = p_organization_id OR m.role = 'root')
   );
@@ -1546,7 +1542,8 @@ BEGIN
 
   staff_id := CASE
     WHEN jwt_role = 'authenticated' THEN auth.uid()
-    ELSE coalesce(p_staff_user_id, auth.uid())
+    WHEN jwt_role = 'service_role' THEN p_staff_user_id
+    ELSE NULL
   END;
   IF staff_id IS NULL THEN
     RETURN jsonb_build_object('ok', false, 'error', 'Staff authorization is required');
@@ -1605,7 +1602,7 @@ BEGIN
   VALUES (
     'job_eligibility_incident_resolved',
     'booking_leg',
-    incident_row.booking_leg_id::text,
+    incident_row.booking_leg_id,
     staff_id,
     jsonb_build_object(
       'incident_id', p_incident_id,

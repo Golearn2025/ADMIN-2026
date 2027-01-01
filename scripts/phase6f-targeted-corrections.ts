@@ -45,14 +45,71 @@ function otherOrgId() {
 function setupFixtures() {
   const otherOrg = otherOrgId();
   psql(`
+    CREATE SCHEMA IF NOT EXISTS auth;
+    CREATE TABLE IF NOT EXISTS auth.users (
+      id uuid PRIMARY KEY
+    );
+    INSERT INTO auth.users (id)
+    VALUES
+      ('${STAFF_USER}'),
+      ('${OTHER_STAFF}'),
+      ('${READY_AUTH}')
+    ON CONFLICT (id) DO NOTHING;
+
     CREATE TABLE IF NOT EXISTS public.organization_members (
       id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-      organization_id uuid NOT NULL,
-      user_id uuid NOT NULL,
+      organization_id uuid NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
+      user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
       role text NOT NULL,
       created_at timestamptz DEFAULT now(),
-      updated_at timestamptz DEFAULT now()
+      updated_at timestamptz NOT NULL DEFAULT now(),
+      CONSTRAINT organization_members_organization_id_user_id_key UNIQUE (organization_id, user_id),
+      CONSTRAINT organization_members_role_check CHECK (
+        role = ANY (ARRAY['root'::text, 'owner'::text, 'admin'::text, 'dispatcher'::text, 'operator'::text, 'kiosk'::text, 'corp_admin'::text, 'corp_booker'::text, 'corp_finance'::text, 'corp_traveler'::text])
+      )
     );
+    ALTER TABLE public.organization_members
+      ALTER COLUMN updated_at SET DEFAULT now();
+    UPDATE public.organization_members SET updated_at = coalesce(updated_at, now()) WHERE updated_at IS NULL;
+    ALTER TABLE public.organization_members
+      ALTER COLUMN updated_at SET NOT NULL;
+    DO $$
+    BEGIN
+      IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint WHERE conname = 'organization_members_organization_id_fkey'
+      ) THEN
+        ALTER TABLE public.organization_members
+          ADD CONSTRAINT organization_members_organization_id_fkey
+          FOREIGN KEY (organization_id) REFERENCES public.organizations(id) ON DELETE CASCADE;
+      END IF;
+      IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint WHERE conname = 'organization_members_user_id_fkey'
+      ) THEN
+        ALTER TABLE public.organization_members
+          ADD CONSTRAINT organization_members_user_id_fkey
+          FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+      END IF;
+      IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint WHERE conname = 'organization_members_organization_id_user_id_key'
+      ) THEN
+        ALTER TABLE public.organization_members
+          ADD CONSTRAINT organization_members_organization_id_user_id_key UNIQUE (organization_id, user_id);
+      END IF;
+      IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint WHERE conname = 'organization_members_role_check'
+      ) THEN
+        ALTER TABLE public.organization_members
+          ADD CONSTRAINT organization_members_role_check CHECK (
+            role = ANY (ARRAY['root'::text, 'owner'::text, 'admin'::text, 'dispatcher'::text, 'operator'::text, 'kiosk'::text, 'corp_admin'::text, 'corp_booker'::text, 'corp_finance'::text, 'corp_traveler'::text])
+          );
+      END IF;
+    END
+    $$;
+    CREATE INDEX IF NOT EXISTS idx_organization_members_organization_id
+      ON public.organization_members (organization_id);
+    CREATE INDEX IF NOT EXISTS ix_org_members_user
+      ON public.organization_members (user_id);
+
     DELETE FROM public.organization_members WHERE user_id IN ('${STAFF_USER}', '${OTHER_STAFF}');
     INSERT INTO public.organization_members (organization_id, user_id, role)
     VALUES
@@ -108,8 +165,31 @@ function asDriver(sql: string) {
 function asService(sql: string) {
   return lastLine(
     psql(`
+      SELECT set_config('request.jwt.claim.sub', '', true);
       SELECT set_config('request.jwt.claim.role', 'service_role', true);
       SELECT set_config('request.jwt.claims', '{"role":"service_role"}', true);
+      ${sql}
+    `)
+  );
+}
+
+function asStaff(sql: string, staffUserId = STAFF_USER) {
+  return lastLine(
+    psql(`
+      SELECT set_config('request.jwt.claim.sub', '${staffUserId}', true);
+      SELECT set_config('request.jwt.claim.role', 'authenticated', true);
+      SELECT set_config('request.jwt.claims', '{"sub":"${staffUserId}","role":"authenticated"}', true);
+      ${sql}
+    `)
+  );
+}
+
+function asPostgresNoJwt(sql: string) {
+  return lastLine(
+    psql(`
+      SELECT set_config('request.jwt.claim.sub', '', true);
+      SELECT set_config('request.jwt.claim.role', '', true);
+      SELECT set_config('request.jwt.claims', '', true);
       ${sql}
     `)
   );
@@ -118,7 +198,7 @@ function asService(sql: string) {
 function cleanup() {
   psql(`
     DELETE FROM public.audit_logs
-      WHERE entity_id LIKE 'c6f%'
+      WHERE entity_id::text LIKE 'c6f%'
          OR new_value ->> 'incident_id' LIKE 'f6f%';
     DELETE FROM public.job_eligibility_incidents WHERE id::text LIKE 'f6f%' OR booking_leg_id::text LIKE 'c6f%';
     DELETE FROM public.booking_legs WHERE id::text LIKE 'c6f%';
@@ -287,6 +367,64 @@ async function main() {
   const catalogue = asService(`SELECT public.driver_job_eligibility('${READY_DRIVER}'::uuid, '${READY_VEHICLE}'::uuid, NULL) ->> 'ok';`);
   record("catalogue match without leg_id can still be Ready", catalogue === "true", catalogue);
 
+  const lifecycleLeg = "c6f77777-7777-4777-8777-777777777777";
+  insertPendingLeg(lifecycleLeg, "b6f77777-7777-4777-8777-777777777777", "test-model", "saloon", 28);
+  asDriver(`SELECT public.driver_accept_job('${lifecycleLeg}'::uuid, '${READY_DRIVER}'::uuid);`);
+  const statusUpdate = asDriver(`SELECT public.driver_update_job_status('${lifecycleLeg}'::uuid, 'EN_ROUTE');`);
+  const statusAudit = psql(`
+    SELECT pg_typeof(entity_id)::text || '|' || entity_id::text || '|' || action
+    FROM audit_logs
+    WHERE entity_id = '${lifecycleLeg}'::uuid AND action = 'booking_status_updated'
+    ORDER BY created_at DESC
+    LIMIT 1;
+  `);
+  record(
+    "booking status update writes a native UUID audit row",
+    statusUpdate.includes('"success": true') && statusAudit.startsWith("uuid|") && statusAudit.includes(lifecycleLeg),
+    `${statusUpdate} / ${statusAudit}`
+  );
+
+  asDriver(`SELECT public.driver_update_job_status('${lifecycleLeg}'::uuid, 'ARRIVED');`);
+  asDriver(`SELECT public.driver_update_job_status('${lifecycleLeg}'::uuid, 'ONBOARD');`);
+  const completed = asDriver(`SELECT public.driver_update_job_status('${lifecycleLeg}'::uuid, 'COMPLETED');`);
+  const completedAudit = psql(`
+    SELECT pg_typeof(entity_id)::text || '|' || count(*)::text
+    FROM audit_logs
+    WHERE entity_id = '${lifecycleLeg}'::uuid AND action = 'booking_completed'
+    GROUP BY pg_typeof(entity_id);
+  `);
+  record(
+    "completed status writes a native UUID audit row",
+    completed.includes('"success": true') && completedAudit === "uuid|1",
+    `${completed} / ${completedAudit}`
+  );
+
+  const incidentCreateLeg = "c6f88888-8888-4888-8888-888888888888";
+  insertPendingLeg(incidentCreateLeg, "b6f88888-8888-4888-8888-888888888888", "test-model", "saloon", 32);
+  asService(`
+    SELECT public.record_job_eligibility_incident(
+      '${incidentCreateLeg}'::uuid,
+      '${READY_DRIVER}'::uuid,
+      '${READY_VEHICLE}'::uuid,
+      'EN_ROUTE',
+      'pre_pickup',
+      '{"ok":false,"reasons":[{"code":"TEST"}]}'::jsonb
+    );
+  `);
+  const createdIncident = psql(`SELECT count(*) FROM job_eligibility_incidents WHERE booking_leg_id = '${incidentCreateLeg}' AND resolved_at IS NULL;`);
+  const createdAudit = psql(`
+    SELECT pg_typeof(entity_id)::text || '|' || entity_id::text
+    FROM audit_logs
+    WHERE entity_id = '${incidentCreateLeg}'::uuid AND action = 'job_eligibility_incident'
+    LIMIT 1;
+  `);
+  record(
+    "incident creation writes a native UUID audit row",
+    createdIncident === "1" && createdAudit === `uuid|${incidentCreateLeg}`,
+    `${createdIncident} / ${createdAudit}`
+  );
+  closeLeg(incidentCreateLeg);
+
   const incidentId = "f6f11111-1111-4111-8111-111111111111";
   psql(`
     INSERT INTO public.job_eligibility_incidents (
@@ -300,6 +438,39 @@ async function main() {
     `SELECT public.resolve_job_eligibility_incident('${incidentId}'::uuid, 'driver retry', '${ORG}'::uuid, '${READY_AUTH}'::uuid, 'Driver');`
   );
   record("authenticated driver cannot resolve incidents", driverDenied.includes("Staff authorization is required"), driverDenied);
+
+  const missingStaff = asService(
+    `SELECT public.resolve_job_eligibility_incident('${incidentId}'::uuid, 'missing staff', '${ORG}'::uuid, NULL, 'Staff');`
+  );
+  record("missing staff id fails closed", missingStaff.includes("Staff authorization is required"), missingStaff);
+
+  const postgresIdentity = asPostgresNoJwt(
+    `SELECT public.resolve_job_eligibility_incident('${incidentId}'::uuid, 'postgres identity', '${ORG}'::uuid, '${STAFF_USER}'::uuid, 'Staff');`
+  );
+  const currentUserName = psql("SELECT current_user;");
+  record(
+    "current_user is not used as staff identity",
+    currentUserName === "postgres" && postgresIdentity.includes("Staff authorization is required"),
+    `${currentUserName} / ${postgresIdentity}`
+  );
+
+  const staffAuthIncident = "f6f33333-3333-4333-8333-333333333333";
+  psql(`
+    INSERT INTO public.job_eligibility_incidents (
+      id, booking_leg_id, driver_id, vehicle_id, attempted_status, trip_phase, organization_id, status, incident_reason
+    ) VALUES (
+      '${staffAuthIncident}', '${lifecycleLeg}', '${READY_DRIVER}', '${READY_VEHICLE}', 'EN_ROUTE', 'staff_auth', '${ORG}', 'open', 'TEST'
+    );
+  `);
+  const authenticatedStaff = asStaff(
+    `SELECT public.resolve_job_eligibility_incident('${staffAuthIncident}'::uuid, 'staff jwt', '${ORG}'::uuid, '${STAFF_USER}'::uuid, 'Staff');`
+  );
+  const staffResolvedBy = psql(`SELECT resolved_by FROM job_eligibility_incidents WHERE id = '${staffAuthIncident}';`);
+  record(
+    "authenticated staff via auth.uid() can resolve",
+    authenticatedStaff.includes('"ok": true') && staffResolvedBy === STAFF_USER,
+    `${authenticatedStaff} / ${staffResolvedBy}`
+  );
 
   const wrongOrg = asService(
     `SELECT public.resolve_job_eligibility_incident('${incidentId}'::uuid, 'wrong org', '${otherOrg}'::uuid, '${OTHER_STAFF}'::uuid, 'Other');`
