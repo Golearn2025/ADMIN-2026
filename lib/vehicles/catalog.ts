@@ -41,6 +41,15 @@ export const VEHICLE_MODEL_LABELS: Record<string, string> = Object.fromEntries(
   VEHICLE_MODELS.map((model) => [model.id, model.label])
 );
 
+export function vehicleMatchesCommercialCatalogue(input: {
+  modelId?: string | null;
+  categoryId?: string | null;
+}): boolean {
+  if (!input.modelId || !input.categoryId) return false;
+  const model = VEHICLE_MODELS.find((item) => item.id === input.modelId);
+  return Boolean(model && model.category_id === input.categoryId);
+}
+
 export const VEHICLE_MODELS_BY_CATEGORY: Record<string, { id: string; label: string }[]> =
   VEHICLE_CATEGORIES.reduce(
     (acc, category) => {

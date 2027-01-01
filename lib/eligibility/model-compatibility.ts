@@ -1,4 +1,8 @@
+import { vehicleMatchesCommercialCatalogue } from "@/lib/vehicles/catalog";
+
 const COMPATIBLE_MODEL_GROUPS = [["bmw-7-series", "bmw-i7"]] as const;
+
+export { vehicleMatchesCommercialCatalogue };
 
 export function modelsAreCompatible(requestedModelId: string | null | undefined, vehicleModelId: string | null | undefined): boolean {
   if (!requestedModelId) return true;
@@ -15,6 +19,9 @@ export function vehicleMatchesBooking(input: {
   vehicleModelId?: string | null;
   vehicleCategoryId?: string | null;
 }): boolean {
+  if (!vehicleMatchesCommercialCatalogue({ modelId: input.vehicleModelId, categoryId: input.vehicleCategoryId })) {
+    return false;
+  }
   if (input.requestedModelId) return modelsAreCompatible(input.requestedModelId, input.vehicleModelId);
   if (input.requestedCategoryId) return input.vehicleCategoryId === input.requestedCategoryId;
   return true;

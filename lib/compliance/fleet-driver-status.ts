@@ -1,6 +1,8 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { londonToday } from "@/lib/compliance/mot-due";
 import { isAcceptedVehicleYear } from "@/lib/vehicles/year-policy";
+import { vehicleMatchesCommercialCatalogue } from "@/lib/vehicles/catalog";
+import { hasValidProfilePhotoFile } from "@/lib/eligibility/compliance-layers";
 import { evaluateOperationalCompliance, type OperationalDocument } from "@/lib/compliance/operational-engine";
 import { evaluateAutoApproval, type AutoApprovalContext } from "@/lib/document-intelligence/auto-approval-evaluator";
 import { looksUnreadable, normalizeDateValue, normaliseComparable } from "@/lib/document-intelligence/normalize";
@@ -753,7 +755,8 @@ async function computeFleetDriverStatuses(scopeDriverId?: string): Promise<Drive
       dateOfBirth: text(profile?.date_of_birth) || text(extra?.date_of_birth),
       address: text(profile?.address) || text(extra?.home_address),
       postcode: text(profile?.postcode),
-      profilePhotoApproved: String(driver.profile_photo_status || "") === "approved",
+      profilePhotoApproved:
+        String(driver.profile_photo_status || "") === "approved" && hasValidProfilePhotoFile(text(driver.profile_photo_url)),
       assessmentAccepted: submitted.has(driverId),
       documents: docsForDriver.map((row) => asDoc(row, layers)),
       vehicles: driverVehicles.map((vehicle) => ({
@@ -975,6 +978,18 @@ async function computeFleetDriverStatuses(scopeDriverId?: string): Promise<Drive
         message: "Photographs are pending administrator approval.",
       });
     }
+    if (
+      vehicle &&
+      !vehicleMatchesCommercialCatalogue({
+        modelId: text(vehicle.model_id),
+        categoryId: text(vehicle.category_id),
+      })
+    ) {
+      restrictionPairs.push({
+        code: "VEHICLE_MODEL_MISMATCH",
+        message: "Vehicle model or category is not in the approved commercial catalogue.",
+      });
+    }
     for (const reason of evaluated.reasons) {
       if (reason.scope === "activation") restrictionPairs.push({ code: reason.code, message: reason.message });
     }
@@ -1075,7 +1090,10 @@ async function computeFleetDriverStatuses(scopeDriverId?: string): Promise<Drive
     ];
     const legalReview = legalStatusReasons.some((reason) => isLegalReviewReason(reason.code));
     const pendingReview = pendingMandatory.length > 0 || classificationReview || legalReview;
-    const commercialReview = pendingPhotos.length > 0 || missingPhotoSlots.length > 0 || String(driver.profile_photo_status || "") !== "approved";
+    const profilePhotoFileValid = hasValidProfilePhotoFile(text(driver.profile_photo_url));
+    const profilePhotoApproved =
+      String(driver.profile_photo_status || "") === "approved" && profilePhotoFileValid;
+    const commercialReview = pendingPhotos.length > 0 || missingPhotoSlots.length > 0 || !profilePhotoApproved;
     const remainingActions =
       remainingAdminItems + remainingDriverItems + remainingPhotoItems + remainingOfficialItems;
     const mot = vehicle ? motByVehicle.get(String(vehicle.id)) : undefined;
@@ -1100,14 +1118,21 @@ async function computeFleetDriverStatuses(scopeDriverId?: string): Promise<Drive
       const extraction = String(fieldsOf(layers.get(String(doc.id))?.ocr_extracted)._extraction_status || "").toUpperCase();
       return extraction === "FAILED" || extraction === "ERROR" || extraction === "OCR_FAILED";
     });
-    const photographsReady =
-      String(driver.profile_photo_status || "") === "approved" && photosApproved && driverVehicles.length > 0;
+    const photographsReady = profilePhotoApproved && photosApproved && driverVehicles.length > 0;
     const vehicleYearAccepted =
-      vehicle?.year == null ? driverVehicles.length === 0 : isAcceptedVehicleYear(Number(vehicle.year), new Date(`${today}T12:00:00Z`));
+      vehicle?.year != null && isAcceptedVehicleYear(Number(vehicle.year), new Date(`${today}T12:00:00Z`));
+    const catalogueAccepted = vehicle
+      ? vehicleMatchesCommercialCatalogue({
+          modelId: text(vehicle.model_id),
+          categoryId: text(vehicle.category_id),
+        })
+      : driverVehicles.length === 0;
     const commercialReady = commercialStandardsReady({
       photographsReady,
-      profilePhotoApproved: String(driver.profile_photo_status || "") === "approved",
+      profilePhotoApproved,
+      profilePhotoFileValid,
       vehicleYearAccepted,
+      bookingVehicleAccepted: catalogueAccepted,
     });
     const unified = decideUnifiedEligibility({
       accountStatus: getDriverAccountStatus({

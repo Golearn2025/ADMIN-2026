@@ -135,4 +135,13 @@ test("BMW 7 Series bookings accept BMW i7 and reject Mercedes S-Class", () => {
     }),
     true
   );
+  assert.equal(
+    vehicleMatchesBooking({
+      requestedModelId: null,
+      requestedCategoryId: null,
+      vehicleModelId: "not-in-catalogue",
+      vehicleCategoryId: "luxury",
+    }),
+    false
+  );
 });

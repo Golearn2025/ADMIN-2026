@@ -4,7 +4,8 @@ import test from "node:test";
 import { decideUnifiedEligibility } from "@/lib/eligibility/unified-decision";
 import { evaluateOperationalCompliance, type OperationalDriverInput } from "@/lib/compliance/operational-engine";
 import { resolveMotOperatorDue } from "@/lib/compliance/mot-due";
-import { decideLegalComplianceStatus, motReviewStatusLabel } from "@/lib/eligibility/compliance-layers";
+import { commercialStandardsReady, decideLegalComplianceStatus, hasValidProfilePhotoFile, motReviewStatusLabel } from "@/lib/eligibility/compliance-layers";
+import { vehicleMatchesBooking, vehicleMatchesCommercialCatalogue } from "@/lib/eligibility/model-compatibility";
 import { normalizeLicenceAuthority } from "@/lib/document-intelligence/authority";
 import { decideBookingEligibilitySafety, isLegalJobBlocker } from "@/lib/eligibility/booking-lifecycle";
 import { driverCanQueryEligibility, resolveAcceptingDriverId } from "@/lib/eligibility/rpc-identity";
@@ -287,6 +288,7 @@ test("Driver App compatibility keeps the two-argument accept signature", () => {
   assert.match(sql, /CREATE OR REPLACE FUNCTION public.driver_accept_job\(p_leg_id uuid, p_driver_id uuid DEFAULT NULL::uuid\)/);
   assert.match(sql, /CREATE OR REPLACE FUNCTION public.driver_update_job_status\(p_leg_id uuid, p_status text\)/);
   assert.match(sql, /Authenticated driver identity is required/);
+  assert.match(sql, /assigned_vehicle_id = chosen_vehicle/);
   assert.doesNotMatch(sql, /ELSIF p_driver_id IS NOT NULL THEN\n    driver_id := p_driver_id;/);
   const app = readFileSync("/Users/kkk/CascadeProjects/Vantage-Lane-App-Driver/src/features/jobs/services/jobs-queries.ts", "utf8");
   assert.match(app, /driver_accept_job/);
@@ -345,5 +347,50 @@ test("vehicle year outside policy stays legally compliant and commercially block
   });
   assert.equal(decision.complianceStatus, "Compliant");
   assert.equal(decision.jobEligibility, "Restricted");
+});
+
+test("missing vehicle year does not pass the commercial age policy", () => {
+  const input = readyInput();
+  input.vehicles[0].year = null;
+  const evaluated = evaluateOperationalCompliance(input);
+  assert.equal(evaluated.currentlyCompliant, true);
+  assert.equal(evaluated.reasons.some((reason) => reason.code === "vehicle_year_policy"), true);
+  assert.equal(evaluated.eligibleForActivation, false);
+});
+
+test("approved profile photo without a valid file does not satisfy commercial Ready", () => {
+  assert.equal(
+    commercialStandardsReady({
+      photographsReady: true,
+      profilePhotoApproved: true,
+      profilePhotoFileValid: false,
+      vehicleYearAccepted: true,
+      bookingVehicleAccepted: true,
+    }),
+    false
+  );
+  assert.equal(hasValidProfilePhotoFile(""), false);
+  assert.equal(hasValidProfilePhotoFile("https://example.test/photo.jpg"), true);
+});
+
+test("commercial catalogue is required even without a booking leg", () => {
+  assert.equal(vehicleMatchesCommercialCatalogue({ modelId: "mercedes-e-class", categoryId: "executive" }), true);
+  assert.equal(vehicleMatchesCommercialCatalogue({ modelId: "mercedes-e-class", categoryId: "luxury" }), false);
+  assert.equal(vehicleMatchesCommercialCatalogue({ modelId: null, categoryId: "executive" }), false);
+  assert.equal(
+    vehicleMatchesBooking({
+      requestedModelId: null,
+      requestedCategoryId: null,
+      vehicleModelId: "unknown-model",
+      vehicleCategoryId: "executive",
+    }),
+    false
+  );
+  const sql = readFileSync(new URL("../../supabase/migrations/20270101140000_phase6f_rc_ssot_lifecycle_rpc.sql", import.meta.url), "utf8");
+  assert.match(sql, /vehicle_matches_commercial_catalogue/);
+  assert.match(sql, /year_ok := vehicle_row.year IS NOT NULL AND public.vehicle_year_is_accepted/);
+  assert.match(sql, /has_valid_profile_photo_file/);
+  assert.match(sql, /assigned_vehicle_id = chosen_vehicle/);
+  assert.match(sql, /resolve_job_eligibility_incident/);
 });
 

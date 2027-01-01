@@ -42,16 +42,22 @@ export function decideLegalComplianceStatus(input: {
   return "Non-Compliant";
 }
 
+export function hasValidProfilePhotoFile(fileUrl: string | null | undefined): boolean {
+  return Boolean(String(fileUrl || "").trim());
+}
+
 export function commercialStandardsReady(input: {
   photographsReady: boolean;
   profilePhotoApproved: boolean;
+  profilePhotoFileValid?: boolean;
   vehicleYearAccepted?: boolean;
   bookingVehicleAccepted?: boolean;
 }) {
   return (
     input.photographsReady &&
     input.profilePhotoApproved &&
-    input.vehicleYearAccepted !== false &&
+    input.profilePhotoFileValid !== false &&
+    input.vehicleYearAccepted === true &&
     input.bookingVehicleAccepted !== false
   );
 }

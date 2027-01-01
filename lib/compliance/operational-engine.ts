@@ -440,11 +440,14 @@ export function evaluateOperationalCompliance(input: OperationalDriverInput): Op
       }
     }
 
-    if (vehicle.year != null && !isAcceptedVehicleYear(vehicle.year, new Date(`${today}T12:00:00Z`))) {
+    if (vehicle.year == null || !isAcceptedVehicleYear(vehicle.year, new Date(`${today}T12:00:00Z`))) {
       push(vehicleReasons, {
         code: "vehicle_year_policy",
         scope: "vehicle",
-        message: `Vehicle year ${vehicle.year} is outside the accepted age policy.`,
+        message:
+          vehicle.year == null
+            ? "Vehicle year is missing and cannot satisfy the accepted age policy."
+            : `Vehicle year ${vehicle.year} is outside the accepted age policy.`,
         legal: false,
         remediableInternal: false,
       });

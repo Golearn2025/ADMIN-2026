@@ -44,6 +44,15 @@ function base(): OperationalDriverInput {
   };
 }
 
+test("missing vehicle year is a commercial age-policy failure", () => {
+  const input = base();
+  input.vehicles[0].year = null;
+  const result = evaluateOperationalCompliance(input);
+  assert.equal(result.currentlyCompliant, true);
+  assert.equal(result.reasons.some((reason) => reason.code === "vehicle_year_policy"), true);
+  assert.equal(result.eligibleForActivation, false);
+});
+
 test("UK photocard satisfies identity and optional counterpart is not required", () => {
   const result = evaluateOperationalCompliance(base());
   assert.equal(result.currentlyCompliant, true);
