@@ -14,6 +14,8 @@ function clone<T>(value: T): T {
 function normaliseSnapshot(snapshot: AcademyStoreSnapshot): AcademyStoreSnapshot {
   return {
     ...snapshot,
+    learners: snapshot.learners ?? [],
+    drivers: snapshot.drivers ?? [],
     lessons: snapshot.lessons.map((lesson) => ({
       ...lesson,
       content: normaliseLessonContent(lesson.content),

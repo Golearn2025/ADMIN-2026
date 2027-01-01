@@ -13,15 +13,21 @@ import type { AcademyDbRow } from "./types";
 import { normaliseLessonContent } from "../validation/lesson";
 
 function text(value: unknown, fallback = ""): string {
-  return typeof value === "string" ? value : fallback;
+  if (typeof value === "string") return value;
+  if (value instanceof Date) return value.toISOString();
+  return fallback;
 }
 
 function nullableText(value: unknown): string | null {
-  return typeof value === "string" ? value : null;
+  if (typeof value === "string") return value;
+  if (value instanceof Date) return value.toISOString();
+  return null;
 }
 
 function num(value: unknown, fallback = 0): number {
-  return typeof value === "number" ? value : fallback;
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value === "string" && value.trim() && Number.isFinite(Number(value))) return Number(value);
+  return fallback;
 }
 
 function bool(value: unknown, fallback = false): boolean {
@@ -34,6 +40,8 @@ export function snapshotFromRows(rows: {
   versions: AcademyDbRow[];
   modules: AcademyDbRow[];
   lessons: AcademyDbRow[];
+  learners?: AcademyDbRow[];
+  drivers?: AcademyDbRow[];
   enrolments: AcademyDbRow[];
   progress: AcademyDbRow[];
   audit: AcademyDbRow[];
@@ -89,8 +97,8 @@ export function snapshotFromRows(rows: {
         key: text(row.storage_key),
         kind: text(row.kind, "image") as MediaReference["kind"],
         alt: text(row.alt),
-        localPublicPath: null,
-        webpPublicPath: null,
+        localPublicPath: text(row.storage_key).includes("welcome") ? "/academy/photos/01-welcome.jpg" : null,
+        webpPublicPath: text(row.storage_key).includes("welcome") ? "/academy/photos/01-welcome.webp" : null,
         replaceable: true,
         createdAt: text(row.created_at),
         updatedAt: text(row.updated_at),
@@ -125,6 +133,26 @@ export function snapshotFromRows(rows: {
         updatedAt: text(row.updated_at),
       })
     ),
+    learners: (rows.learners ?? []).map((row) => ({
+      id: text(row.id),
+      organizationId: text(row.organization_id),
+      displayName: text(row.display_name, "Academy learner"),
+      status: text(row.status, "active") as "invited" | "active" | "withdrawn",
+      linkedDriverId: nullableText(row.linked_driver_id),
+      createdAt: text(row.created_at),
+      updatedAt: text(row.updated_at),
+    })),
+    drivers: (rows.drivers ?? []).map((row) => {
+      const first = nullableText(row.first_name);
+      const last = nullableText(row.last_name);
+      const named = nullableText(row.name);
+      const displayName = [first, last].filter(Boolean).join(" ") || named || "VL driver";
+      return {
+        id: text(row.id),
+        organizationId: text(row.organization_id),
+        displayName,
+      };
+    }),
     enrolments: rows.enrolments.map((row): EnrolmentRecord => {
       const driverId = nullableText(row.driver_id);
       const learnerId = nullableText(row.learner_id);
@@ -240,16 +268,15 @@ export function rowsFromSnapshot(snapshot: AcademyStoreSnapshot) {
       created_at: row.createdAt,
       updated_at: row.updatedAt,
     })),
-    academy_learners: snapshot.enrolments
-      .filter((row) => row.learnerId)
-      .map((row) => ({
-        id: row.learnerId as string,
-        organization_id: row.organizationId,
-        display_name: "Academy learner",
-        status: "active",
-        created_at: row.createdAt,
-        updated_at: row.updatedAt,
-      })),
+    academy_learners: (snapshot.learners ?? []).map((row) => ({
+      id: row.id,
+      organization_id: row.organizationId,
+      display_name: row.displayName,
+      status: row.status,
+      linked_driver_id: row.linkedDriverId,
+      created_at: row.createdAt,
+      updated_at: row.updatedAt,
+    })),
     academy_enrolments: snapshot.enrolments.map((row) => ({
       id: row.id,
       organization_id: row.organizationId,

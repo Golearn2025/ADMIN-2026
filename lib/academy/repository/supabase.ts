@@ -1,7 +1,7 @@
-import { createAdminClient } from "@/lib/supabase/admin";
 import type { AcademyStoreSnapshot } from "../domain";
 import { isAcademySupabaseRepositoryEnabled } from "../gate";
 import { assertLiveAcademyIdentity, isUuid } from "../identity";
+import { getSafeAcademyLocalDatabaseConfig } from "../local-db";
 import { rowsFromSnapshot, snapshotFromRows } from "./mapping";
 import type { AcademyAsyncRepository, AcademyDbClient, AcademyDbRow, AcademyTableName } from "./types";
 
@@ -16,29 +16,8 @@ export function createSupabaseAcademyDbClient(organizationId: string): AcademyDb
   if (!isUuid(organizationId)) {
     throw new Error("Academy live repository requires an organisation UUID.");
   }
-  const admin = createAdminClient();
-  if (!admin) {
-    throw new Error("Academy Supabase repository requires a server-side admin client.");
-  }
-  return {
-    organizationId,
-    async select(table) {
-      const { data, error } = await admin.from(table).select("*").eq("organization_id", organizationId);
-      if (error) throw new Error("Academy database read failed.");
-      return (data ?? []) as AcademyDbRow[];
-    },
-    async upsert(table, rows) {
-      if (rows.length === 0) return;
-      if (rows.some((row) => row.organization_id !== organizationId)) {
-        throw new Error("Academy database write is limited to the authorised organisation.");
-      }
-      const { error } = await admin.from(table).upsert(rows, { onConflict: "id" });
-      if (error) throw new Error("Academy database write failed.");
-    },
-    async deleteMissing() {
-      throw new Error("Academy live repository does not delete historical learning rows.");
-    },
-  };
+  getSafeAcademyLocalDatabaseConfig();
+  throw new Error("Academy persistence does not use the shared Admin Supabase client.");
 }
 
 const WRITE_ORDER: AcademyTableName[] = [
