@@ -1,7 +1,7 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { AcademyStoreSnapshot } from "../domain";
 import { isAcademySupabaseRepositoryEnabled } from "../gate";
-import { assertLiveAcademyIdentity } from "../identity";
+import { assertLiveAcademyIdentity, isUuid } from "../identity";
 import { rowsFromSnapshot, snapshotFromRows } from "./mapping";
 import type { AcademyAsyncRepository, AcademyDbClient, AcademyDbRow, AcademyTableName } from "./types";
 
@@ -11,29 +11,32 @@ function assertServerOnly() {
   }
 }
 
-export function createSupabaseAcademyDbClient(): AcademyDbClient {
+export function createSupabaseAcademyDbClient(organizationId: string): AcademyDbClient {
   assertServerOnly();
+  if (!isUuid(organizationId)) {
+    throw new Error("Academy live repository requires an organisation UUID.");
+  }
   const admin = createAdminClient();
   if (!admin) {
     throw new Error("Academy Supabase repository requires a server-side admin client.");
   }
   return {
+    organizationId,
     async select(table) {
-      const { data, error } = await admin.from(table).select("*");
+      const { data, error } = await admin.from(table).select("*").eq("organization_id", organizationId);
       if (error) throw new Error("Academy database read failed.");
       return (data ?? []) as AcademyDbRow[];
     },
     async upsert(table, rows) {
       if (rows.length === 0) return;
+      if (rows.some((row) => row.organization_id !== organizationId)) {
+        throw new Error("Academy database write is limited to the authorised organisation.");
+      }
       const { error } = await admin.from(table).upsert(rows, { onConflict: "id" });
       if (error) throw new Error("Academy database write failed.");
     },
-    async deleteMissing(table, keepIds) {
-      const existing = await this.select(table);
-      const remove = existing.map((row) => String(row.id)).filter((id) => !keepIds.includes(id));
-      if (remove.length === 0) return;
-      const { error } = await admin.from(table).delete().in("id", remove);
-      if (error) throw new Error("Academy database delete failed.");
+    async deleteMissing() {
+      throw new Error("Academy live repository does not delete historical learning rows.");
     },
   };
 }
@@ -50,10 +53,11 @@ const WRITE_ORDER: AcademyTableName[] = [
   "academy_audit",
 ];
 
-const DELETE_ORDER: AcademyTableName[] = [...WRITE_ORDER].reverse();
-
 export function createSupabaseAcademyRepository(client: AcademyDbClient): AcademyAsyncRepository {
   assertServerOnly();
+  if (!isUuid(client.organizationId)) {
+    throw new Error("Academy live repository requires an organisation UUID.");
+  }
   return {
     async read() {
       const [media, courses, versions, modules, lessons, enrolments, progress, audit] = await Promise.all([
@@ -71,13 +75,12 @@ export function createSupabaseAcademyRepository(client: AcademyDbClient): Academ
     async write(next: AcademyStoreSnapshot) {
       assertLiveAcademyIdentity(next);
       const rows = rowsFromSnapshot(next);
+      const scoped = Object.values(rows).flat();
+      if (scoped.some((row) => row.organization_id && row.organization_id !== client.organizationId)) {
+        throw new Error("Academy live write is limited to the authorised organisation.");
+      }
       for (const table of WRITE_ORDER) {
         await client.upsert(table, rows[table] ?? []);
-      }
-      for (const table of DELETE_ORDER) {
-        if (table === "academy_learners" || table === "academy_audit") continue;
-        const keep = (rows[table] ?? []).map((row) => String(row.id));
-        await client.deleteMissing(table, keep);
       }
     },
     async reset() {
@@ -86,7 +89,10 @@ export function createSupabaseAcademyRepository(client: AcademyDbClient): Academ
   };
 }
 
-export function getEnabledSupabaseAcademyRepository(): AcademyAsyncRepository | null {
+export function getEnabledSupabaseAcademyRepository(organizationId?: string): AcademyAsyncRepository | null {
   if (!isAcademySupabaseRepositoryEnabled()) return null;
-  return createSupabaseAcademyRepository(createSupabaseAcademyDbClient());
+  if (!organizationId) {
+    throw new Error("Academy live repository requires an authorised organisation.");
+  }
+  return createSupabaseAcademyRepository(createSupabaseAcademyDbClient(organizationId));
 }

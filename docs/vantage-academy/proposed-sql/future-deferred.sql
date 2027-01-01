@@ -1,5 +1,11 @@
 -- DEFERRED PROPOSALS ONLY. Do not execute. Not part of the first Academy migration.
 -- Each area needs a separate owner decision and its own later migration.
+-- These tables can be added later with CREATE TABLE only. They do not require
+-- dropping or rebuilding the Phase 2A foundation.
+-- Assessment and certificate rows should reference academy_course_versions.id
+-- and academy_enrolments.id. Annual badges should reference drivers.id and/or
+-- academy_learners.id, plus the enrolment cycle. Converted learners keep
+-- academy_learners.id through linked_driver_id.
 
 -- Formal examinations
 -- academy_question_bank

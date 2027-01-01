@@ -29,6 +29,7 @@ export type AcademyTableName = (typeof ACADEMY_TABLES)[number];
 export type AcademyDbRow = Record<string, unknown>;
 
 export interface AcademyDbClient {
+  organizationId: string;
   select(table: AcademyTableName): Promise<AcademyDbRow[]>;
   upsert(table: AcademyTableName, rows: AcademyDbRow[]): Promise<void>;
   deleteMissing(table: AcademyTableName, keepIds: string[]): Promise<void>;

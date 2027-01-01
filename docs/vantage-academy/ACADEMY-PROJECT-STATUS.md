@@ -35,7 +35,9 @@ Fișiere partajate deja atinse de Academy față de `origin/main`: `lib/nav.ts`,
 | Phase 1B | implementată local la `7a26635` |
 | Phase 1B.1 | implementată local la `e622fa0`; Phase 2A a corectat enforcement-ul checklist pe server |
 | Phase 2A | model DB minim, SQL propus, repository Supabase local dezactivat |
+| Review SQL Phase 2A | owner a confirmat `academy_learners`; defectele de izolare, identitate și imutabilitate au fost corectate local |
 | Migrare live | neaprobată, neexecutată |
+| Phase 2B | neautorizată |
 
 ## Phase 1B.1 verificat
 
@@ -67,7 +69,7 @@ Tabele propuse, încă absente live:
 8. `academy_lesson_progress`
 9. `academy_audit`
 
-Reutilizează `organizations`, `organization_members`, `drivers`. Șoferii VL se înscriu pe `drivers.id`. Learnerii locali sau externi nu sunt forțați pe identitatea de șofer.
+Reutilizează `organizations`, `organization_members`, `drivers`. Șoferii VL se înscriu pe `drivers.id`. `academy_learners` rămâne în fundație. Un learner care devine șofer VL păstrează `academy_learners.id` prin `linked_driver_id`; istoricul de enrolment nu se rescrie.
 
 Versiunile publicate rămân reproductibile și imuabile. Completarea unui curs este distinctă de acreditare, certificat formal și eligibility.
 
@@ -97,10 +99,10 @@ Migrări, scrieri Supabase, push, merge, deploy, Driver App, Website, Customer A
 ## Decizii owner rămase
 
 1. Aplicarea primei migrări, întâi non-producție, apoi VL NEW.
-2. Dacă `academy_learners` intră în prima migrare live.
-3. Cine poate crea și publica local versus producție.
-4. Dacă Driver App citește Academy în Phase 2 sau mai târziu.
-5. Regenerarea `database.types.ts` după migrare.
-6. Bucket privat Academy și URL-uri semnate.
-7. Regulile de assessment final, certificat și acreditare.
-8. Review autentificat Admin pe `http://127.0.0.1:3022/login`.
+2. Cine poate crea și publica local versus producție.
+3. Dacă Driver App citește Academy în Phase 2 sau mai târziu.
+4. Regenerarea `database.types.ts` după migrare.
+5. Bucket privat Academy și URL-uri semnate.
+6. Regulile de assessment final, certificat și acreditare.
+7. Review autentificat Admin pe `http://127.0.0.1:3022/login`.
+8. Phase 2B nu este autorizată.

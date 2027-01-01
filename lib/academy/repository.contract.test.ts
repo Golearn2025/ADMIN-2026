@@ -156,7 +156,7 @@ describe("Academy repository contract", () => {
   });
 
   it("round-trips a UUID snapshot through the mocked Supabase repository", async () => {
-    const client = createMockAcademyDbClient();
+    const client = createMockAcademyDbClient(ORG);
     const repository = createSupabaseAcademyRepository(client);
     const snapshot = liveSnapshot();
     await repository.write(snapshot);
@@ -170,7 +170,7 @@ describe("Academy repository contract", () => {
   });
 
   it("refuses local fixture IDs on the future live repository", async () => {
-    const repository = createSupabaseAcademyRepository(createMockAcademyDbClient());
+    const repository = createSupabaseAcademyRepository(createMockAcademyDbClient(ORG));
     const local = createMemoryAcademyRepository({ persist: false }).read();
     await assert.rejects(() => repository.write(local));
   });
@@ -202,6 +202,14 @@ describe("Academy repository contract", () => {
     });
     const http = readFileSync(join(process.cwd(), "lib/academy/http.ts"), "utf8");
     assert.equal(http.includes("requireAdminAccess"), true);
+  });
+
+  it("rejects a live write for a different organisation", async () => {
+    const repository = createSupabaseAcademyRepository(createMockAcademyDbClient(ORG));
+    const snapshot = liveSnapshot();
+    snapshot.courses[0]!.organizationId = "99999999-9999-4999-8999-999999999999";
+    snapshot.media[0]!.organizationId = "99999999-9999-4999-8999-999999999999";
+    await assert.rejects(() => repository.write(snapshot));
   });
 
   it("still serves local builder reads from the fixture repository", () => {

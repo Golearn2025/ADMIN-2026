@@ -136,6 +136,7 @@ export function snapshotFromRows(rows: {
         learnerKey: driverId ?? learnerId ?? "",
         driverId,
         learnerId,
+        cycleNumber: num(row.cycle_number, 1),
         status: text(row.status, "active") as EnrolmentRecord["status"],
         createdAt: text(row.created_at),
         updatedAt: text(row.updated_at),
@@ -191,6 +192,7 @@ export function rowsFromSnapshot(snapshot: AcademyStoreSnapshot) {
     })),
     academy_course_versions: snapshot.versions.map((row) => ({
       id: row.id,
+      organization_id: snapshot.courses.find((course) => course.id === row.courseId)?.organizationId ?? "",
       course_id: row.courseId,
       version_number: row.versionNumber,
       status: row.status,
@@ -209,6 +211,10 @@ export function rowsFromSnapshot(snapshot: AcademyStoreSnapshot) {
     })),
     academy_modules: snapshot.modules.map((row) => ({
       id: row.id,
+      organization_id:
+        snapshot.courses.find(
+          (course) => course.id === snapshot.versions.find((version) => version.id === row.courseVersionId)?.courseId
+        )?.organizationId ?? "",
       course_version_id: row.courseVersionId,
       title: row.title,
       summary: row.summary,
@@ -216,6 +222,10 @@ export function rowsFromSnapshot(snapshot: AcademyStoreSnapshot) {
     })),
     academy_lessons: snapshot.lessons.map((row) => ({
       id: row.id,
+      organization_id:
+        snapshot.courses.find(
+          (course) => course.id === snapshot.versions.find((version) => version.id === row.courseVersionId)?.courseId
+        )?.organizationId ?? "",
       module_id: row.moduleId,
       course_version_id: row.courseVersionId,
       title: row.title,
@@ -245,13 +255,16 @@ export function rowsFromSnapshot(snapshot: AcademyStoreSnapshot) {
       course_version_id: row.courseVersionId,
       driver_id: row.driverId ?? null,
       learner_id: row.learnerId ?? null,
+      cycle_number: row.cycleNumber ?? 1,
       status: row.status,
       created_at: row.createdAt,
       updated_at: row.updatedAt,
     })),
     academy_lesson_progress: snapshot.progress.map((row) => ({
       id: row.id,
+      organization_id: snapshot.enrolments.find((enrolment) => enrolment.id === row.enrolmentId)?.organizationId ?? "",
       enrolment_id: row.enrolmentId,
+      course_version_id: snapshot.enrolments.find((enrolment) => enrolment.id === row.enrolmentId)?.courseVersionId ?? "",
       lesson_id: row.lessonId,
       status: row.status,
       selected_answer_id: row.selectedAnswerId,
@@ -260,7 +273,11 @@ export function rowsFromSnapshot(snapshot: AcademyStoreSnapshot) {
     })),
     academy_audit: snapshot.audit.map((row) => ({
       id: row.id,
-      organization_id: snapshot.courses[0]?.organizationId ?? snapshot.media[0]?.organizationId ?? "",
+      organization_id:
+        snapshot.courses[0]?.organizationId ??
+        snapshot.media[0]?.organizationId ??
+        snapshot.enrolments[0]?.organizationId ??
+        "",
       actor_user_id: null,
       action: row.action,
       object_type: row.objectType,

@@ -18,8 +18,8 @@ export function getAcademyRepository(): AcademyRepository {
   return runtimeRepository;
 }
 
-export function getAcademyAsyncRepository(): AcademyAsyncRepository | null {
-  return getEnabledSupabaseAcademyRepository();
+export function getAcademyAsyncRepository(organizationId?: string): AcademyAsyncRepository | null {
+  return getEnabledSupabaseAcademyRepository(organizationId);
 }
 
 export { isAcademySupabaseRepositoryEnabled } from "../gate";

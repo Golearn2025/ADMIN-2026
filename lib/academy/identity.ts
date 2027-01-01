@@ -21,7 +21,7 @@ export function assertLiveAcademyIdentity(snapshot: {
     learnerId?: string | null;
   }>;
   progress: Array<{ id: string; enrolmentId: string; lessonId: string }>;
-  audit: Array<{ id: string }>;
+  audit: Array<{ id: string; objectId: string }>;
 }) {
   const ids = [
     ...snapshot.media.flatMap((row) => [row.id, row.organizationId]),
@@ -31,7 +31,7 @@ export function assertLiveAcademyIdentity(snapshot: {
     ...snapshot.lessons.flatMap((row) => [row.id, row.moduleId, row.courseVersionId]),
     ...snapshot.enrolments.flatMap((row) => [row.id, row.organizationId, row.courseId, row.courseVersionId]),
     ...snapshot.progress.flatMap((row) => [row.id, row.enrolmentId, row.lessonId]),
-    ...snapshot.audit.map((row) => row.id),
+    ...snapshot.audit.flatMap((row) => [row.id, row.objectId]),
   ];
   const invalid = ids.find((id) => !isUuid(id));
   if (invalid) {
