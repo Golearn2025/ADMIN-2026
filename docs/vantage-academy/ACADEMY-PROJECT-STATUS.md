@@ -17,14 +17,17 @@
 |---|---|
 | Worktree Academy | `/Users/kkk/CascadeProjects/ADMIN-2026-v1.22` |
 | Branch Academy | `2026-12-31-v1.22` |
+| Checkpoint Phase 2A aprobat | `67080643de7cce24f77e25518ec4a929f73587a7` |
 | Worktree istoric | `/Users/kkk/CascadeProjects/ADMIN-2026-academy` @ `2026-12-31-v1.19` |
 | Worktree Admin / Compliance / Eligibility | `/Users/kkk/CascadeProjects/ADMIN-2026` @ `2027-01-01-v1.23` |
-| `origin/main` verificat la Phase 2A | `da808b81c13bab1fdb1fae8bbe6891e0a5098cc8` |
-| Push / merge / deploy | neautorizate |
+| `origin/main` verificat la backup | `674b60ae3302deca14aeece68a38c23311603238` |
+| Backup remote Academy | `origin/2026-12-31-v1.22` |
+| Merge / deploy / migrare live | neautorizate |
 
-`v1.19` este istoric Phase 1A. Implementarea curentă este `v1.22`.
+`v1.19` este istoric Phase 1A. Implementarea curentă este `v1.22`.  
+Checkpoint-ul Phase 2A `6708064` se păstrează în istoric.
 
-Fișiere partajate deja atinse de Academy față de `origin/main`: `lib/nav.ts`, `components/layout/sidebar.tsx`, `components/layout/mobile-nav.tsx`, `middleware.ts`, `package.json`. `v1.23` actualizează separat `AGENTS.md`, regula Cursor Git, `docs/git-workflow.md` și `README.md`. Revizuiește aceste fișiere înainte de orice integrare. Nu sincroniza alte worktree-uri din sesiunea Academy.
+Fișiere partajate deja atinse de Academy față de baza `da808b8`: `lib/nav.ts`, `components/layout/sidebar.tsx`, `components/layout/mobile-nav.tsx`, `middleware.ts`, `package.json`. `origin/main` a actualizat separat `AGENTS.md`, regula Cursor Git, `docs/git-workflow.md`, `README.md` și `docs/vantage-lane-master-business-rules/22-implementation-tracking.md`. Revizuiește aceste fișiere înainte de orice integrare. Nu sincroniza alte worktree-uri din sesiunea Academy. Documentele partajate de guvernanță Git aparțin Admin.
 
 ## Faze
 
@@ -34,13 +37,15 @@ Fișiere partajate deja atinse de Academy față de `origin/main`: `lib/nav.ts`,
 | Phase 1A / 1A.1 / 1A.2 | prototip istoric; Concept C acceptat vizual |
 | Phase 1B | implementată local la `7a26635` |
 | Phase 1B.1 | implementată local la `e622fa0`; Phase 2A a corectat enforcement-ul checklist pe server |
-| Phase 2A | model DB minim, SQL propus, repository Supabase local dezactivat |
-| Review SQL Phase 2A | owner a confirmat `academy_learners`; defectele de izolare, identitate și imutabilitate au fost corectate local |
-| Phase 2A.1 | hardening SQL și validare locală PostgreSQL; Phase 2A rămâne neaprobată |
-| Phase 2A.2 | continuitate learner-șofer, conflicte de conversie și progres pe enrolment închis; Phase 2A rămâne neaprobată |
-| Review integritate final | `linked_driver_id` nu mai poate ocoli conversia; enrolmentul nou folosește `drivers.id` indiferent de status; Phase 2A rămâne neaprobată |
+| Phase 2A | **aprobată** ca fundație tehnică locală de bază de date la `6708064` |
+| Review SQL Phase 2A | owner a confirmat `academy_learners`; izolarea, identitatea și imutabilitatea au fost corectate local |
+| Phase 2A.1 | hardening SQL și validare locală PostgreSQL |
+| Phase 2A.2 | continuitate learner-șofer, conflicte de conversie și progres pe enrolment închis |
+| Review integritate final | `linked_driver_id` nu mai poate ocoli conversia; enrolmentul nou folosește `drivers.id` indiferent de status |
 | Migrare live | neaprobată, neexecutată |
-| Phase 2B | neautorizată |
+| Phase 2B | plan propus în `27-phase-2b-implementation-plan.md`; implementarea **nu** este autorizată |
+
+Aprobarea Phase 2A nu autorizează migrări de producție, deploy sau activare Academy în producție.
 
 ## Phase 1B.1 verificat
 
@@ -58,9 +63,9 @@ Review-ul vizual Admin autentificat rămâne al owner-ului. Nu se ocolește aute
 
 ## Model de date Phase 2A
 
-Propunerea finalizată rămâne `proposed-sql/001-academy-foundation.sql`. Nu există un design concurent.
+Fundația aprobată rămâne `proposed-sql/001-academy-foundation.sql`. Nu există un design concurent.
 
-Tabele propuse, încă absente live:
+Tabele, încă absente live:
 
 1. `academy_media`
 2. `academy_courses`
@@ -86,18 +91,21 @@ Copia completă pentru review owner: `proposed-sql/PHASE-2A-COMPLETE-REVIEW.sql`
 - Clientul privilegiat rămâne server-side
 - ID-urile fixture locale nu sunt UUID și nu se copiază în tabelele live
 
-## Supabase live, read-only, 1 ianuarie 2027
+## Phase 2B
 
-- Proiect: VL NEW `ruskhucrvjvuuzwlboqn`, `eu-west-1`, `ACTIVE_HEALTHY`
-- Obiecte `academy_*`: 0
-- Organizații: 9; șoferi: 141; membri organizație: 10
-- Questionnaire: un rând `v1`, activ, publicat
-- Migrări live: 338; ultima `20261229150000_phase4_national_insurance_v1`
-- Nicio scriere, niciun secret, niciun PII citit
+Planul de conectare a aplicației la fundația aprobată este `27-phase-2b-implementation-plan.md`.  
+Nu implementa Phase 2B până la aprobarea planului și a deciziilor din acel document.
+
+## Supabase live
+
+Ultima citire read-only documentată rămâne 1 ianuarie 2027. Această actualizare de status nu a accesat VL NEW.
+
+- Obiecte `academy_*`: 0 la acea citire
+- Nicio scriere, niciun secret, niciun PII
 
 ## Ce nu este autorizat
 
-Migrări, scrieri Supabase, push, merge, deploy, Driver App, Website, Customer App, pricing, OCR, enforcement compliance/eligibility, notificări, publish de cursuri reale.
+Migrări live, scrieri Supabase, merge în `main`, deploy, activare producție, Driver App, Website, Customer App, pricing, OCR, enforcement compliance/eligibility, notificări, publish de cursuri reale, implementare Phase 2B.
 
 ## Decizii owner rămase
 
@@ -108,5 +116,5 @@ Migrări, scrieri Supabase, push, merge, deploy, Driver App, Website, Customer A
 5. Bucket privat Academy și URL-uri semnate.
 6. Regulile de assessment final, certificat și acreditare.
 7. Review autentificat Admin pe `http://127.0.0.1:3022/login`.
-8. Phase 2B nu este autorizată.
-9. Phase 2A.2 păstrează enrolmentul existent de learner după conversie. Un enrolment nou folosește `drivers.id` numai după închiderea traseului istoric.
+8. Aprobarea planului Phase 2B și a deciziilor din `27-phase-2b-implementation-plan.md`.
+9. Phase 2A.2 păstrează enrolmentul existent de learner după conversie. Un enrolment nou folosește `drivers.id`. Un enrolment nou de learner după conversie este respins, indiferent de status.
