@@ -100,40 +100,42 @@ Planul aprobat este `27-phase-2b-implementation-plan.md`.
 Implementarea locală 2B.0–2B.8 este încheiată pe branch-ul `2026-12-31-v1.22` și așteaptă review-ul owner-ului.  
 Aceasta nu este aprobarea finală Phase 2B. Phase 2C nu este începută.
 
-Cele 24 de scenarii de acceptare, pe date sintetice:
+Cele 24 de scenarii, revalidate fără a pretinde acceptare end-to-end din teste de serviciu:
 
-| # | Scenariu | Etichetă |
-|---|---|---|
-| 1 | Create a course in Admin | PASSED BY EXECUTION pe serviciul local; UI Admin autentificat BLOCKED |
-| 2 | Create modules and lessons | PASSED BY EXECUTION |
-| 3 | Publish the initial course version | PASSED BY EXECUTION |
-| 4 | Create an external learner | PASSED BY EXECUTION |
-| 5 | Assign that learner to the published course | PASSED BY EXECUTION |
-| 6 | Start the course and complete several lessons | PASSED BY EXECUTION |
-| 7 | Refresh the browser and restart the local application | restart aplicație PASSED BY EXECUTION; refresh browser autentificat BLOCKED |
-| 8 | Confirm all saved progress remains available | PASSED BY EXECUTION |
-| 9 | Publish a newer course version | PASSED BY EXECUTION |
-| 10 | Confirm the existing learner remains on the original version | PASSED BY EXECUTION |
-| 11 | Confirm a new learner receives the new published version | PASSED BY EXECUTION |
-| 12 | Convert the original learner into a linked Vantage Lane driver | PASSED BY EXECUTION |
-| 13 | Confirm existing progress is preserved | PASSED BY EXECUTION |
-| 14 | Continue and complete the original enrolment | PASSED BY EXECUTION |
-| 15 | Confirm completed progress cannot be rewritten | PASSED BY EXECUTION |
-| 16 | Start a new recertification cycle | PASSED BY EXECUTION |
-| 17 | Confirm previous completion history remains intact | PASSED BY EXECUTION |
-| 18 | Confirm the new cycle starts with fresh progress | PASSED BY EXECUTION |
-| 19 | Confirm cross-organization access is rejected | PASSED BY EXECUTION |
-| 20 | Confirm unauthorized API access is rejected | PASSED BY EXECUTION |
-| 21 | Confirm simultaneous requests cannot duplicate enrolments | PASSED BY EXECUTION |
-| 22 | Confirm failed database writes do not create false success | PASSED BY EXECUTION |
-| 23 | Confirm content preview does not award learner credit | PASSED BY EXECUTION |
-| 24 | Confirm production Academy remains disabled | PASSED BY EXECUTION |
+| # | Scenariu | Strat | Etichetă |
+|---|---|---|---|
+| 1 | Create a course in Admin | Service, PostgreSQL | PARTIALLY VERIFIED. Browser BLOCKED |
+| 2 | Create modules and lessons | Service, PostgreSQL | PARTIALLY VERIFIED. Browser BLOCKED |
+| 3 | Publish the initial course version | Service, PostgreSQL | PARTIALLY VERIFIED. Browser BLOCKED |
+| 4 | Create an external learner | Service, PostgreSQL | PARTIALLY VERIFIED. Browser BLOCKED |
+| 5 | Assign that learner to the published course | Service, PostgreSQL | PARTIALLY VERIFIED. Browser BLOCKED |
+| 6 | Start the course and complete several lessons | Service, PostgreSQL | PARTIALLY VERIFIED. Browser BLOCKED |
+| 7 | Refresh the browser and restart the local application | PostgreSQL | PARTIALLY VERIFIED. Pool recreation și restart proces Next au păstrat datele. Refresh browser autentificat BLOCKED |
+| 8 | Confirm all saved progress remains available | PostgreSQL | PARTIALLY VERIFIED după restart proces. Browser BLOCKED |
+| 9 | Publish a newer course version | Service, PostgreSQL | PARTIALLY VERIFIED. Browser BLOCKED |
+| 10 | Existing learner remains on the original version | Service, PostgreSQL | PARTIALLY VERIFIED. Browser BLOCKED |
+| 11 | New learner receives the new published version | Service, PostgreSQL | PARTIALLY VERIFIED. Browser BLOCKED |
+| 12 | Convert learner into a linked VL driver | Service, PostgreSQL | PARTIALLY VERIFIED. Browser BLOCKED |
+| 13 | Existing progress is preserved | Service, PostgreSQL | PARTIALLY VERIFIED. Browser BLOCKED |
+| 14 | Continue and complete the original enrolment | Service, PostgreSQL | PARTIALLY VERIFIED. Browser BLOCKED |
+| 15 | Completed progress cannot be rewritten | Service, PostgreSQL | PARTIALLY VERIFIED. Browser BLOCKED |
+| 16 | Start a new recertification cycle | Service, PostgreSQL | PARTIALLY VERIFIED. Browser BLOCKED |
+| 17 | Previous completion history remains intact | Service, PostgreSQL | PARTIALLY VERIFIED. Browser BLOCKED |
+| 18 | New cycle starts with fresh progress | Service, PostgreSQL | PARTIALLY VERIFIED. Browser BLOCKED |
+| 19 | Cross-organization access is rejected | Service, PostgreSQL | PARTIALLY VERIFIED. API autentificat BLOCKED |
+| 20 | Unauthorized API access is rejected | API | PASSED BY EXECUTION, 401 |
+| 21 | Simultaneous requests cannot duplicate enrolments | Service, PostgreSQL | PASSED BY EXECUTION |
+| 22 | Failed database writes do not create false success | Service, PostgreSQL | PASSED BY EXECUTION |
+| 23 | Content preview does not award learner credit | Service, PostgreSQL | PARTIALLY VERIFIED. Preview browser BLOCKED |
+| 24 | Production Academy remains disabled | API | PASSED BY EXECUTION, 404. HTML producție autentificat NOT TESTED |
 
-UI-ul Academy autentificat rămâne BLOCKED: `.env.local` local pointează login-ul Admin către hostul VL NEW `ruskhucrvjvuuzwlboqn.supabase.co`. Autentificarea nu a fost ocolită. Rutele reale `/academy*` au fost deschise neautentificat la 1440, 390 și 375 și au redirecționat la `/login`. La 375px, ecranul partajat de login taie textul din dreapta. Login-ul partajat nu a fost redesenat.
+UI-ul Academy autentificat rămâne BLOCKED. Docker Desktop nu poate porni: `/Applications/Docker.app` lipsește, iar cask-ul Homebrew lasă doar un symlink rupt. Daemon-ul Docker nu rulează. Colima nu are instanță. Supabase local nu a pornit. `.env.local` rămâne neschimbat și pointează login-ul Admin către VL NEW `ruskhucrvjvuuzwlboqn.supabase.co`. Autentificarea nu a fost ocolită. Login-ul partajat la 375px taie textul; nu a fost redesenat.
 
-`package.json` și `package-lock.json` au fost modificate pentru `pg` / `@types/pg` și pentru testele Academy locale, inclusiv `acceptance-2b.test.ts`. Fără `pg`, repository-ul PostgreSQL local nu poate rula.
+Înregistrări sintetice reutilizabile: `proposed-sql/seed-phase-2b-validation.ts` pe baza `academy_2b_validation`.
 
-Recovery după istoric educațional: verificare nedistructivă PASSED BY EXECUTION pe `academy_2b_history`. Rollback-ul distructiv după istoric rămâne NOT TESTED, pentru că procedura aprobată îl interzice. Supabase local: NOT TESTED, Docker oprit.
+`package.json`: `pg` `^8.23.1`, `@types/pg` `^8.23.1`, `test:academy` extins. `test:phase6` păstrat. Admin v1.23 nu are `pg` și are alt `test:phase6`. Risc de integrare pe fișiere partajate.
+
+Recovery după istoric: verificare nedistructivă anterioară pe `academy_2b_history`. Rollback distructiv NOT TESTED.
 
 Ce există local:
 
