@@ -170,6 +170,24 @@ export type LessonRecord = {
   updatedAt: string;
 };
 
+export type LearnerStatus = "invited" | "active" | "withdrawn";
+
+export type LearnerRecord = {
+  id: AcademyId;
+  organizationId: AcademyId;
+  displayName: string;
+  status: LearnerStatus;
+  linkedDriverId: AcademyId | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type DriverIdentityRecord = {
+  id: AcademyId;
+  organizationId: AcademyId;
+  displayName: string;
+};
+
 export type EnrolmentRecord = {
   id: AcademyId;
   organizationId: AcademyId;
@@ -229,6 +247,8 @@ export type AcademyStoreSnapshot = {
   versions: CourseVersionRecord[];
   modules: ModuleRecord[];
   lessons: LessonRecord[];
+  learners?: LearnerRecord[];
+  drivers?: DriverIdentityRecord[];
   enrolments: EnrolmentRecord[];
   progress: LessonProgressRecord[];
   assessments: AssessmentVersionRecord[];
