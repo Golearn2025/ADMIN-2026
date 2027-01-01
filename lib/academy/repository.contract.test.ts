@@ -195,6 +195,11 @@ describe("Academy repository contract", () => {
       "app/api/admin/academy/overview/route.ts",
       "app/api/admin/academy/courses/route.ts",
       "app/api/admin/academy/player/[courseId]/lessons/[lessonId]/route.ts",
+      "app/api/admin/academy/learners/route.ts",
+      "app/api/admin/academy/learners/[learnerId]/route.ts",
+      "app/api/admin/academy/learners/[learnerId]/convert/route.ts",
+      "app/api/admin/academy/enrolments/route.ts",
+      "app/api/admin/academy/simulation/route.ts",
     ];
     routes.forEach((file) => {
       const source = readFileSync(join(process.cwd(), file), "utf8");
