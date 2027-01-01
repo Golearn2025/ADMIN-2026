@@ -1,20 +1,10 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import type {
-  ChecklistItem,
-  ConversationTurn,
-  DoDontItem,
-  InstructionBlock,
-  PolicyRule,
-  PracticeDefinition,
-  TimelineStep,
-} from "@/lib/academy/domain";
+import type { ReactNode } from "react";
+import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
+import type { ChecklistItem, ConversationTurn, InstructionBlock, PracticeDefinition } from "@/lib/academy/domain";
 
-function newId(prefix: string) {
+export function newId(prefix: string) {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 }
 
@@ -26,610 +16,307 @@ function moveItem<T>(items: T[], index: number, direction: -1 | 1): T[] {
   return next;
 }
 
-function confirmDelete(label: string) {
-  return window.confirm(`Remove this ${label}? This cannot be undone in the current draft.`);
-}
-
-type InstructionEditorProps = {
-  items: InstructionBlock[];
-  disabled?: boolean;
-  onChange: (items: InstructionBlock[]) => void;
-};
-
-export function InstructionEditor({ items, disabled, onChange }: InstructionEditorProps) {
+export function Field({
+  id,
+  label,
+  value,
+  onChange,
+  placeholder,
+  hint,
+  tag,
+  multiline,
+  error,
+  onBlur,
+  maxLength,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  hint?: string;
+  tag?: string;
+  multiline?: boolean;
+  error?: string | null;
+  onBlur?: () => void;
+  maxLength?: number;
+}) {
+  const shared = {
+    id,
+    className: "academy-input",
+    value,
+    placeholder,
+    onBlur,
+    maxLength,
+    "aria-invalid": error ? true : undefined,
+    onChange: (event: { target: { value: string } }) => onChange(event.target.value),
+  };
   return (
-    <section className="space-y-3 rounded-lg border border-border p-4">
-      <div className="flex items-center justify-between gap-2">
-        <div>
-          <h3 className="font-medium">Instructions</h3>
-          <p className="text-xs text-muted-foreground">Add approved actions and actions to avoid.</p>
-        </div>
-        <Button
-          type="button"
-          variant="outline"
-          disabled={disabled}
-          onClick={() =>
-            onChange([...items, { id: newId("instruction"), tone: "positive", title: "", body: "" }])
-          }
-        >
-          Add instruction
-        </Button>
+    <div className="academy-field">
+      <div className="academy-label-row">
+        <label className="academy-label" htmlFor={id}>{label}</label>
+        {tag ? <span className="academy-tag">{tag}</span> : null}
       </div>
-      {items.length === 0 ? <p className="text-sm text-muted-foreground">No instructions yet.</p> : null}
-      {items.map((item, index) => (
-        <div key={item.id} className="space-y-2 rounded-md border border-border p-3">
-          <div className="grid gap-2 sm:grid-cols-[140px_1fr]">
-            <div className="space-y-1">
-              <Label htmlFor={`${item.id}-tone`}>Type</Label>
-              <select
-                id={`${item.id}-tone`}
-                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
-                value={item.tone}
-                disabled={disabled}
-                onChange={(event) =>
-                  onChange(items.map((row) => (row.id === item.id ? { ...row, tone: event.target.value === "negative" ? "negative" : "positive" } : row)))
-                }
-              >
-                <option value="positive">Do</option>
-                <option value="negative">Don&apos;t</option>
-              </select>
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor={`${item.id}-title`}>Title</Label>
-              <Input
-                id={`${item.id}-title`}
-                value={item.title}
-                disabled={disabled}
-                onChange={(event) =>
-                  onChange(items.map((row) => (row.id === item.id ? { ...row, title: event.target.value } : row)))
-                }
-              />
-            </div>
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor={`${item.id}-body`}>Supporting text</Label>
-            <Textarea
-              id={`${item.id}-body`}
-              value={item.body}
-              disabled={disabled}
-              onChange={(event) =>
-                onChange(items.map((row) => (row.id === item.id ? { ...row, body: event.target.value } : row)))
-              }
-            />
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" size="sm" variant="outline" disabled={disabled || index === 0} onClick={() => onChange(moveItem(items, index, -1))}>
-              Move up
-            </Button>
-            <Button type="button" size="sm" variant="outline" disabled={disabled || index === items.length - 1} onClick={() => onChange(moveItem(items, index, 1))}>
-              Move down
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={disabled}
-              onClick={() => {
-                if (confirmDelete("instruction")) onChange(items.filter((row) => row.id !== item.id));
-              }}
-            >
-              Delete instruction
-            </Button>
-          </div>
-        </div>
-      ))}
-    </section>
+      {multiline ? <textarea rows={3} {...shared} /> : <input {...shared} />}
+      {hint ? <p className="academy-hint">{hint}</p> : null}
+      {error ? <p className="academy-error" role="alert">{error}</p> : null}
+    </div>
   );
 }
 
-type ExampleEditorProps = {
+function ItemList<T extends { id: string }>({
+  title,
+  noun,
+  items,
+  min,
+  max,
+  create,
+  isEmpty,
+  onChange,
+  children,
+}: {
   title: string;
-  addLabel: string;
-  items: DoDontItem[];
-  disabled?: boolean;
-  onChange: (items: DoDontItem[]) => void;
-};
-
-export function ExampleEditor({ title, addLabel, items, disabled, onChange }: ExampleEditorProps) {
+  noun: string;
+  items: T[];
+  min: number;
+  max: number;
+  create: (index: number) => T;
+  isEmpty: (item: T) => boolean;
+  onChange: (items: T[]) => void;
+  children: (item: T, update: (patch: Partial<T>) => void) => ReactNode;
+}) {
   return (
-    <section className="space-y-3 rounded-lg border border-border p-4">
-      <div className="flex items-center justify-between gap-2">
-        <h3 className="font-medium">{title}</h3>
-        <Button
-          type="button"
-          variant="outline"
-          disabled={disabled}
-          onClick={() => onChange([...items, { id: newId("example"), title: "", body: "" }])}
-        >
-          {addLabel}
-        </Button>
-      </div>
-      {items.map((item, index) => (
-        <div key={item.id} className="space-y-2 rounded-md border border-border p-3">
-          <div className="space-y-1">
-            <Label htmlFor={`${item.id}-title`}>Example title</Label>
-            <Input
-              id={`${item.id}-title`}
-              value={item.title}
-              disabled={disabled}
-              onChange={(event) =>
-                onChange(items.map((row) => (row.id === item.id ? { ...row, title: event.target.value } : row)))
-              }
-            />
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor={`${item.id}-body`}>Supporting text</Label>
-            <Textarea
-              id={`${item.id}-body`}
-              value={item.body}
-              disabled={disabled}
-              onChange={(event) =>
-                onChange(items.map((row) => (row.id === item.id ? { ...row, body: event.target.value } : row)))
-              }
-            />
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" size="sm" variant="outline" disabled={disabled || index === 0} onClick={() => onChange(moveItem(items, index, -1))}>
-              Move up
-            </Button>
-            <Button type="button" size="sm" variant="outline" disabled={disabled || index === items.length - 1} onClick={() => onChange(moveItem(items, index, 1))}>
-              Move down
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={disabled}
-              onClick={() => {
-                if (confirmDelete("example")) onChange(items.filter((row) => row.id !== item.id));
-              }}
-            >
-              Remove example
-            </Button>
-          </div>
-        </div>
-      ))}
-    </section>
-  );
-}
-
-type QuestionEditorProps = {
-  practice: PracticeDefinition;
-  disabled?: boolean;
-  onChange: (practice: PracticeDefinition) => void;
-};
-
-export function QuestionEditor({ practice, disabled, onChange }: QuestionEditorProps) {
-  return (
-    <section className="space-y-3 rounded-lg border border-border p-4">
-      <h3 className="font-medium">Question</h3>
-      <div className="space-y-1">
-        <Label htmlFor="practice-heading">Question heading</Label>
-        <Input
-          id="practice-heading"
-          value={practice.heading}
-          disabled={disabled}
-          onChange={(event) => onChange({ ...practice, heading: event.target.value })}
-        />
-      </div>
-      <div className="space-y-1">
-        <Label htmlFor="practice-quote">Optional scenario quote</Label>
-        <Textarea
-          id="practice-quote"
-          value={practice.quote ?? ""}
-          disabled={disabled}
-          onChange={(event) => onChange({ ...practice, quote: event.target.value || null })}
-        />
-      </div>
-      <div className="space-y-1">
-        <Label htmlFor="practice-prompt">Prompt</Label>
-        <Input
-          id="practice-prompt"
-          value={practice.prompt}
-          disabled={disabled}
-          onChange={(event) => onChange({ ...practice, prompt: event.target.value })}
-        />
-      </div>
-      <div className="space-y-2">
-        <div className="flex items-center justify-between">
-          <Label>Answers</Label>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            disabled={disabled}
-            onClick={() =>
-              onChange({
-                ...practice,
-                answers: [...practice.answers, { id: newId("answer"), label: "" }],
-              })
-            }
-          >
-            Add option
-          </Button>
-        </div>
-        {practice.answers.map((answer, index) => (
-          <div key={answer.id} className="space-y-2 rounded-md border border-border p-3">
-            <div className="space-y-1">
-              <Label htmlFor={`${answer.id}-label`}>Answer {index + 1}</Label>
-              <Input
-                id={`${answer.id}-label`}
-                value={answer.label}
-                disabled={disabled}
-                onChange={(event) =>
-                  onChange({
-                    ...practice,
-                    answers: practice.answers.map((row) => (row.id === answer.id ? { ...row, label: event.target.value } : row)),
-                  })
-                }
-              />
+    <div className="academy-items">
+      <p className="academy-label">{title}</p>
+      {items.map((item, index) => {
+        const name = `${noun} ${index + 1}`;
+        return (
+          <div key={item.id} className="academy-item" role="group" aria-label={name}>
+            <div className="academy-row">
+              <span className="academy-item-name">{name}</span>
+              <span className="academy-item-tools">
+                <button type="button" aria-label={`Move ${name} up`} title="Move up" disabled={index === 0} onClick={() => onChange(moveItem(items, index, -1))}><ArrowUp size={15} /></button>
+                <button type="button" aria-label={`Move ${name} down`} title="Move down" disabled={index === items.length - 1} onClick={() => onChange(moveItem(items, index, 1))}><ArrowDown size={15} /></button>
+                <button
+                  type="button"
+                  aria-label={`Remove ${name}`}
+                  title="Remove"
+                  disabled={items.length <= min}
+                  onClick={() => {
+                    if (isEmpty(item) || window.confirm(`Remove ${name.toLowerCase()}?`)) onChange(items.filter((row) => row.id !== item.id));
+                  }}
+                >
+                  <Trash2 size={15} />
+                </button>
+              </span>
             </div>
-            <label className="flex items-center gap-2 text-sm">
-              <input
-                type="radio"
-                name="correct-answer"
-                checked={practice.correctAnswerId === answer.id}
-                disabled={disabled}
-                onChange={() => onChange({ ...practice, correctAnswerId: answer.id, approvedReply: answer.label })}
-              />
-              Correct answer
-            </label>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={disabled || practice.answers.length <= 2}
-              onClick={() => {
-                if (!confirmDelete("answer")) return;
-                const answers = practice.answers.filter((row) => row.id !== answer.id);
-                onChange({
-                  ...practice,
-                  answers,
-                  correctAnswerId: practice.correctAnswerId === answer.id ? answers[0]?.id ?? "" : practice.correctAnswerId,
-                });
-              }}
-            >
-              Remove answer
-            </Button>
+            {children(item, (patch) => onChange(items.map((row) => (row.id === item.id ? { ...row, ...patch } : row))))}
           </div>
-        ))}
-      </div>
-      <div className="space-y-1">
-        <Label htmlFor="feedback-correct-title">Correct feedback title</Label>
-        <Input
-          id="feedback-correct-title"
-          value={practice.feedbackCorrectTitle}
-          disabled={disabled}
-          onChange={(event) => onChange({ ...practice, feedbackCorrectTitle: event.target.value })}
-        />
-      </div>
-      <div className="space-y-1">
-        <Label htmlFor="feedback-correct-body">Correct explanation</Label>
-        <Textarea
-          id="feedback-correct-body"
-          value={practice.feedbackCorrectBody}
-          disabled={disabled}
-          onChange={(event) => onChange({ ...practice, feedbackCorrectBody: event.target.value })}
-        />
-      </div>
-      <div className="space-y-1">
-        <Label htmlFor="feedback-review-title">Review feedback title</Label>
-        <Input
-          id="feedback-review-title"
-          value={practice.feedbackReviewTitle}
-          disabled={disabled}
-          onChange={(event) => onChange({ ...practice, feedbackReviewTitle: event.target.value })}
-        />
-      </div>
-      <div className="space-y-1">
-        <Label htmlFor="feedback-review-body">Review explanation</Label>
-        <Textarea
-          id="feedback-review-body"
-          value={practice.feedbackReviewBody}
-          disabled={disabled}
-          onChange={(event) => onChange({ ...practice, feedbackReviewBody: event.target.value })}
-        />
-      </div>
-    </section>
+        );
+      })}
+      {items.length < max ? (
+        <button type="button" className="academy-outline-btn academy-add-btn" onClick={() => onChange([...items, create(items.length)])}>
+          <Plus size={15} /> Add {noun.toLowerCase()}
+        </button>
+      ) : null}
+    </div>
   );
 }
 
-type ConversationEditorProps = {
+type TextItem = { id: string; title: string; body: string };
+
+export function TextItemEditor<T extends TextItem>({
+  title,
+  noun,
+  items,
+  min = 1,
+  max = 8,
+  bodyLabel = "Details",
+  bodyOptional,
+  tone,
+  placeholders,
+  extra,
+  defaults,
+  onChange,
+}: {
+  title: string;
+  noun: string;
+  items: T[];
+  min?: number;
+  max?: number;
+  bodyLabel?: string;
+  bodyOptional?: boolean;
+  tone?: "good" | "review";
+  placeholders: [string, string];
+  extra?: (item: T, update: (patch: Partial<T>) => void) => ReactNode;
+  defaults?: Partial<T>;
+  onChange: (items: T[]) => void;
+}) {
+  return (
+    <div className={tone ? `academy-tone-${tone}` : undefined}>
+    <ItemList
+      title={title}
+      noun={noun}
+      items={items}
+      min={min}
+      max={max}
+      create={() => ({ ...defaults, id: newId("item"), title: "", body: "" }) as T}
+      isEmpty={(item) => !item.title && !item.body}
+      onChange={onChange}
+    >
+      {(item, update) => (
+        <>
+          <Field id={`${item.id}-title`} label="Heading" value={item.title} placeholder={placeholders[0]} onChange={(value) => update({ title: value } as Partial<T>)} />
+          <Field id={`${item.id}-body`} label={bodyLabel} tag={bodyOptional ? "Optional" : undefined} multiline value={item.body} placeholder={placeholders[1]} onChange={(value) => update({ body: value } as Partial<T>)} />
+          {extra?.(item, update)}
+        </>
+      )}
+    </ItemList>
+    </div>
+  );
+}
+
+export function InstructionEditor({ items, onChange }: { items: InstructionBlock[]; onChange: (items: InstructionBlock[]) => void }) {
+  return (
+    <TextItemEditor
+      title="Key points"
+      noun="Key point"
+      items={items}
+      min={0}
+      max={12}
+      placeholders={["e.g. Arrive early", "e.g. Be in position ten minutes before pick-up."]}
+      defaults={{ tone: "positive" }}
+      onChange={onChange}
+      extra={(item, update) => (
+        <div className="academy-field">
+          <label className="academy-label" htmlFor={`${item.id}-tone`}>Show as</label>
+          <select id={`${item.id}-tone`} className="academy-input" value={item.tone} onChange={(event) => update({ tone: event.target.value === "negative" ? "negative" : "positive" })}>
+            <option value="positive">Something to do</option>
+            <option value="negative">Something to avoid</option>
+          </select>
+        </div>
+      )}
+    />
+  );
+}
+
+export function ChecklistEditor({ items, onChange }: { items: ChecklistItem[]; onChange: (items: ChecklistItem[]) => void }) {
+  return (
+    <TextItemEditor
+      title="Checklist items"
+      noun="Item"
+      items={items}
+      min={2}
+      max={12}
+      bodyOptional
+      placeholders={["e.g. Check the cabin is clean", "e.g. Seats, windows and floor mats."]}
+      defaults={{ required: true }}
+      onChange={onChange}
+      extra={(item, update) => (
+        <label className="academy-check">
+          <input type="checkbox" checked={item.required} onChange={(event) => update({ required: event.target.checked })} />
+          Must be ticked before continuing
+        </label>
+      )}
+    />
+  );
+}
+
+export function ConversationEditor({
+  setting,
+  turns,
+  onChange,
+}: {
   setting: string;
   turns: ConversationTurn[];
-  disabled?: boolean;
   onChange: (value: { setting: string; turns: ConversationTurn[] }) => void;
-};
-
-export function ConversationEditor({ setting, turns, disabled, onChange }: ConversationEditorProps) {
+}) {
   return (
-    <section className="space-y-3 rounded-lg border border-border p-4">
-      <h3 className="font-medium">Conversation</h3>
-      <div className="space-y-1">
-        <Label htmlFor="conversation-setting">Setting</Label>
-        <Textarea
-          id="conversation-setting"
-          value={setting}
-          disabled={disabled}
-          onChange={(event) => onChange({ setting: event.target.value, turns })}
-        />
-      </div>
-      <div className="flex justify-end">
-        <Button
-          type="button"
-          variant="outline"
-          disabled={disabled}
-          onClick={() => onChange({ setting, turns: [...turns, { id: newId("turn"), speaker: "Chauffeur", text: "" }] })}
-        >
-          Add turn
-        </Button>
-      </div>
-      {turns.map((turn, index) => (
-        <div key={turn.id} className="space-y-2 rounded-md border border-border p-3">
-          <div className="space-y-1">
-            <Label htmlFor={`${turn.id}-speaker`}>Speaker</Label>
-            <Input
-              id={`${turn.id}-speaker`}
-              value={turn.speaker}
-              disabled={disabled}
-              onChange={(event) =>
-                onChange({
-                  setting,
-                  turns: turns.map((row) => (row.id === turn.id ? { ...row, speaker: event.target.value } : row)),
-                })
-              }
-            />
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor={`${turn.id}-text`}>Spoken text</Label>
-            <Textarea
-              id={`${turn.id}-text`}
-              value={turn.text}
-              disabled={disabled}
-              onChange={(event) =>
-                onChange({
-                  setting,
-                  turns: turns.map((row) => (row.id === turn.id ? { ...row, text: event.target.value } : row)),
-                })
-              }
-            />
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" size="sm" variant="outline" disabled={disabled || index === 0} onClick={() => onChange({ setting, turns: moveItem(turns, index, -1) })}>
-              Move up
-            </Button>
-            <Button type="button" size="sm" variant="outline" disabled={disabled || index === turns.length - 1} onClick={() => onChange({ setting, turns: moveItem(turns, index, 1) })}>
-              Move down
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={disabled}
-              onClick={() => {
-                if (confirmDelete("conversation turn")) onChange({ setting, turns: turns.filter((row) => row.id !== turn.id) });
-              }}
-            >
-              Remove turn
-            </Button>
-          </div>
-        </div>
-      ))}
-    </section>
+    <>
+      <Field id="conversation-setting" label="Where does this happen?" tag="Optional" value={setting} placeholder="e.g. Outside a hotel in Mayfair" onChange={(value) => onChange({ setting: value, turns })} />
+      <ItemList
+        title="Conversation"
+        noun="Line"
+        items={turns}
+        min={2}
+        max={12}
+        create={(index) => ({ id: newId("turn"), speaker: index % 2 ? "Chauffeur" : "Passenger", text: "" })}
+        isEmpty={(turn) => !turn.text}
+        onChange={(next) => onChange({ setting, turns: next })}
+      >
+        {(turn, update) => (
+          <>
+            <Field id={`${turn.id}-speaker`} label="Who is speaking?" value={turn.speaker} onChange={(speaker) => update({ speaker })} />
+            <Field id={`${turn.id}-text`} label="What do they say?" multiline value={turn.text} placeholder="e.g. Could we stop for a coffee on the way?" onChange={(text) => update({ text })} />
+          </>
+        )}
+      </ItemList>
+    </>
   );
 }
 
-type ChecklistEditorProps = {
-  items: ChecklistItem[];
-  disabled?: boolean;
-  onChange: (items: ChecklistItem[]) => void;
-};
-
-export function ChecklistEditor({ items, disabled, onChange }: ChecklistEditorProps) {
+export function QuestionEditor({
+  practice,
+  scenario,
+  error,
+  onChange,
+}: {
+  practice: PracticeDefinition;
+  scenario: boolean;
+  error?: string | null;
+  onChange: (practice: PracticeDefinition) => void;
+}) {
+  const noun = scenario ? "Response" : "Answer";
   return (
-    <section className="space-y-3 rounded-lg border border-border p-4">
-      <div className="flex items-center justify-between">
-        <h3 className="font-medium">Checklist</h3>
-        <Button
-          type="button"
-          variant="outline"
-          disabled={disabled}
-          onClick={() => onChange([...items, { id: newId("check"), title: "", body: "", required: true }])}
-        >
-          Add checklist item
-        </Button>
-      </div>
-      {items.map((item, index) => (
-        <div key={item.id} className="space-y-2 rounded-md border border-border p-3">
-          <div className="space-y-1">
-            <Label htmlFor={`${item.id}-title`}>Item title</Label>
-            <Input
-              id={`${item.id}-title`}
-              value={item.title}
-              disabled={disabled}
-              onChange={(event) =>
-                onChange(items.map((row) => (row.id === item.id ? { ...row, title: event.target.value } : row)))
-              }
-            />
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor={`${item.id}-body`}>Supporting text</Label>
-            <Textarea
-              id={`${item.id}-body`}
-              value={item.body}
-              disabled={disabled}
-              onChange={(event) =>
-                onChange(items.map((row) => (row.id === item.id ? { ...row, body: event.target.value } : row)))
-              }
-            />
-          </div>
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={item.required}
-              disabled={disabled}
-              onChange={(event) =>
-                onChange(items.map((row) => (row.id === item.id ? { ...row, required: event.target.checked } : row)))
-              }
-            />
-            Required
-          </label>
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" size="sm" variant="outline" disabled={disabled || index === 0} onClick={() => onChange(moveItem(items, index, -1))}>
-              Move up
-            </Button>
-            <Button type="button" size="sm" variant="outline" disabled={disabled || index === items.length - 1} onClick={() => onChange(moveItem(items, index, 1))}>
-              Move down
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={disabled}
-              onClick={() => {
-                if (confirmDelete("checklist item")) onChange(items.filter((row) => row.id !== item.id));
-              }}
-            >
-              Remove item
-            </Button>
-          </div>
-        </div>
-      ))}
-    </section>
+    <>
+      {scenario ? (
+        <Field id="practice-quote" label="What does the passenger say?" tag="Optional" multiline value={practice.quote ?? ""} placeholder="e.g. Can I book you directly next time?" onChange={(value) => onChange({ ...practice, quote: value || null })} />
+      ) : null}
+      <Field id="practice-prompt" label="Question" tag="Required" value={practice.prompt} error={error} placeholder={scenario ? "e.g. How do you respond?" : "e.g. When should you arrive for a pick-up?"} onChange={(prompt) => onChange({ ...practice, prompt })} />
+      <ItemList
+        title={`${noun}s`}
+        noun={noun}
+        items={practice.answers}
+        min={2}
+        max={6}
+        create={() => ({ id: newId("answer"), label: "" })}
+        isEmpty={(answer) => !answer.label}
+        onChange={(answers) =>
+          onChange({
+            ...practice,
+            answers,
+            correctAnswerId: answers.some((answer) => answer.id === practice.correctAnswerId) ? practice.correctAnswerId : answers[0]?.id ?? "",
+          })
+        }
+      >
+        {(answer, update) => (
+          <>
+            <input className="academy-input" aria-label={`${noun} text`} data-answer={answer.id} value={answer.label} placeholder={`Write this ${noun.toLowerCase()}`} onChange={(event) => update({ label: event.target.value })} />
+            <label className="academy-check">
+              <input type="radio" name="correct-answer" checked={practice.correctAnswerId === answer.id} onChange={() => onChange({ ...practice, correctAnswerId: answer.id, approvedReply: null })} />
+              This is the correct {noun.toLowerCase()}
+            </label>
+          </>
+        )}
+      </ItemList>
+    </>
   );
 }
 
-type TimelineEditorProps = {
-  steps: TimelineStep[];
-  disabled?: boolean;
-  onChange: (steps: TimelineStep[]) => void;
-};
-
-export function TimelineEditor({ steps, disabled, onChange }: TimelineEditorProps) {
+export function FeedbackEditor({ practice, onChange }: { practice: PracticeDefinition; onChange: (practice: PracticeDefinition) => void }) {
+  const set = (key: keyof PracticeDefinition) => (value: string) => onChange({ ...practice, [key]: value });
   return (
-    <section className="space-y-3 rounded-lg border border-border p-4">
-      <div className="flex items-center justify-between">
-        <h3 className="font-medium">Process steps</h3>
-        <Button
-          type="button"
-          variant="outline"
-          disabled={disabled}
-          onClick={() => onChange([...steps, { id: newId("step"), title: "", body: "" }])}
-        >
-          Add step
-        </Button>
+    <div className="academy-items">
+      <div className="academy-item academy-item-good">
+        <span className="academy-item-name">Feedback for the correct answer</span>
+        <Field id="feedback-correct-title" label="Heading" value={practice.feedbackCorrectTitle} onChange={set("feedbackCorrectTitle")} />
+        <Field id="feedback-correct-body" label="Explanation" multiline value={practice.feedbackCorrectBody} onChange={set("feedbackCorrectBody")} />
       </div>
-      {steps.map((step, index) => (
-        <div key={step.id} className="space-y-2 rounded-md border border-border p-3">
-          <p className="text-xs text-muted-foreground">Step {index + 1}</p>
-          <Input
-            value={step.title}
-            disabled={disabled}
-            onChange={(event) => onChange(steps.map((row) => (row.id === step.id ? { ...row, title: event.target.value } : row)))}
-          />
-          <Textarea
-            value={step.body}
-            disabled={disabled}
-            onChange={(event) => onChange(steps.map((row) => (row.id === step.id ? { ...row, body: event.target.value } : row)))}
-          />
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" size="sm" variant="outline" disabled={disabled || index === 0} onClick={() => onChange(moveItem(steps, index, -1))}>
-              Move up
-            </Button>
-            <Button type="button" size="sm" variant="outline" disabled={disabled || index === steps.length - 1} onClick={() => onChange(moveItem(steps, index, 1))}>
-              Move down
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={disabled}
-              onClick={() => {
-                if (confirmDelete("step")) onChange(steps.filter((row) => row.id !== step.id));
-              }}
-            >
-              Remove step
-            </Button>
-          </div>
-        </div>
-      ))}
-    </section>
-  );
-}
-
-type PolicyEditorProps = {
-  rules: PolicyRule[];
-  closing: string;
-  disabled?: boolean;
-  onChange: (value: { rules: PolicyRule[]; closing: string | null }) => void;
-};
-
-export function PolicyEditor({ rules, closing, disabled, onChange }: PolicyEditorProps) {
-  return (
-    <section className="space-y-3 rounded-lg border border-border p-4">
-      <div className="flex items-center justify-between">
-        <h3 className="font-medium">Rules</h3>
-        <Button
-          type="button"
-          variant="outline"
-          disabled={disabled}
-          onClick={() => onChange({ rules: [...rules, { id: newId("rule"), title: "", body: "" }], closing })}
-        >
-          Add rule
-        </Button>
+      <div className="academy-item academy-item-review">
+        <span className="academy-item-name">Feedback for an incorrect answer</span>
+        <Field id="feedback-review-title" label="Heading" value={practice.feedbackReviewTitle} onChange={set("feedbackReviewTitle")} />
+        <Field id="feedback-review-body" label="Explanation" multiline value={practice.feedbackReviewBody} onChange={set("feedbackReviewBody")} />
       </div>
-      {rules.map((rule, index) => (
-        <div key={rule.id} className="space-y-2 rounded-md border border-border p-3">
-          <Input
-            value={rule.title}
-            disabled={disabled}
-            onChange={(event) =>
-              onChange({
-                rules: rules.map((row) => (row.id === rule.id ? { ...row, title: event.target.value } : row)),
-                closing,
-              })
-            }
-          />
-          <Textarea
-            value={rule.body}
-            disabled={disabled}
-            onChange={(event) =>
-              onChange({
-                rules: rules.map((row) => (row.id === rule.id ? { ...row, body: event.target.value } : row)),
-                closing,
-              })
-            }
-          />
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" size="sm" variant="outline" disabled={disabled || index === 0} onClick={() => onChange({ rules: moveItem(rules, index, -1), closing })}>
-              Move up
-            </Button>
-            <Button type="button" size="sm" variant="outline" disabled={disabled || index === rules.length - 1} onClick={() => onChange({ rules: moveItem(rules, index, 1), closing })}>
-              Move down
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={disabled}
-              onClick={() => {
-                if (confirmDelete("rule")) onChange({ rules: rules.filter((row) => row.id !== rule.id), closing });
-              }}
-            >
-              Remove rule
-            </Button>
-          </div>
-        </div>
-      ))}
-      <div className="space-y-1">
-        <Label htmlFor="policy-closing">Optional closing note</Label>
-        <Textarea
-          id="policy-closing"
-          value={closing}
-          disabled={disabled}
-          onChange={(event) => onChange({ rules, closing: event.target.value || null })}
-        />
-      </div>
-    </section>
+    </div>
   );
 }

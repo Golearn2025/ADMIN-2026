@@ -1,83 +1,148 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { apiFetch } from "@/lib/api/apiClient";
+import { useEffect, useRef, useState } from "react";
+import { Check, Search, Upload, X } from "lucide-react";
 import type { AcademyMediaListItem } from "@/lib/academy/media-library/types";
 import { ACADEMY_MEDIA_CATEGORIES } from "@/lib/academy/media-library/categories";
+import { ACADEMY_MEDIA_ACCEPT } from "@/lib/academy/media-library/framing";
 import { AcademyMediaFrame } from "./AcademyMediaFrame";
+import { mediaSourceLabel, mediaUsageSummary, uploadMediaFile, useMediaLibrary } from "./academy-media-client";
+
+export function AcademyMediaFilters({
+  query,
+  category,
+  onQuery,
+  onCategory,
+  children,
+}: {
+  query: string;
+  category: string;
+  onQuery: (value: string) => void;
+  onCategory: (value: string) => void;
+  children?: React.ReactNode;
+}) {
+  return (
+    <div className="academy-catalogue-toolbar">
+      <label className="academy-search">
+        <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#716e68]" size={16} />
+        <input className="academy-input academy-input-search" type="search" aria-label="Search photographs" value={query} onChange={(event) => onQuery(event.target.value)} placeholder="Search photographs" />
+      </label>
+      <select className="academy-input academy-input-auto" aria-label="Category" value={category} onChange={(event) => onCategory(event.target.value)}>
+        <option value="">All categories</option>
+        {ACADEMY_MEDIA_CATEGORIES.map((item) => (
+          <option key={item} value={item}>
+            {item}
+          </option>
+        ))}
+      </select>
+      {children}
+    </div>
+  );
+}
 
 export function AcademyMediaPicker({
-  open,
+  currentId,
   onClose,
   onSelect,
 }: {
-  open: boolean;
+  currentId?: string;
   onClose: () => void;
   onSelect: (item: AcademyMediaListItem) => void;
 }) {
-  const [items, setItems] = useState<AcademyMediaListItem[]>([]);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [chosen, setChosen] = useState<AcademyMediaListItem | null>(null);
+  const [progress, setProgress] = useState<number | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const { items, loading, error, storageReady, reload } = useMediaLibrary(true, { query, category });
 
   useEffect(() => {
-    if (!open) return;
-    setLoading(true);
-    const params = new URLSearchParams();
-    if (query.trim()) params.set("q", query.trim());
-    if (category) params.set("category", category);
-    apiFetch(`/api/admin/academy/media?${params}`)
-      .then(async (response) => {
-        const body = await response.json();
-        if (!response.ok) throw new Error(body.error || "Unable to load the media library.");
-        setItems(body.items ?? []);
-        setError(null);
-      })
-      .catch((err: Error) => setError(err.message))
-      .finally(() => setLoading(false));
-  }, [open, query, category]);
+    // The top layer keeps the dialog centred regardless of page layout containment.
+    const element = dialog.current;
+    if (element && !element.open) element.showModal();
+    panel.current?.focus();
+    return () => element?.close();
+  }, []);
 
-  const visible = useMemo(() => items, [items]);
-  if (!open) return null;
+  async function upload(file: File) {
+    setUploadError(null);
+    setProgress(0);
+    try {
+      const item = await uploadMediaFile("/api/admin/academy/media", file, { category, onProgress: setProgress });
+      setQuery("");
+      setChosen(item);
+      await reload();
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : "The photograph could not be uploaded.");
+    } finally {
+      setProgress(null);
+    }
+  }
 
   return (
-    <div className="academy-media-picker" role="dialog" aria-label="Choose Academy photograph">
-      <div className="academy-media-picker-panel academy-studio-card">
-        <div className="academy-page-head">
+    <dialog ref={dialog} className="academy-media-picker" aria-label="Media Library" onCancel={(event) => { event.preventDefault(); onClose(); }} onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
+      <div className="academy-media-picker-panel academy-studio-card" ref={panel} tabIndex={-1}>
+        <div className="academy-row">
           <h2 className="text-xl">Media Library</h2>
-          <button type="button" className="academy-outline-btn" onClick={onClose}>
-            Close
-          </button>
-        </div>
-        <div className="academy-catalogue-toolbar">
-          <input
-            className="h-11 w-full rounded-xl border bg-white px-3 text-sm"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search photographs"
-          />
-          <select className="h-11 rounded-xl border bg-white px-3 text-sm" value={category} onChange={(event) => setCategory(event.target.value)}>
-            <option value="">All categories</option>
-            {ACADEMY_MEDIA_CATEGORIES.map((item) => (
-              <option key={item} value={item}>
-                {item}
-              </option>
-            ))}
-          </select>
-        </div>
-        {loading ? <p className="academy-studio-muted text-sm">Loading photographs…</p> : null}
-        {error ? <p className="text-sm text-destructive">{error}</p> : null}
-        {!loading && visible.length === 0 ? <p className="academy-studio-muted text-sm">No photographs match this filter.</p> : null}
-        <div className="academy-media-grid">
-          {visible.map((item) => (
-            <button key={item.id} type="button" className="academy-media-card academy-studio-card" onClick={() => onSelect(item)}>
-              <AcademyMediaFrame src={item.thumbUrl} alt={item.alt} objectPosition={item.objectPosition} />
-              <span>{item.alt}</span>
+          <div className="academy-actions">
+            <input ref={input} hidden type="file" accept={ACADEMY_MEDIA_ACCEPT} onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = "";
+              if (file) void upload(file);
+            }} />
+            <button type="button" className="academy-outline-btn" disabled={progress !== null} onClick={() => input.current?.click()}>
+              <Upload size={16} /> {progress !== null ? `Uploading ${progress}%` : "Upload photo"}
             </button>
-          ))}
+            <button type="button" className="academy-icon-btn" onClick={onClose} aria-label="Close Media Library">
+              <X size={16} />
+            </button>
+          </div>
+        </div>
+        {!storageReady ? <p className="academy-notice">Photographs can be previewed for now. Saving them to courses will be available soon.</p> : null}
+        {uploadError ? <p className="academy-error" role="alert">{uploadError}</p> : null}
+        <AcademyMediaFilters query={query} category={category} onQuery={setQuery} onCategory={setCategory} />
+        <div className="academy-media-picker-body">
+          {error ? (
+            <div className="academy-actions">
+              <p className="academy-error" role="alert">{error}</p>
+              <button type="button" className="academy-outline-btn" onClick={() => void reload()}>Try again</button>
+            </div>
+          ) : loading && items.length === 0 ? (
+            <p className="academy-hint">Loading photographs…</p>
+          ) : items.length === 0 ? (
+            <p className="academy-hint">No photographs found. Try another search or category.</p>
+          ) : (
+            <div className="academy-media-grid">
+              {items.map((item) => {
+                const active = chosen ? chosen.id === item.id : currentId === item.id;
+                const badge = mediaSourceLabel(item);
+                return (
+                  <button key={item.id} type="button" className="academy-media-card" aria-pressed={active} onClick={() => setChosen(item)} onDoubleClick={() => onSelect(item)}>
+                    <AcademyMediaFrame src={item.thumbUrl} alt="" objectPosition={item.objectPosition}>
+                      {badge ? <span className="academy-media-badge">{badge}</span> : null}
+                      {active ? <span className="academy-template-check"><Check size={13} /></span> : null}
+                    </AcademyMediaFrame>
+                    <span className="academy-media-meta">
+                      <strong>{item.alt}</strong>
+                      <small>{item.category} · {mediaUsageSummary(item)}</small>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+        <div className="academy-row">
+          <a className="academy-link" href="/academy/media" target="_blank" rel="noreferrer">Open full Media Library in a new tab</a>
+          <div className="academy-actions">
+            <button type="button" className="academy-outline-btn" onClick={onClose}>Cancel</button>
+            <button type="button" className="academy-primary-btn" disabled={!chosen} onClick={() => chosen && onSelect(chosen)}>Use this photograph</button>
+          </div>
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }

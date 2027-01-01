@@ -7,9 +7,10 @@ type AcademyHeaderProps = {
   variant: "home" | "lesson";
   onBack?: () => void;
   onExit?: () => void;
+  exitLabel?: string;
 };
 
-export function AcademyHeader({ variant, onBack, onExit }: AcademyHeaderProps) {
+export function AcademyHeader({ variant, onBack, onExit, exitLabel }: AcademyHeaderProps) {
   if (variant === "home") {
     return (
       <header className="academy-c-header academy-c-header-home">
@@ -25,7 +26,7 @@ export function AcademyHeader({ variant, onBack, onExit }: AcademyHeaderProps) {
       </button>
       <AcademyBrand stacked />
       <button type="button" className="academy-c-exit" onClick={onExit}>
-        Save & exit
+        {exitLabel ?? "Save & exit"}
       </button>
     </header>
   );

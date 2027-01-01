@@ -1,118 +1,131 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useRef, useState } from "react";
+import { Crop, ImagePlus, Images, RefreshCw, Trash2, Upload } from "lucide-react";
+import { MEDIA_UNAVAILABLE_MESSAGE, NO_MEDIA, type LessonMediaChoice } from "@/lib/academy/lesson-draft";
+import { ACADEMY_MEDIA_ACCEPT, ACADEMY_MEDIA_FORMATS } from "@/lib/academy/media-library/framing";
 import type { AcademyMediaListItem } from "@/lib/academy/media-library/types";
-import { AcademyMediaAspectPreviews, AcademyMediaFrame } from "./AcademyMediaFrame";
+import { AcademyFramingControls, AcademyMediaFrame } from "./AcademyMediaFrame";
 import { AcademyMediaPicker } from "./AcademyMediaPicker";
-import { apiFetch } from "@/lib/api/apiClient";
+import { uploadMediaFile } from "./academy-media-client";
 
 export function AcademyMediaField({
-  label,
-  mediaId,
-  src,
-  alt,
-  objectPosition,
-  durable = false,
+  value,
   disabled,
   required,
+  error,
   onChange,
 }: {
-  label: string;
-  mediaId: string;
-  src: string | null;
-  alt: string;
-  objectPosition?: string;
-  durable?: boolean;
+  value: LessonMediaChoice;
   disabled?: boolean;
   required?: boolean;
-  onChange: (next: { mediaId: string; src: string | null; alt: string; objectPosition: string; durable: boolean }) => void;
+  error?: string | null;
+  onChange: (next: LessonMediaChoice) => void;
 }) {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [framing, setFraming] = useState(false);
-  const [focal, setFocal] = useState(objectPosition ?? "50% 40%");
+  const [over, setOver] = useState(false);
+  const [progress, setProgress] = useState<number | null>(null);
+  const [failed, setFailed] = useState<{ file: File; message: string } | null>(null);
+  const input = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    setFocal(objectPosition ?? "50% 40%");
-  }, [objectPosition, mediaId]);
+  function choose(item: AcademyMediaListItem) {
+    setFailed(null);
+    setPickerOpen(false);
+    setFraming(false);
+    onChange({ mediaId: item.id, src: item.displayUrl, alt: item.alt, objectPosition: item.objectPosition, durable: item.durable });
+  }
 
-  async function persistFocal(next: string) {
-    setFocal(next);
-    onChange({ mediaId, src, alt, objectPosition: next, durable });
-    if (!mediaId) return;
-    const [x, y] = next.split(" ").map((part) => Number(part.replace("%", "")));
-    await apiFetch(`/api/admin/academy/media/${mediaId}`, {
-      method: "PATCH",
-      body: JSON.stringify({ focalPoint: { x, y } }),
-    }).catch(() => undefined);
+  async function upload(file: File) {
+    setFailed(null);
+    setProgress(0);
+    try {
+      choose(await uploadMediaFile("/api/admin/academy/media", file, { onProgress: setProgress }));
+    } catch (err) {
+      setFailed({ file, message: err instanceof Error ? err.message : "The photograph could not be uploaded." });
+    } finally {
+      setProgress(null);
+    }
   }
 
   return (
-    <div className="space-y-2">
-      <p className="font-semibold">{label}</p>
-      <AcademyMediaFrame src={src} alt={alt || label} objectPosition={focal} />
-      <div className="flex flex-wrap gap-2">
-        <button type="button" className="academy-outline-btn" disabled={disabled} onClick={() => setPickerOpen(true)}>
-          Replace
-        </button>
-        <button
-          type="button"
-          className="academy-ghost-btn"
-          disabled={disabled || !mediaId}
-          onClick={() => onChange({ mediaId: "", src: null, alt: "", objectPosition: "50% 40%", durable: true })}
-        >
-          Remove
-        </button>
-        <button type="button" className="academy-ghost-btn" disabled={disabled || !src} onClick={() => setFraming((value) => !value)}>
-          Adjust framing
-        </button>
+    <div className="academy-media-field">
+      <div className="academy-label-row">
+        <span className="academy-label">Photograph</span>
+        <span className="academy-tag">{required ? "Required" : "Optional"}</span>
       </div>
-      {required && !mediaId ? <p className="text-sm text-destructive">This template needs a photograph.</p> : null}
-      {mediaId && !durable ? (
-        <p className="academy-studio-muted text-sm">
-          This photograph can be previewed here. Attaching it to a hosted course waits for private Storage approval.
-        </p>
-      ) : null}
-      {framing && src ? (
-        <div className="academy-studio-card p-3">
-          <label className="block text-sm">
-            Horizontal focus
-            <input
-              type="range"
-              min={0}
-              max={100}
-              value={Number((focal.split(" ")[0] || "50").replace("%", ""))}
-              onChange={(event) => persistFocal(`${event.target.value}% ${focal.split(" ")[1] || "40%"}`)}
-            />
-          </label>
-          <label className="mt-2 block text-sm">
-            Vertical focus
-            <input
-              type="range"
-              min={0}
-              max={100}
-              value={Number((focal.split(" ")[1] || "40").replace("%", ""))}
-              onChange={(event) => persistFocal(`${focal.split(" ")[0] || "50%"} ${event.target.value}%`)}
-            />
-          </label>
-          <AcademyMediaAspectPreviews src={src} alt={alt || label} objectPosition={focal} />
-          <p className="academy-studio-muted mt-2 text-sm">Framing changes the preview crop only. The original file stays unchanged.</p>
+      {value.mediaId ? (
+        <>
+          <AcademyMediaFrame src={value.src} alt={value.alt} objectPosition={value.objectPosition} className="academy-media-selected" />
+          {disabled ? null : (
+            <div className="academy-actions">
+              <button type="button" className="academy-outline-btn" onClick={() => setPickerOpen(true)}>
+                <RefreshCw size={15} /> Replace
+              </button>
+              <button type="button" className="academy-outline-btn" disabled={!value.src} aria-expanded={framing} onClick={() => setFraming((open) => !open)}>
+                <Crop size={15} /> {framing ? "Done framing" : "Adjust framing"}
+              </button>
+              <button type="button" className="academy-ghost-btn" onClick={() => { setFraming(false); onChange(NO_MEDIA); }}>
+                <Trash2 size={15} /> Remove
+              </button>
+            </div>
+          )}
+          {!value.durable && !error ? <p className="academy-notice">{MEDIA_UNAVAILABLE_MESSAGE}</p> : null}
+          {framing && value.src ? (
+            <>
+              {value.durable ? <p className="academy-notice">Framing changes here are for preview only and will not be saved yet. To keep a change, adjust it in the Media Library.</p> : null}
+              <AcademyFramingControls src={value.src} alt={value.alt} objectPosition={value.objectPosition} onChange={(objectPosition) => onChange({ ...value, objectPosition })} />
+            </>
+          ) : null}
+        </>
+      ) : disabled ? (
+        <p className="academy-hint">No photograph.</p>
+      ) : (
+        <div
+          className="academy-dropzone"
+          data-over={over ? "true" : "false"}
+          onDragOver={(event) => { event.preventDefault(); setOver(true); }}
+          onDragLeave={() => setOver(false)}
+          onDrop={(event) => {
+            event.preventDefault();
+            setOver(false);
+            const file = event.dataTransfer.files?.[0];
+            if (file && progress === null) void upload(file);
+          }}
+        >
+          <ImagePlus size={26} strokeWidth={1.6} aria-hidden="true" />
+          <strong>Add a photograph</strong>
+          <span className="academy-hint">Drag and drop your image here</span>
+          <input ref={input} hidden type="file" accept={ACADEMY_MEDIA_ACCEPT} data-testid="lesson-photo-input" onChange={(event) => {
+            const file = event.target.files?.[0];
+            event.target.value = "";
+            if (file) void upload(file);
+          }} />
+          {progress !== null ? (
+            <div className="academy-upload-progress" role="status">
+              <progress max={100} value={progress} /> Uploading… {progress}%
+            </div>
+          ) : (
+            <div className="academy-actions">
+              <button type="button" className="academy-outline-btn" onClick={() => input.current?.click()}>
+                <Upload size={15} /> Upload photo
+              </button>
+              <button type="button" className="academy-outline-btn" onClick={() => setPickerOpen(true)}>
+                <Images size={15} /> Choose from Media Library
+              </button>
+            </div>
+          )}
+          <small className="academy-hint">{ACADEMY_MEDIA_FORMATS}</small>
+        </div>
+      )}
+      {failed ? (
+        <div className="academy-actions" role="alert">
+          <p className="academy-error">{failed.message}</p>
+          <button type="button" className="academy-link" onClick={() => void upload(failed.file)}>Try again</button>
         </div>
       ) : null}
-      <AcademyMediaPicker
-        open={pickerOpen}
-        onClose={() => setPickerOpen(false)}
-        onSelect={(item: AcademyMediaListItem) => {
-          setFocal(item.objectPosition);
-          onChange({
-            mediaId: item.id,
-            src: item.displayUrl,
-            alt: item.alt,
-            objectPosition: item.objectPosition,
-            durable: item.durable,
-          });
-          setPickerOpen(false);
-        }}
-      />
+      {error ? <p className="academy-error" role="alert">{error}</p> : null}
+      {pickerOpen ? <AcademyMediaPicker currentId={value.mediaId} onClose={() => setPickerOpen(false)} onSelect={choose} /> : null}
     </div>
   );
 }

@@ -1,436 +1,388 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import Link from "next/link";
-import {
-  ChecklistEditor,
-  ConversationEditor,
-  ExampleEditor,
-  InstructionEditor,
-  PolicyEditor,
-  QuestionEditor,
-  TimelineEditor,
-} from "@/components/academy/admin/lesson-editors";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { apiFetch } from "@/lib/api/apiClient";
-import type { LessonBuilderView } from "@/lib/academy/contracts";
-import type {
-  ChecklistItem,
-  ConversationTurn,
-  DoDontItem,
-  InstructionBlock,
-  PolicyRule,
-  PracticeDefinition,
-  TimelineStep,
-} from "@/lib/academy/domain";
-import { seedContentForTemplate } from "@/lib/academy/content/lesson-seeds";
+import type { CourseBuilderView, LessonBuilderView } from "@/lib/academy/contracts";
+import type { LessonContent } from "@/lib/academy/domain";
+import {
+  contentForTemplate,
+  draftFromLesson,
+  draftToPayload,
+  friendlyLessonErrors,
+  hasInteraction,
+  hasQuestion,
+  newLessonDraft,
+  validateLessonDraft,
+  type LessonDraft,
+  type LessonPreviewContext,
+} from "@/lib/academy/lesson-draft";
 import { isImplementedLessonTemplate, LESSON_TEMPLATES, type LessonTemplateId } from "@/lib/academy/templates";
-import { AcademyMediaField } from "@/components/academy/admin/AcademyMediaField";
-import { TEMPLATE_GALLERY_TITLES } from "@/components/academy/admin/TemplateCardPreview";
+import type { FieldError } from "@/lib/academy/validation/shared";
+import type { LessonPreviewState } from "./AcademyLivePreview";
+import { AcademyMediaField } from "./AcademyMediaField";
+import { ChecklistEditor, ConversationEditor, FeedbackEditor, Field, InstructionEditor, QuestionEditor, TextItemEditor } from "./lesson-editors";
+import { TEMPLATE_GALLERY_TITLES } from "./TemplateCardPreview";
 
-const EMPTY_PRACTICE: PracticeDefinition = {
-  id: "practice-1",
-  label: "PRACTICE",
-  heading: "What would you say?",
-  quote: null,
-  prompt: "Choose one reply.",
-  answers: [
-    { id: "answer-a", label: "Approved reply" },
-    { id: "answer-b", label: "Reply to review" },
-  ],
-  correctAnswerId: "answer-a",
-  feedbackCorrectTitle: "That is the approved reply",
-  feedbackCorrectBody: "This follows the Vantage Lane standard.",
-  feedbackReviewTitle: "Please review the professional reply",
-  feedbackReviewBody: "Review the approved reply and try the lesson again.",
-  approvedReply: "Approved reply",
+export function confirmDiscard() {
+  return window.confirm("You have unsaved changes. Discard them?");
+}
+
+/** Warns before leaving the page with unsaved work, including in-app links. */
+export function useUnsavedWarning(dirty: boolean) {
+  useEffect(() => {
+    if (!dirty) return;
+    const onUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    const onClick = (event: MouseEvent) => {
+      const link = (event.target as Element | null)?.closest?.("a[href]");
+      if (!link || link.getAttribute("target") === "_blank" || event.metaKey || event.ctrlKey) return;
+      if (!confirmDiscard()) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    };
+    window.addEventListener("beforeunload", onUnload);
+    document.addEventListener("click", onClick, true);
+    return () => {
+      window.removeEventListener("beforeunload", onUnload);
+      document.removeEventListener("click", onClick, true);
+    };
+  }, [dirty]);
+}
+
+const TEXT_LABELS: Partial<Record<LessonTemplateId, [string, string, string, string]>> = {
+  text: ["Key message", "e.g. Punctuality is the foundation of trust.", "Lesson text", "Explain the idea in a few short sentences."],
+  image: ["Key message", "e.g. A calm, well-prepared arrival sets the tone.", "Lesson text", "Describe what to notice in the photograph."],
+  interactive_scenario: ["The situation", "e.g. Your passenger asks for your personal number.", "More detail", "Add any background the chauffeur needs."],
+  rules_policy: ["Why this policy matters", "e.g. Discretion protects our passengers.", "Introduction", "Add any background before the rules."],
 };
+const DEFAULT_LABELS: [string, string, string, string] = ["Introduction", "e.g. What this lesson covers.", "More detail", "Add any extra explanation."];
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="academy-editor-section">
+      <h3>{title}</h3>
+      {children}
+    </section>
+  );
+}
+
+function contextFromCourse(course: CourseBuilderView, moduleId: string, lessonId: string | null): LessonPreviewContext {
+  const lessons = course.modules.flatMap((module) => module.lessons);
+  let number = lessons.findIndex((lesson) => lesson.id === lessonId) + 1;
+  if (!number) {
+    for (const group of course.modules) {
+      number += group.lessons.length;
+      if (group.id === moduleId) break;
+    }
+    number += 1;
+  }
+  return {
+    id: lessonId ?? "new-lesson",
+    courseId: course.course.id,
+    courseTitle: course.course.title,
+    moduleTitle: (course.modules.find((module) => module.id === moduleId)?.title ?? "").replace(/^\d+\s/, ""),
+    number,
+    totalLessons: lessons.length + (lessonId ? 0 : 1),
+  };
+}
 
 export function LessonEditorForm({
   lessonId,
   draft,
+  course,
   onSaved,
   onCancel,
-  variant = "page",
+  onPreview,
+  onDirty,
 }: {
   lessonId?: string;
-  draft?: {
-    courseId: string;
-    moduleId: string;
-    template: LessonTemplateId;
-  };
+  draft?: { courseId: string; moduleId: string; template: LessonTemplateId };
+  course?: CourseBuilderView;
   onSaved?: (view: LessonBuilderView) => void;
   onCancel?: () => void;
-  variant?: "page" | "studio";
+  onPreview?: (state: LessonPreviewState) => void;
+  onDirty?: (dirty: boolean) => void;
 }) {
-  const [data, setData] = useState<LessonBuilderView | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [fieldErrors, setFieldErrors] = useState<string[]>([]);
+  const [state, setState] = useState<LessonDraft | null>(() => (draft ? newLessonDraft(draft.template) : null));
+  const [baseline, setBaseline] = useState(() => (draft ? JSON.stringify(newLessonDraft(draft.template)) : ""));
+  const [savedId, setSavedId] = useState(lessonId ?? null);
+  const [view, setView] = useState<LessonBuilderView | null>(null);
+  const [loadedCourse, setLoadedCourse] = useState<CourseBuilderView | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [serverErrors, setServerErrors] = useState<FieldError[]>([]);
+  const [attempted, setAttempted] = useState(false);
+  const [titleTouched, setTitleTouched] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [title, setTitle] = useState("");
-  const [template, setTemplate] = useState("text");
-  const [minutes, setMinutes] = useState(2);
-  const [mediaId, setMediaId] = useState("");
-  const [mediaSrc, setMediaSrc] = useState<string | null>(null);
-  const [mediaAlt, setMediaAlt] = useState("");
-  const [mediaPosition, setMediaPosition] = useState("50% 40%");
-  const [mediaDurable, setMediaDurable] = useState(true);
-  const [statement, setStatement] = useState("");
-  const [body, setBody] = useState("");
-  const [instructions, setInstructions] = useState<InstructionBlock[]>([]);
-  const [doItems, setDoItems] = useState<DoDontItem[]>([]);
-  const [dontItems, setDontItems] = useState<DoDontItem[]>([]);
-  const [practice, setPractice] = useState<PracticeDefinition>(EMPTY_PRACTICE);
-  const [conversationSetting, setConversationSetting] = useState("");
-  const [turns, setTurns] = useState<ConversationTurn[]>([]);
-  const [checklist, setChecklist] = useState<ChecklistItem[]>([]);
-  const [steps, setSteps] = useState<TimelineStep[]>([]);
-  const [rules, setRules] = useState<PolicyRule[]>([]);
-  const [closing, setClosing] = useState("");
+  const [justSaved, setJustSaved] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const summary = useRef<HTMLDivElement>(null);
+  const builder = course ?? loadedCourse;
+  const draftCourseId = draft?.courseId;
+  const needsCourse = !course;
 
-  function hydrate(view: LessonBuilderView) {
-    setData(view);
-    setTitle(view.lesson.title);
-    setTemplate(view.lesson.template);
-    setMinutes(view.lesson.minutes);
-    setMediaId(view.lesson.mediaId ?? "");
-    setMediaSrc(view.lesson.media?.src ?? null);
-    setMediaAlt(view.lesson.media?.alt ?? "");
-    setMediaPosition(view.lesson.media?.objectPosition ?? "50% 40%");
-    setMediaDurable(!view.lesson.mediaId || view.mediaLibrary.some((item) => item.id === view.lesson.mediaId));
-    setStatement(view.lesson.content.statement ?? "");
-    setBody(view.lesson.content.body ?? "");
-    setInstructions(view.lesson.content.instructions ?? []);
-    setDoItems(view.lesson.content.comparison?.doItems ?? []);
-    setDontItems(view.lesson.content.comparison?.dontItems ?? []);
-    setPractice(view.lesson.content.practice ?? EMPTY_PRACTICE);
-    setConversationSetting(view.lesson.content.conversation?.setting ?? "");
-    setTurns(view.lesson.content.conversation?.turns ?? []);
-    setChecklist(view.lesson.content.checklist?.items ?? []);
-    setSteps(view.lesson.content.timeline?.steps ?? []);
-    setRules(view.lesson.content.policy?.rules ?? []);
-    setClosing(view.lesson.content.policy?.closing ?? "");
-  }
-
-  function load() {
-    setError(null);
-    if (draft) {
-      apiFetch(`/api/admin/academy/courses/${draft.courseId}`)
-        .then(async (response) => {
-          const payload = await response.json();
-          if (!response.ok) throw new Error(payload.error || "Unable to load course.");
-          const seeded = seedContentForTemplate(draft.template);
-          hydrate({
-            lesson: {
-              id: "draft",
-              moduleId: draft.moduleId,
-              title: "Untitled lesson",
-              template: draft.template,
-              minutes: 2,
-              sortOrder: 0,
-              hasMedia: false,
-              hasPractice: Boolean(seeded.practice),
-              icon: "shield",
-              mediaId: null,
-              media: null,
-              content: {
-                statement: seeded.statement,
-                body: seeded.body,
-                instructions: seeded.instructions,
-                comparison: seeded.comparison,
-                practice: seeded.practice,
-                conversation: seeded.conversation,
-                checklist: seeded.checklist,
-                timeline: seeded.timeline,
-                policy: seeded.policy,
-              },
-              courseId: draft.courseId,
-              courseTitle: payload.course?.title ?? "Course draft",
-              versionStatus: payload.course?.versionStatus ?? "draft",
-            },
-            templates: LESSON_TEMPLATES.map((item) => ({
-              id: item.id,
-              number: item.number,
-              title: item.title,
-              implemented: item.implemented,
-            })),
-            mediaLibrary: payload.mediaLibrary ?? [],
-            canEdit: Boolean(payload.canEdit),
-          });
-        })
-        .catch((err: Error) => setError(err.message));
-      return;
-    }
-    if (!lessonId) {
-      setError("Lesson is missing.");
-      return;
-    }
-    apiFetch(`/api/admin/academy/lessons/${lessonId}`)
-      .then(async (response) => {
-        const payload = await response.json();
-        if (!response.ok) throw new Error(payload.error || "Unable to load lesson.");
-        hydrate(payload);
-      })
-      .catch((err: Error) => setError(err.message));
+  function hydrate(next: LessonBuilderView) {
+    const loaded = draftFromLesson(next);
+    setView(next);
+    setState(loaded);
+    setBaseline(JSON.stringify(loaded));
+    setSavedId(next.lesson.id);
+    setAttempted(false);
   }
 
   useEffect(() => {
-    load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lessonId, draft?.courseId, draft?.moduleId, draft?.template]);
+    let active = true;
+    async function read(url: string) {
+      const response = await apiFetch(url);
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.error || "This lesson could not be loaded.");
+      return body;
+    }
+    setLoadError(null);
+    (async () => {
+      let courseId = draftCourseId;
+      if (lessonId) {
+        const body: LessonBuilderView = await read(`/api/admin/academy/lessons/${lessonId}`);
+        if (!active) return;
+        hydrate(body);
+        courseId = body.lesson.courseId;
+      }
+      if (needsCourse && courseId) {
+        const body: CourseBuilderView = await read(`/api/admin/academy/courses/${courseId}`);
+        if (active) setLoadedCourse(body);
+      }
+    })().catch((err: Error) => active && setLoadError(err.message));
+    return () => {
+      active = false;
+    };
+  }, [attempt, draftCourseId, lessonId, needsCourse]);
 
-  function applyTemplate(nextTemplate: string) {
-    setTemplate(nextTemplate);
-    if (!isImplementedLessonTemplate(nextTemplate)) return;
-    const seeded = seedContentForTemplate(nextTemplate);
-    if (!statement) setStatement(seeded.statement ?? "");
-    if (!body) setBody(seeded.body ?? "");
-    if (nextTemplate === "do_dont" && doItems.length === 0) {
-      setDoItems(seeded.comparison?.doItems ?? []);
-      setDontItems(seeded.comparison?.dontItems ?? []);
-    }
-    if ((nextTemplate === "interactive_scenario" || nextTemplate === "knowledge_check") && !data?.lesson.content.practice) {
-      setPractice(seeded.practice ?? EMPTY_PRACTICE);
-    }
-    if (nextTemplate === "conversation_simulation" && turns.length === 0) {
-      setConversationSetting(seeded.conversation?.setting ?? "");
-      setTurns(seeded.conversation?.turns ?? []);
-    }
-    if (nextTemplate === "interactive_checklist" && checklist.length === 0) {
-      setChecklist(seeded.checklist?.items ?? []);
-    }
-    if (nextTemplate === "process_timeline" && steps.length === 0) {
-      setSteps(seeded.timeline?.steps ?? []);
-    }
-    if (nextTemplate === "rules_policy" && rules.length === 0) {
-      setRules(seeded.policy?.rules ?? []);
-      setClosing(seeded.policy?.closing ?? "");
-    }
+  const dirty = Boolean(state) && JSON.stringify(state) !== baseline;
+  useUnsavedWarning(dirty);
+  useEffect(() => {
+    onDirty?.(dirty);
+    return () => onDirty?.(false);
+  }, [dirty, onDirty]);
+
+  const moduleId = draft?.moduleId ?? view?.lesson.moduleId ?? "";
+  useEffect(() => {
+    if (!state || !onPreview) return;
+    const context = builder
+      ? contextFromCourse(builder, moduleId, savedId)
+      : { id: savedId ?? "new-lesson", courseId: view?.lesson.courseId ?? "", courseTitle: view?.lesson.courseTitle ?? "", moduleTitle: "Lesson", number: 1, totalLessons: 1 };
+    onPreview({ draft: state, context });
+  }, [builder, moduleId, onPreview, savedId, state, view]);
+
+  if (!state) {
+    return loadError ? (
+      <div className="academy-actions">
+        <p className="academy-error" role="alert">{loadError}</p>
+        <button type="button" className="academy-outline-btn" onClick={() => setAttempt((n) => n + 1)}>Try again</button>
+      </div>
+    ) : (
+      <p className="academy-hint">Loading lesson…</p>
+    );
+  }
+
+  const { template, content } = state;
+  const canEdit = view ? view.canEdit : Boolean(builder?.canEdit);
+  const locked = !isImplementedLessonTemplate(template);
+  const errors = attempted ? [...validateLessonDraft(state), ...serverErrors] : [];
+  const errorFor = (test: (field: string) => boolean) => errors.find((error) => test(error.field))?.message ?? null;
+  const titleError = errorFor((f) => f === "title") ?? (titleTouched && state.title.trim().length < 2 ? "Enter a lesson title of at least 2 characters." : null);
+  const needsText = template === "text" || template === "image";
+  const [statementLabel, statementHint, bodyLabel, bodyHint] = TEXT_LABELS[template] ?? DEFAULT_LABELS;
+  const practice = hasQuestion(template) ? content.practice : null;
+
+  function update(patch: Partial<LessonDraft>) {
+    setState((current) => (current ? { ...current, ...patch } : current));
+    setServerErrors([]);
+    setSaveError(null);
+    setJustSaved(false);
+  }
+  const setContent = (patch: Partial<LessonContent>) => update({ content: { ...content, ...patch } });
+
+  function showSummary() {
+    requestAnimationFrame(() => summary.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
   }
 
   async function save() {
+    if (!state || saving) return;
+    setAttempted(true);
+    setSaveError(null);
+    setServerErrors([]);
+    if (validateLessonDraft(state).length) return showSummary();
     setSaving(true);
-    setError(null);
-    setFieldErrors([]);
-    if (mediaId && !mediaDurable) {
-      setSaving(false);
-      setError("Choose a stored Academy photograph before saving. Presentation and local uploads stay preview-only until private Storage is approved.");
-      return;
-    }
-    if (template === "image" && !mediaId) {
-      setSaving(false);
-      setError("An image lesson needs a photograph.");
-      return;
-    }
-    const payload = {
-      title,
-      template,
-      minutes,
-      mediaId: mediaId || null,
-      statement,
-      body,
-      instructions,
-      comparison: template === "do_dont" ? { doItems, dontItems } : null,
-      practice: template === "interactive_scenario" || template === "knowledge_check" ? practice : null,
-      conversation: template === "conversation_simulation" ? { setting: conversationSetting, turns } : null,
-      checklist: template === "interactive_checklist" ? { items: checklist } : null,
-      timeline: template === "process_timeline" ? { steps } : null,
-      policy: template === "rules_policy" ? { rules, closing: closing || null } : null,
-    };
-    if (draft) {
-      const createdResponse = await apiFetch(`/api/admin/academy/courses/${draft.courseId}/modules/${draft.moduleId}/lessons`, {
-        method: "POST",
-        body: JSON.stringify(payload),
-      });
-      const created = await createdResponse.json();
-      if (!createdResponse.ok) {
-        setSaving(false);
-        setError(created.error || "Unable to save lesson.");
-        setFieldErrors((created.errors ?? []).map((item: { message: string }) => item.message));
+    try {
+      const body = JSON.stringify(draftToPayload(state));
+      let response = savedId
+        ? await apiFetch(`/api/admin/academy/lessons/${savedId}`, { method: "PATCH", body })
+        : await apiFetch(`/api/admin/academy/courses/${draft!.courseId}/modules/${draft!.moduleId}/lessons`, { method: "POST", body });
+      let result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const fields = friendlyLessonErrors(result.errors ?? []);
+        setServerErrors(fields);
+        if (!fields.length) setSaveError(result.error || "The lesson could not be saved. Please try again.");
+        showSummary();
         return;
       }
-      const lessonResponse = await apiFetch(`/api/admin/academy/lessons/${created.lessonId}`);
-      const lessonView = await lessonResponse.json();
-      setSaving(false);
-      if (!lessonResponse.ok) {
-        setError(lessonView.error || "Lesson was saved, but the editor could not reload it.");
-        return;
+      if (!savedId) {
+        // Remember the new id so a failed reload can never create a duplicate.
+        setSavedId(result.lessonId);
+        setBaseline(JSON.stringify(state));
+        response = await apiFetch(`/api/admin/academy/lessons/${result.lessonId}`);
+        result = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          setSaveError("Your lesson was saved, but it could not be reloaded. Please refresh the page.");
+          return;
+        }
       }
-      hydrate(lessonView);
-      onSaved?.(lessonView);
-      return;
+      hydrate(result);
+      setJustSaved(true);
+      onSaved?.(result);
+    } catch {
+      setSaveError("The lesson could not be saved. Check your connection and try again.");
+      showSummary();
+    } finally {
+      setSaving(false);
     }
-    const response = await apiFetch(`/api/admin/academy/lessons/${lessonId}`, {
-      method: "PATCH",
-      body: JSON.stringify(payload),
-    });
-    const result = await response.json();
-    setSaving(false);
-    if (!response.ok) {
-      setError(result.error || "Unable to save lesson.");
-      setFieldErrors((result.errors ?? []).map((item: { message: string }) => item.message));
-      return;
-    }
-    hydrate(result);
-    onSaved?.(result);
   }
 
-  const disabled = !data?.canEdit;
-  const locked = data ? !isImplementedLessonTemplate(template) : false;
+  const groupError = (prefix: string) => {
+    const message = errorFor((f) => f.startsWith(prefix));
+    return message ? <p className="academy-error">{message}</p> : null;
+  };
 
   return (
-    <div className="space-y-4">
-      {!data && !error ? <p className="academy-studio-muted text-sm">Loading lesson…</p> : null}
-      {error ? (
-        <div className="flex flex-wrap items-center gap-2">
-          <p className="text-sm text-destructive">{error}</p>
-          <Button variant="outline" onClick={load}>
-            Retry
-          </Button>
-        </div>
-      ) : null}
-      {fieldErrors.length ? (
-        <ul className="list-disc space-y-1 pl-5 text-sm text-destructive">
-          {fieldErrors.map((item) => (
-            <li key={item}>{item}</li>
-          ))}
-        </ul>
-      ) : null}
-      {data ? (
-        <>
-          {variant === "page" ? (
-            <div className="flex flex-wrap gap-2">
-              {draft ? null : (
-                <Button variant="outline" asChild>
-                  <Link href={`/academy/learn/${data.lesson.courseId}/lessons/${data.lesson.id}`}>Preview lesson</Link>
-                </Button>
-              )}
-              {onCancel ? (
-                <button type="button" className="academy-outline-btn" onClick={onCancel}>
-                  Cancel
-                </button>
-              ) : null}
-              <button type="button" className="academy-primary-btn" onClick={save} disabled={saving || disabled || locked}>
-                Save lesson
-              </button>
-            </div>
-          ) : (
-            <div className="flex justify-end gap-2">
-              {onCancel ? (
-                <button type="button" className="academy-outline-btn" onClick={onCancel}>
-                  Cancel
-                </button>
-              ) : null}
-              <button type="button" className="academy-primary-btn academy-primary-btn-compact" onClick={save} disabled={saving || disabled || locked}>
-                Save lesson
-              </button>
-            </div>
-          )}
-          <div className="space-y-2">
-            <Label htmlFor="lesson-title">Lesson title</Label>
-            <Input id="lesson-title" value={title} disabled={disabled} onChange={(event) => setTitle(event.target.value)} />
+    <div className="academy-lesson-editor">
+      {loadError ? <p className="academy-error" role="alert">{loadError}</p> : null}
+      {(view || builder) && !canEdit ? <p className="academy-notice">This lesson is read-only.</p> : null}
+      <fieldset disabled={!canEdit || saving}>
+        <Section title="Lesson details">
+          <Field id="lesson-title" label="Lesson title" tag="Required" value={state.title} maxLength={120} placeholder="e.g. Arriving on time" error={titleError} onBlur={() => state.title && setTitleTouched(true)} onChange={(title) => update({ title })} />
+          <div className="academy-field academy-field-short">
+            <label className="academy-label" htmlFor="lesson-minutes">Time to complete (minutes)</label>
+            <input id="lesson-minutes" className="academy-input" type="number" min={1} max={180} value={state.minutes || ""} onChange={(event) => update({ minutes: Number(event.target.value) })} />
+            {groupError("minutes")}
           </div>
-          <AcademyMediaField
-            label={template === "image" ? "Lesson photograph" : "Optional photograph"}
-            mediaId={mediaId}
-            src={mediaSrc}
-            alt={mediaAlt}
-            objectPosition={mediaPosition}
-            durable={mediaDurable}
-            disabled={disabled || locked}
-            required={template === "image"}
-            onChange={(next) => {
-              setMediaId(next.mediaId);
-              setMediaSrc(next.src);
-              setMediaAlt(next.alt);
-              setMediaPosition(next.objectPosition);
-              setMediaDurable(next.durable);
-            }}
-          />
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-2">
-              <Label htmlFor="template">Template</Label>
-              <select
-                id="template"
-                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
-                value={template}
-                disabled={disabled}
-                onChange={(event) => applyTemplate(event.target.value)}
-              >
-                {(data.templates ?? []).map((item) => (
-                  <option key={item.id} value={item.id} disabled={!item.implemented}>
-                    {item.number} {TEMPLATE_GALLERY_TITLES[item.id] ?? item.title}
-                    {item.implemented ? "" : " — locked"}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="minutes">Minutes</Label>
-              <Input
-                id="minutes"
-                type="number"
-                value={minutes}
-                disabled={disabled}
-                onChange={(event) => setMinutes(Number(event.target.value))}
-              />
-            </div>
-          </div>
-          {locked ? (
-            <p className="academy-studio-muted text-sm">This template is locked until assessment and certificate rules are approved.</p>
-          ) : (
-            <>
-              <div className="space-y-2">
-                <Label htmlFor="statement">Statement</Label>
-                <Input id="statement" value={statement} disabled={disabled} onChange={(event) => setStatement(event.target.value)} />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="body">Optional supporting text</Label>
-                <Textarea id="body" value={body} disabled={disabled} onChange={(event) => setBody(event.target.value)} />
-              </div>
-              <InstructionEditor items={instructions} disabled={disabled} onChange={setInstructions} />
-              {template === "do_dont" ? (
+        </Section>
+        {locked ? (
+          <p className="academy-notice">This template is not available yet.</p>
+        ) : (
+          <>
+            <Section title="Photography and media">
+              <AcademyMediaField value={state.media} disabled={!canEdit} required={template === "image"} error={errorFor((f) => f === "mediaId")} onChange={(media) => update({ media })} />
+            </Section>
+            <Section title="Lesson content">
+              {needsText ? <p className="academy-hint">Fill in at least one of these two fields.</p> : null}
+              <Field id="lesson-statement" label={statementLabel} tag={needsText ? undefined : "Optional"} value={content.statement ?? ""} placeholder={statementHint} onChange={(statement) => setContent({ statement })} />
+              <Field id="lesson-body" label={bodyLabel} tag={needsText ? undefined : "Optional"} multiline value={content.body ?? ""} placeholder={bodyHint} error={errorFor((f) => f === "body")} onChange={(body) => setContent({ body })} />
+              {needsText || content.instructions.length ? (
                 <>
-                  <ExampleEditor title="Correct examples" addLabel="Add correct example" items={doItems} disabled={disabled} onChange={setDoItems} />
-                  <ExampleEditor title="Incorrect examples" addLabel="Add incorrect example" items={dontItems} disabled={disabled} onChange={setDontItems} />
+                  <InstructionEditor items={content.instructions} onChange={(instructions) => setContent({ instructions })} />
+                  {groupError("instructions")}
                 </>
               ) : null}
-              {template === "interactive_scenario" || template === "knowledge_check" ? (
-                <QuestionEditor practice={practice} disabled={disabled} onChange={setPractice} />
+              {template === "do_dont" && content.comparison ? (
+                <>
+                  <TextItemEditor title="Do" noun="Do example" tone="good" bodyOptional items={content.comparison.doItems} placeholders={["e.g. Greet the passenger by name", "e.g. Confirm their name quietly."]} onChange={(doItems) => setContent({ comparison: { ...content.comparison!, doItems } })} />
+                  <TextItemEditor title="Don't" noun="Don't example" tone="review" bodyOptional items={content.comparison.dontItems} placeholders={["e.g. Discuss other passengers", "e.g. Never mention who else you drive."]} onChange={(dontItems) => setContent({ comparison: { ...content.comparison!, dontItems } })} />
+                  {groupError("comparison")}
+                </>
               ) : null}
-              {template === "conversation_simulation" ? (
-                <ConversationEditor
-                  setting={conversationSetting}
-                  turns={turns}
-                  disabled={disabled}
-                  onChange={(value) => {
-                    setConversationSetting(value.setting);
-                    setTurns(value.turns);
-                  }}
-                />
+              {practice ? (
+                <>
+                  <QuestionEditor practice={practice} scenario={template === "interactive_scenario"} error={errorFor((f) => f === "practice.prompt")} onChange={(next) => setContent({ practice: next })} />
+                  {errorFor((f) => f.startsWith("practice") && f !== "practice.prompt") ? <p className="academy-error">{errorFor((f) => f.startsWith("practice") && f !== "practice.prompt")}</p> : null}
+                </>
               ) : null}
-              {template === "interactive_checklist" ? (
-                <ChecklistEditor items={checklist} disabled={disabled} onChange={setChecklist} />
+              {template === "conversation_simulation" && content.conversation ? (
+                <>
+                  <ConversationEditor {...content.conversation} onChange={(conversation) => setContent({ conversation })} />
+                  {groupError("conversation")}
+                </>
               ) : null}
-              {template === "process_timeline" ? <TimelineEditor steps={steps} disabled={disabled} onChange={setSteps} /> : null}
-              {template === "rules_policy" ? (
-                <PolicyEditor
-                  rules={rules}
-                  closing={closing}
-                  disabled={disabled}
-                  onChange={(value) => {
-                    setRules(value.rules);
-                    setClosing(value.closing ?? "");
-                  }}
-                />
+              {template === "interactive_checklist" ? <p className="academy-hint">Add the items to tick in the next section.</p> : null}
+              {template === "process_timeline" && content.timeline ? (
+                <>
+                  <TextItemEditor title="Steps" noun="Step" min={2} max={10} bodyLabel="What happens" items={content.timeline.steps} placeholders={["e.g. Check the flight", "e.g. Confirm the landing time before you set off."]} onChange={(steps) => setContent({ timeline: { steps } })} />
+                  {groupError("timeline")}
+                </>
               ) : null}
-            </>
-          )}
-        </>
-      ) : null}
+              {template === "rules_policy" && content.policy ? (
+                <>
+                  <TextItemEditor title="Rules" noun="Rule" max={12} bodyLabel="Explanation" items={content.policy.rules} placeholders={["e.g. No photographs of passengers", "e.g. Never photograph passengers or their belongings."]} onChange={(rules) => setContent({ policy: { ...content.policy!, rules } })} />
+                  <Field id="policy-closing" label="Closing note" tag="Optional" multiline value={content.policy.closing ?? ""} placeholder="e.g. If in doubt, contact the operations team." onChange={(closing) => setContent({ policy: { ...content.policy!, closing: closing || null } })} />
+                  {groupError("policy")}
+                </>
+              ) : null}
+            </Section>
+            {hasInteraction(template) ? (
+              <Section title="Interaction and feedback">
+                {practice ? <FeedbackEditor practice={practice} onChange={(next) => setContent({ practice: next })} /> : null}
+                {template === "interactive_checklist" && content.checklist ? (
+                  <>
+                    <ChecklistEditor items={content.checklist.items} onChange={(items) => setContent({ checklist: { items } })} />
+                    {groupError("checklist")}
+                  </>
+                ) : null}
+              </Section>
+            ) : null}
+            <details className="academy-editor-section academy-advanced">
+              <summary>Advanced settings</summary>
+              <div className="academy-field">
+                <label className="academy-label" htmlFor="lesson-template">Lesson template</label>
+                <select id="lesson-template" className="academy-input" value={template} onChange={(event) => {
+                  const next = event.target.value as LessonTemplateId;
+                  update({ template: next, content: contentForTemplate(next, content) });
+                }}>
+                  {LESSON_TEMPLATES.filter((item) => item.implemented).map((item) => (
+                    <option key={item.id} value={item.id}>{TEMPLATE_GALLERY_TITLES[item.id]}</option>
+                  ))}
+                </select>
+                <p className="academy-hint">Changing the template keeps your title, photograph and main text.</p>
+              </div>
+              {practice ? (
+                <>
+                  <Field id="practice-heading" label="Heading above the question" value={practice.heading} onChange={(heading) => setContent({ practice: { ...practice, heading } })} />
+                  <Field id="practice-approved" label="Model answer shown with feedback" tag="Optional" hint="Leave blank to show the correct answer." value={practice.approvedReply ?? ""} onChange={(value) => setContent({ practice: { ...practice, approvedReply: value || null } })} />
+                  {template === "knowledge_check" && practice.quote ? (
+                    <Field id="practice-quote" label="Quote" tag="Optional" value={practice.quote} onChange={(value) => setContent({ practice: { ...practice, quote: value || null } })} />
+                  ) : null}
+                </>
+              ) : null}
+            </details>
+          </>
+        )}
+      </fieldset>
+      <div ref={summary}>
+        {errors.length || saveError ? (
+          <div className="academy-error-summary" role="alert">
+            <strong>{saveError ?? "Please check the following before saving:"}</strong>
+            {errors.length ? <ul>{errors.map((error) => <li key={error.message}>{error.message}</li>)}</ul> : null}
+          </div>
+        ) : null}
+      </div>
+      <div className="academy-save-bar">
+        <span className="academy-hint" role="status">
+          {justSaved ? "Lesson saved." : dirty ? "Unsaved changes" : savedId ? "All changes saved" : "Not saved yet"}
+        </span>
+        <div className="academy-actions">
+          {onCancel ? (
+            <button type="button" className="academy-outline-btn" disabled={saving} onClick={() => (!dirty || confirmDiscard()) && onCancel()}>
+              {savedId && !dirty ? "Close" : "Cancel"}
+            </button>
+          ) : null}
+          {canEdit && !locked ? (
+            <button type="button" className="academy-primary-btn" disabled={saving} onClick={() => void save()}>
+              {saving ? "Saving…" : "Save Lesson"}
+            </button>
+          ) : null}
+        </div>
+      </div>
     </div>
   );
 }

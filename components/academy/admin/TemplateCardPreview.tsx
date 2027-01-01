@@ -1,4 +1,5 @@
-import { Check, Lock, Shield } from "lucide-react";
+import type { ReactNode } from "react";
+import { Check, Lock, Shield, X } from "lucide-react";
 import { AcademyPhoto, ACADEMY_PRESENTATION } from "./AcademyMedia";
 import type { LessonTemplateId } from "@/lib/academy/templates";
 
@@ -16,126 +17,130 @@ export const TEMPLATE_GALLERY_TITLES: Record<LessonTemplateId, string> = {
   certificate_presentation: "Certificate Presentation",
 };
 
-export function TemplateCardPreview({ id }: { id: LessonTemplateId }) {
-  if (id === "image") {
-    return (
-      <div className="academy-template-preview">
-        <AcademyPhoto {...ACADEMY_PRESENTATION.welcome} />
-      </div>
-    );
-  }
-  if (id === "do_dont") {
-    return (
-      <div className="academy-template-preview grid grid-cols-2 gap-2 p-2">
-        <div className="relative overflow-hidden rounded-lg">
-          <AcademyPhoto {...ACADEMY_PRESENTATION.appearance} />
-          <span className="absolute left-1.5 top-1.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#6f8344] text-white">
-            <Check size={12} />
-          </span>
-        </div>
-        <div className="relative overflow-hidden rounded-lg">
-          <AcademyPhoto {...ACADEMY_PRESENTATION.appearance} />
-          <span className="absolute left-1.5 top-1.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#b85d38] text-white text-[11px]">
-            ×
-          </span>
-        </div>
-      </div>
-    );
-  }
-  if (id === "interactive_scenario") {
-    return (
-      <div className="academy-template-preview grid grid-cols-[0.9fr_1.1fr] gap-2 p-2">
-        <AcademyPhoto {...ACADEMY_PRESENTATION.foundation} />
-        <div className="space-y-2 pt-2">
-          <div className="h-7 rounded-lg border bg-white" />
-          <div className="h-7 rounded-lg border bg-white" />
-        </div>
-      </div>
-    );
-  }
-  if (id === "conversation_simulation") {
-    return (
-      <div className="academy-template-preview space-y-2 p-3">
-        <div className="ml-auto h-7 w-4/5 rounded-xl bg-[#f3ead7]" />
-        <div className="flex items-center gap-2">
-          <span className="h-8 w-8 overflow-hidden rounded-full">
-            <AcademyPhoto {...ACADEMY_PRESENTATION.appearance} />
-          </span>
-          <div className="h-7 flex-1 rounded-xl border bg-white" />
-        </div>
-      </div>
-    );
-  }
-  if (id === "interactive_checklist") {
-    return (
-      <div className="academy-template-preview space-y-2 p-3 text-xs">
-        <div className="rounded-lg border bg-white px-2 py-2">☑ Cabin presentation</div>
-        <div className="rounded-lg border bg-white px-2 py-2">☑ Route confirmed</div>
-        <div className="rounded-lg border bg-white px-2 py-2">☐ Guest greeted</div>
-      </div>
-    );
-  }
-  if (id === "process_timeline") {
-    return (
-      <div className="academy-template-preview flex items-center justify-center gap-3 p-4 text-xs font-semibold text-[#967232]">
-        <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#c5a059] text-[#191816]">1</span>
-        <span className="h-px w-8 bg-[#c5a059]" />
-        <span className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-[#c5a059]">2</span>
-        <span className="h-px w-8 bg-[#c5a059]" />
-        <span className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-[#c5a059]">3</span>
-      </div>
-    );
-  }
-  if (id === "rules_policy") {
-    return (
-      <div className="academy-template-preview flex items-center justify-center p-4">
-        <div className="relative w-24 rounded-md border bg-white p-3">
-          <Shield className="mx-auto text-[#c5a059]" size={28} />
-          <div className="mt-2 h-1.5 rounded bg-[#efeae2]" />
-          <div className="mt-1 h-1.5 w-2/3 rounded bg-[#efeae2]" />
-        </div>
-      </div>
-    );
-  }
-  if (id === "knowledge_check") {
-    return (
-      <div className="academy-template-preview space-y-2 p-3">
-        <div className="h-8 rounded-lg bg-[#f3ead7]" />
-        <div className="h-7 rounded-lg border bg-white" />
-        <div className="h-7 rounded-lg border bg-white" />
-      </div>
-    );
-  }
-  if (id === "final_assessment") {
-    return (
-      <div className="academy-template-preview space-y-2 p-3">
-        <div className="h-7 rounded-lg border bg-white" />
-        <div className="h-7 rounded-lg border bg-white" />
-        <div className="flex h-7 items-center justify-center rounded-lg border bg-white text-[#716e68]">
-          <Lock size={14} />
-        </div>
-      </div>
-    );
-  }
-  if (id === "certificate_presentation") {
-    return (
-      <div className="academy-template-preview flex items-center justify-center p-3">
-        <div className="w-full rounded-md border border-[#e8e4dc] bg-white px-3 py-4 text-center">
-          <div className="mx-auto mb-2 h-6 w-6">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/academy/brand/vantage-lane-monogram.png" alt="" className="h-6 w-auto" />
-          </div>
-          <Lock className="mx-auto text-[#967232]" size={16} />
-        </div>
-      </div>
-    );
-  }
+export const TEMPLATE_GALLERY_USES: Record<LessonTemplateId, string> = {
+  text: "Use to explain an idea or standard in a few clear sentences.",
+  image: "Use when a photograph shows the standard better than words.",
+  do_dont: "Use to compare the right approach with common mistakes.",
+  interactive_scenario: "Use to practise decisions in a real-life situation.",
+  conversation_simulation: "Use to model how a conversation with a passenger should sound.",
+  interactive_checklist: "Use for routine checks chauffeurs must complete.",
+  process_timeline: "Use to walk through a procedure step by step.",
+  rules_policy: "Use to set out company rules and why they matter.",
+  knowledge_check: "Use to confirm a key fact has been understood.",
+  final_assessment: "Coming soon. A scored test at the end of a course.",
+  certificate_presentation: "Coming soon. Recognise chauffeurs who complete a course.",
+};
+
+function Answers({ options }: { options: string[] }) {
   return (
-    <div className="academy-template-preview space-y-2 p-4">
-      <div className="text-2xl font-semibold">T</div>
-      <div className="h-2 rounded bg-[#d9d3c8]" />
-      <div className="h-2 rounded bg-[#efeae2]" />
-      <div className="h-2 w-2/3 rounded bg-[#efeae2]" />
-    </div>
+    <>
+      {options.map((option, index) => (
+        <span key={option} className="am-row" data-on={index === 0 ? "true" : undefined}>
+          <i className="am-radio" />
+          {option}
+        </span>
+      ))}
+    </>
+  );
+}
+
+const MINIATURES: Record<LessonTemplateId, ReactNode> = {
+  text: (
+    <>
+      <b className="am-title">Punctuality</b>
+      <span className="am-lead">Arriving early is the first sign of care.</span>
+      <span className="am-copy">Plan your route and allow time for traffic.</span>
+      <span className="am-row"><i className="am-dot am-good"><Check size={10} /></i>Be in position 10 minutes early</span>
+    </>
+  ),
+  image: (
+    <>
+      <b className="am-title">The arrival</b>
+      <span className="am-photo"><AcademyPhoto {...ACADEMY_PRESENTATION.welcome} alt="" /></span>
+      <span className="am-lead">Wait beside the rear passenger door.</span>
+    </>
+  ),
+  do_dont: (
+    <>
+      <span className="am-compare am-do">
+        <b><i className="am-dot am-good"><Check size={10} /></i>Do</b>
+        <span>Greet the passenger by name</span>
+        <span>Offer help with luggage</span>
+      </span>
+      <span className="am-compare am-dont">
+        <b><i className="am-dot am-bad"><X size={10} /></i>Don&apos;t</b>
+        <span>Use your phone while waiting</span>
+        <span>Discuss other passengers</span>
+      </span>
+    </>
+  ),
+  interactive_scenario: (
+    <>
+      <b className="am-title">What would you do?</b>
+      <span className="am-quote">“Can I book you directly next time?”</span>
+      <Answers options={["Refer them to our booking team", "Share your personal number"]} />
+    </>
+  ),
+  conversation_simulation: (
+    <>
+      <span className="am-bubble"><b>Passenger</b>Could we stop for a coffee?</span>
+      <span className="am-bubble am-bubble-own"><b>Chauffeur</b>Of course. There is a café just ahead.</span>
+    </>
+  ),
+  interactive_checklist: (
+    <>
+      <b className="am-title">Before departure</b>
+      {["Cabin cleaned and checked", "Bottled water stocked", "Route confirmed"].map((item, index) => (
+        <span key={item} className="am-row">
+          <i className="am-box" data-on={index < 2 ? "true" : undefined}>{index < 2 ? <Check size={10} /> : null}</i>
+          {item}
+        </span>
+      ))}
+    </>
+  ),
+  process_timeline: (
+    <span className="am-steps">
+      {[["Check the flight", "Confirm landing time"], ["Meet the passenger", "Wait in arrivals"], ["Escort to the vehicle", "Assist with luggage"]].map(([title, body], index) => (
+        <span key={title} className="am-step"><i>{index + 1}</i><span><b>{title}</b><small>{body}</small></span></span>
+      ))}
+    </span>
+  ),
+  rules_policy: (
+    <>
+      <b className="am-title am-inline"><Shield size={14} /> Discretion policy</b>
+      <span className="am-rule"><b>1. Confidentiality</b><small>Keep journeys private.</small></span>
+      <span className="am-rule"><b>2. Photography</b><small>No photos of passengers.</small></span>
+    </>
+  ),
+  knowledge_check: (
+    <>
+      <small className="am-kicker">Knowledge check</small>
+      <b className="am-title">When should you arrive for a pick-up?</b>
+      <Answers options={["10 minutes early", "At the booked time"]} />
+    </>
+  ),
+  final_assessment: (
+    <>
+      <b className="am-title">Final assessment</b>
+      <span className="am-copy">Question 1 of 20</span>
+      <span className="am-bar"><i /></span>
+      <span className="am-row"><Lock size={12} /> Scored questions</span>
+    </>
+  ),
+  certificate_presentation: (
+    <span className="am-cert">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/academy/brand/vantage-lane-monogram.png" alt="" />
+      <b className="academy-editorial">Certificate of completion</b>
+      <small>Vantage Lane Academy</small>
+    </span>
+  ),
+};
+
+export function TemplateCardPreview({ id }: { id: LessonTemplateId }) {
+  return (
+    <span className="academy-template-preview" aria-hidden="true">
+      {MINIATURES[id]}
+    </span>
   );
 }

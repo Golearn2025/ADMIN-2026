@@ -7,7 +7,7 @@ const ITEMS = [
   { href: "/academy", label: "Overview" },
   { href: "/academy/courses", label: "Courses" },
   { href: "/academy/lessons", label: "Lessons" },
-  { href: "/academy/media", label: "Media" },
+  { href: "/academy/media", label: "Media Library" },
   { href: "/academy/learners", label: "Learners" },
   { href: "/academy/settings", label: "Settings" },
 ];

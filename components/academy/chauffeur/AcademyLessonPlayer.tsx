@@ -17,6 +17,8 @@ type AcademyLessonPlayerProps = {
   onExit: () => void;
   onSubmitAnswer: (answerId: string) => Promise<PracticeFeedbackView>;
   onComplete: (checkedItemIds?: string[]) => Promise<void>;
+  /** Authoring preview: lets the editor show feedback live. */
+  preview?: { feedback: PracticeFeedbackView | null; onFeedback: (feedback: PracticeFeedbackView | null) => void };
 };
 
 export function AcademyLessonPlayer({
@@ -25,9 +27,12 @@ export function AcademyLessonPlayer({
   onExit,
   onSubmitAnswer,
   onComplete,
+  preview,
 }: AcademyLessonPlayerProps) {
   const [selected, setSelected] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<PracticeFeedbackView | null>(null);
+  const [ownFeedback, setOwnFeedback] = useState<PracticeFeedbackView | null>(null);
+  const feedback = preview ? preview.feedback : ownFeedback;
+  const setFeedback = preview ? preview.onFeedback : setOwnFeedback;
   const [busy, setBusy] = useState(false);
   const [checkedItems, setCheckedItems] = useState<Record<string, boolean>>({});
   const needsAnswer = Boolean(lesson.practice);
@@ -66,7 +71,7 @@ export function AcademyLessonPlayer({
   return (
     <div className="academy-c academy-c-phone">
       <div className="academy-c-shell">
-        <AcademyHeader variant="lesson" onBack={onBack} onExit={onExit} />
+        <AcademyHeader variant="lesson" onBack={onBack} onExit={onExit} exitLabel={preview ? "Exit" : undefined} />
         <AcademySegmentedProgress current={lesson.number} total={lesson.totalLessons} />
         <p className="kicker">
           {lesson.moduleTitle} · {lesson.minutes} min
@@ -98,7 +103,7 @@ export function AcademyLessonPlayer({
           <section className="academy-c-conversation">
             {lesson.conversation.setting ? <p className="support">{lesson.conversation.setting}</p> : null}
             {lesson.conversation.turns.map((turn) => (
-              <article key={turn.id} className="academy-c-turn">
+              <article key={turn.id} className="academy-c-turn" data-chauffeur={/chauffeur|driver/i.test(turn.speaker) ? "true" : undefined}>
                 <strong>{turn.speaker}</strong>
                 <p>{turn.text}</p>
               </article>

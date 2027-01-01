@@ -465,3 +465,12 @@
   .academy-c-shell { max-width: 100%; }
   .academy-c h1 { font-size: 28px; }
 }
+
+.academy-c-turn { margin-right: 28px; border-bottom-left-radius: 4px; }
+.academy-c-turn[data-chauffeur="true"] {
+  margin-right: 0;
+  margin-left: 28px;
+  border-bottom-left-radius: 16px;
+  border-bottom-right-radius: 4px;
+  background: var(--c-quote);
+}

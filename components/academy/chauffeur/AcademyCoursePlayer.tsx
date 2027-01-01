@@ -46,7 +46,6 @@ export function AcademyCoursePlayer({ course, onOpenLesson }: AcademyCoursePlaye
           <>
             <AcademyHeader variant="home" />
             <h1>My Academy</h1>
-            <p className="support">Continue the current draft preview. Completion credit is not awarded.</p>
             {cover.kind === "media" ? (
               <AcademyHeroImage media={cover.media} />
             ) : (
@@ -72,7 +71,7 @@ export function AcademyCoursePlayer({ course, onOpenLesson }: AcademyCoursePlaye
                   onClick={() => onOpenLesson(nextLesson.id)}
                 />
               ) : (
-                <p className="support">Add the first lesson from Studio to preview it here.</p>
+                <p className="support">Lessons will appear here.</p>
               )}
             </section>
             {tab === "courses"

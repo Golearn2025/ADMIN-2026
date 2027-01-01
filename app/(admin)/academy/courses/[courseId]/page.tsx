@@ -1,221 +1,242 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { ChevronDown, ChevronLeft, ChevronUp, Eye, GripVertical, Monitor, Smartphone, Tablet } from "lucide-react";
-import { LessonEditorForm } from "@/components/academy/admin/LessonEditorForm";
+import { ChevronDown, ChevronLeft, ChevronUp, Eye, Images, Plus } from "lucide-react";
+import { confirmDiscard, LessonEditorForm, useUnsavedWarning } from "@/components/academy/admin/LessonEditorForm";
 import { useAcademyStudioChrome } from "@/components/academy/admin/AcademyStudioChrome";
-import { AcademyDevicePreview, type AcademyPreviewDevice } from "@/components/academy/admin/AcademyDevicePreview";
+import { AcademyLivePreview, type LessonPreviewState } from "@/components/academy/admin/AcademyLivePreview";
 import { AcademyPhoto, ACADEMY_PRESENTATION } from "@/components/academy/admin/AcademyMedia";
 import { AcademyMediaField } from "@/components/academy/admin/AcademyMediaField";
-import { AcademyCoursePlayer } from "@/components/academy/chauffeur";
+import { Field } from "@/components/academy/admin/lesson-editors";
+import { TEMPLATE_GALLERY_TITLES } from "@/components/academy/admin/TemplateCardPreview";
 import { apiFetch } from "@/lib/api/apiClient";
 import type { CourseBuilderView, PlayerCourseView } from "@/lib/academy/contracts";
-import { isImplementedLessonTemplate, templateById, type LessonTemplateId } from "@/lib/academy/templates";
+import { MEDIA_UNAVAILABLE_MESSAGE, mediaChoiceFromView, mediaViewFromChoice, type LessonMediaChoice } from "@/lib/academy/lesson-draft";
+import { isImplementedLessonTemplate } from "@/lib/academy/templates";
 import "@/components/academy/chauffeur/concept-c.css";
 
+type CourseSettings = { title: string; description: string; category: string; cover: LessonMediaChoice };
+
+function settingsFrom(body: CourseBuilderView): CourseSettings {
+  const { course } = body;
+  return { title: course.title, description: course.description, category: course.category, cover: mediaChoiceFromView(course.coverMediaId, course.cover) };
+}
+
+const cleanTitle = (title: string) => title.replace(/^\d+\s/, "");
+
 function CourseStudioInner() {
-  const params = useParams<{ courseId: string }>();
+  const { courseId } = useParams<{ courseId: string }>();
   const search = useSearchParams();
   const router = useRouter();
   const { setChrome } = useAcademyStudioChrome();
   const [data, setData] = useState<CourseBuilderView | null>(null);
   const [preview, setPreview] = useState<PlayerCourseView | null>(null);
+  const [lessonPreview, setLessonPreview] = useState<LessonPreviewState | null>(null);
+  const [lessonDirty, setLessonDirty] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(true);
+  const [settings, setSettings] = useState<CourseSettings | null>(null);
+  const [settingsError, setSettingsError] = useState<string | null>(null);
   const [selectedLessonId, setSelectedLessonId] = useState<string | null>(null);
   const [openModules, setOpenModules] = useState<Record<string, boolean>>({});
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const [previewDevice, setPreviewDevice] = useState<AcademyPreviewDevice>("phone");
-  const [form, setForm] = useState({
-    title: "",
-    description: "",
-    category: "",
-    audience: "vl_chauffeur",
-    estimatedDurationMinutes: 20,
-    required: true,
-    language: "en-GB",
-    coverMediaId: "",
-  });
-  const [coverPreview, setCoverPreview] = useState({
-    src: null as string | null,
-    alt: "",
-    objectPosition: "50% 40%",
-    durable: true,
-  });
+  const [targetModule, setTargetModule] = useState("");
   const [moduleTitle, setModuleTitle] = useState("");
   const [addingModule, setAddingModule] = useState(false);
   const draftModuleId = search.get("moduleId") ?? "";
-  const draftTemplateParam = search.get("template") ?? "";
-  const draftTemplate = isImplementedLessonTemplate(draftTemplateParam) ? (draftTemplateParam as LessonTemplateId) : null;
-  const unsavedDraft = Boolean(draftModuleId && draftTemplate);
-
-  const applyBuilder = useCallback((body: CourseBuilderView) => {
-    setData(body);
-    setForm({
-      title: body.course.title,
-      description: body.course.description,
-      category: body.course.category,
-      audience: body.course.audience,
-      estimatedDurationMinutes: body.course.estimatedDurationMinutes,
-      required: body.course.required,
-      language: body.course.language,
-      coverMediaId: body.course.coverMediaId ?? "",
-    });
-    setCoverPreview({
-      src: body.course.cover?.src ?? null,
-      alt: body.course.cover?.alt ?? "",
-      objectPosition: body.course.cover?.objectPosition ?? "50% 40%",
-      durable: !body.course.coverMediaId || body.mediaLibrary.some((item) => item.id === body.course.coverMediaId),
-    });
-    setOpenModules((current) => {
-      if (Object.keys(current).length) return current;
-      return Object.fromEntries(body.modules.map((module, index) => [module.id, index === 0]));
-    });
-  }, []);
+  const templateParam = search.get("template") ?? "";
+  const draftTemplate = draftModuleId && isImplementedLessonTemplate(templateParam) ? templateParam : null;
+  const settingsDirty = Boolean(data && settings && JSON.stringify(settings) !== JSON.stringify(settingsFrom(data)));
+  const anyDirty = lessonDirty || settingsDirty;
+  useUnsavedWarning(settingsDirty);
 
   const load = useCallback(async () => {
-    const response = await apiFetch(`/api/admin/academy/courses/${params.courseId}`);
-    const body = await response.json();
+    const response = await apiFetch(`/api/admin/academy/courses/${courseId}`);
+    const body: CourseBuilderView & { error?: string } = await response.json();
     if (!response.ok) {
-      setError(body.error || "Unable to load course.");
+      setError(body.error || "This course could not be loaded.");
       return;
     }
-    applyBuilder(body);
-    const previewResponse = await apiFetch(`/api/admin/academy/player/${params.courseId}`);
-    const previewBody = await previewResponse.json();
-    if (previewResponse.ok) setPreview(previewBody);
-  }, [applyBuilder, params.courseId]);
+    setData(body);
+    setOpenModules((current) =>
+      Object.keys(current).length ? current : Object.fromEntries(body.modules.map((module, index) => [module.id, index === 0]))
+    );
+    const previewResponse = await apiFetch(`/api/admin/academy/player/${courseId}`);
+    if (previewResponse.ok) setPreview(await previewResponse.json());
+  }, [courseId]);
 
   useEffect(() => {
     load().catch((err: Error) => setError(err.message));
   }, [load]);
 
-  const selectedLesson = useMemo(() => {
-    if (!data || !selectedLessonId) return null;
-    return data.modules.flatMap((module) => module.lessons).find((lesson) => lesson.id === selectedLessonId) ?? null;
-  }, [data, selectedLessonId]);
-
-  const saveCourse = useCallback(async () => {
-    setSaving(true);
-    setError(null);
-    if (form.coverMediaId && !coverPreview.durable) {
-      setSaving(false);
-      setError("The selected cover can be previewed here. Saving a hosted cover waits for private Storage approval.");
-      return;
-    }
-    const response = await apiFetch(`/api/admin/academy/courses/${params.courseId}`, {
-      method: "PATCH",
-      body: JSON.stringify({ ...form, coverMediaId: form.coverMediaId || null }),
-    });
-    const body = await response.json();
-    setSaving(false);
-    if (!response.ok) {
-      setError(body.error || "Unable to save course.");
-      return;
-    }
-    applyBuilder(body);
-    setSaved(true);
-  }, [applyBuilder, coverPreview.durable, form, params.courseId]);
-  const saveCourseRef = useRef(saveCourse);
-  saveCourseRef.current = saveCourse;
-
   useEffect(() => {
-    if (unsavedDraft && draftModuleId) {
-      setOpenModules((current) => ({ ...current, [draftModuleId]: true }));
-    }
-  }, [draftModuleId, unsavedDraft]);
+    if (draftModuleId) setOpenModules((current) => ({ ...current, [draftModuleId]: true }));
+  }, [draftModuleId]);
 
   useEffect(() => {
     setChrome({
-      saved: unsavedDraft ? false : saved,
+      saved: !anyDirty && !draftTemplate,
       saving,
       canEdit: Boolean(data?.canEdit),
-      onSave: unsavedDraft
-        ? undefined
-        : () => {
-            void saveCourseRef.current();
-          },
-      onSettings: () => setSettingsOpen((value) => !value),
+      onSettings: data
+        ? () => {
+            if (settings) {
+              if (settingsDirty && !confirmDiscard()) return;
+              setSettings(null);
+            } else {
+              setSettingsError(null);
+              setSettings(settingsFrom(data));
+            }
+          }
+        : undefined,
     });
     return () => setChrome({ saved: true, saving: false, canEdit: false });
-  }, [data?.canEdit, saved, saving, setChrome, unsavedDraft]);
+  }, [anyDirty, data, draftTemplate, saving, setChrome, settings, settingsDirty]);
 
-  function leaveUnsavedDraft() {
-    router.replace(`/academy/courses/${params.courseId}`);
+  const selectedLesson = data?.modules.flatMap((module) => module.lessons).find((lesson) => lesson.id === selectedLessonId) ?? null;
+  const draftModule = data?.modules.find((module) => module.id === draftModuleId) ?? null;
+  const creating = Boolean(draftTemplate && draftModule);
+  const editing = creating || Boolean(selectedLesson);
+  const editorKey = creating ? `new-${draftModuleId}-${draftTemplate}` : selectedLesson?.id ?? "none";
+  const activeModule = creating ? draftModule : data?.modules.find((module) => module.id === selectedLesson?.moduleId);
+  const activeTemplate = (lessonPreview?.draft.template ?? (creating ? draftTemplate : selectedLesson?.template)) || null;
+
+  function leave() {
+    router.replace(`/academy/courses/${courseId}`);
+  }
+
+  function openLesson(id: string) {
+    if (id === selectedLessonId && !creating) return;
+    if (lessonDirty && !confirmDiscard()) return;
+    setLessonPreview(null);
+    setSelectedLessonId(id);
+    const owner = data?.modules.find((module) => module.lessons.some((lesson) => lesson.id === id));
+    if (owner) setOpenModules((current) => ({ ...current, [owner.id]: true }));
+    if (creating) leave();
+  }
+
+  function closeEditor() {
+    setLessonPreview(null);
+    setSelectedLessonId(null);
+    if (creating) leave();
+  }
+
+  async function saveSettings() {
+    if (!data || !settings) return;
+    setSettingsError(null);
+    if (settings.cover.mediaId && !settings.cover.durable) {
+      setSettingsError(`${MEDIA_UNAVAILABLE_MESSAGE} Remove it to save your course settings.`);
+      return;
+    }
+    setSaving(true);
+    try {
+      const { audience, estimatedDurationMinutes, required, language } = data.course;
+      const response = await apiFetch(`/api/admin/academy/courses/${courseId}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          title: settings.title,
+          description: settings.description,
+          category: settings.category,
+          audience,
+          estimatedDurationMinutes,
+          required,
+          language,
+          coverMediaId: settings.cover.mediaId || null,
+        }),
+      });
+      const body = await response.json();
+      if (!response.ok) {
+        setSettingsError(body.errors?.[0]?.message || body.error || "Course settings could not be saved.");
+        return;
+      }
+      setData(body);
+      setSettings(null);
+      await load();
+    } catch {
+      setSettingsError("Course settings could not be saved. Please try again.");
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function addModule() {
     if (!moduleTitle.trim()) return;
-    const response = await apiFetch(`/api/admin/academy/courses/${params.courseId}/modules`, {
+    setError(null);
+    const response = await apiFetch(`/api/admin/academy/courses/${courseId}/modules`, {
       method: "POST",
       body: JSON.stringify({ title: moduleTitle.trim(), summary: "" }),
     });
     const body = await response.json();
     if (!response.ok) {
-      setError(body.error || "Unable to add module.");
+      setError(body.errors?.[0]?.message || body.error || "The module could not be added.");
       return;
     }
     setModuleTitle("");
     setAddingModule(false);
-    applyBuilder(body);
-    setSaved(false);
+    await load();
   }
+
+  const coursePreview =
+    preview && settings
+      ? { ...preview, title: settings.title, description: settings.description, cover: mediaViewFromChoice(settings.cover) }
+      : preview;
+  const galleryHref = (moduleId: string) => `/academy/templates?courseId=${courseId}&moduleId=${moduleId}`;
+  const chosenModule = targetModule || data?.modules.find((module) => openModules[module.id])?.id || data?.modules[0]?.id || "";
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="academy-toolbar-row">
         <div className="flex items-center gap-3">
-          <button type="button" className="academy-icon-btn" onClick={() => router.push("/academy/courses")} aria-label="Back to catalogue">
+          <button type="button" className="academy-icon-btn" onClick={() => (!anyDirty || confirmDiscard()) && router.push("/academy/courses")} aria-label="Back to courses">
             <ChevronLeft size={16} />
           </button>
           <h1 className="text-xl font-bold">{data?.course.title ?? "Academy Studio"}</h1>
           <span className="academy-draft-pill">{data?.course.versionStatus ?? "draft"}</span>
         </div>
-        <Link href={`/academy/courses/${params.courseId}/preview`} className="academy-ghost-btn">
-          <Eye size={16} /> Preview as chauffeur
-        </Link>
-      </div>
-      {error ? <p className="px-5 py-2 text-sm text-destructive">{error}</p> : null}
-      {settingsOpen && data ? (
-        <div className="grid gap-3 border-b border-[#e8e4dc] bg-[#faf9f7] p-5 md:grid-cols-2">
-          <input className="h-10 rounded-md border px-3 text-sm" value={form.title} onChange={(event) => { setForm({ ...form, title: event.target.value }); setSaved(false); }} />
-          <input className="h-10 rounded-md border px-3 text-sm" value={form.category} onChange={(event) => { setForm({ ...form, category: event.target.value }); setSaved(false); }} />
-          <textarea className="min-h-20 rounded-md border px-3 py-2 text-sm md:col-span-2" value={form.description} onChange={(event) => { setForm({ ...form, description: event.target.value }); setSaved(false); }} />
-          <div className="md:col-span-2">
-            <AcademyMediaField
-              label="Course cover"
-              mediaId={form.coverMediaId}
-              src={coverPreview.src}
-              alt={coverPreview.alt}
-              objectPosition={coverPreview.objectPosition}
-              durable={coverPreview.durable}
-              disabled={!data.canEdit}
-              onChange={(next) => {
-                setForm((current) => ({ ...current, coverMediaId: next.mediaId }));
-                setCoverPreview({
-                  src: next.src,
-                  alt: next.alt,
-                  objectPosition: next.objectPosition,
-                  durable: next.durable,
-                });
-                setSaved(false);
-              }}
-            />
-          </div>
+        <div className="academy-actions">
+          <a href="/academy/media" target="_blank" rel="noreferrer" className="academy-ghost-btn">
+            <Images size={16} /> Media Library
+          </a>
+          <Link href={`/academy/courses/${courseId}/preview`} className="academy-ghost-btn">
+            <Eye size={16} /> Preview as chauffeur
+          </Link>
         </div>
+      </div>
+      {error ? <p className="academy-error px-5 py-2" role="alert">{error}</p> : null}
+      {settings && data ? (
+        <section className="academy-course-settings" aria-label="Course settings">
+          <h2 className="text-base">Course settings</h2>
+          <fieldset disabled={!data.canEdit || saving} className="grid gap-4 md:grid-cols-2">
+            <div className="academy-items">
+              <Field id="course-title" label="Course title" value={settings.title} onChange={(title) => setSettings({ ...settings, title })} />
+              <Field id="course-category" label="Category" value={settings.category} onChange={(category) => setSettings({ ...settings, category })} />
+              <Field id="course-description" label="Description" multiline value={settings.description} onChange={(description) => setSettings({ ...settings, description })} />
+            </div>
+            <div className="academy-items">
+              <p className="academy-label">Course cover</p>
+              <AcademyMediaField value={settings.cover} disabled={!data.canEdit} onChange={(cover) => setSettings({ ...settings, cover })} />
+            </div>
+          </fieldset>
+          {settingsError ? <p className="academy-error" role="alert">{settingsError}</p> : null}
+          <div className="academy-actions justify-end">
+            <button type="button" className="academy-outline-btn" onClick={() => (!settingsDirty || confirmDiscard()) && setSettings(null)}>
+              {settingsDirty ? "Cancel" : "Close"}
+            </button>
+            {data.canEdit ? (
+              <button type="button" className={editing ? "academy-outline-btn" : "academy-primary-btn"} disabled={saving || !settingsDirty} onClick={() => void saveSettings()}>
+                {saving ? "Saving…" : "Save course settings"}
+              </button>
+            ) : null}
+          </div>
+        </section>
       ) : null}
       <div className="academy-studio-workspace">
         <aside className="academy-curriculum">
-          <div className="mb-3 flex items-center justify-between px-1">
+          <div className="mb-3 px-1">
             <h2 className="text-base">
-              Curriculum <span className="academy-studio-muted font-medium">{data?.modules.length ?? 0} modules</span>
+              Modules <span className="academy-studio-muted font-medium">{data?.modules.length ?? 0}</span>
             </h2>
-            <button type="button" className="academy-icon-btn" onClick={() => setAddingModule((value) => !value)} aria-label="Add module">
-              +
-            </button>
           </div>
           <div>
             {(data?.modules ?? []).map((module, index) => (
@@ -223,133 +244,127 @@ function CourseStudioInner() {
                 <button
                   type="button"
                   className="academy-module-toggle"
-                  onClick={() => setOpenModules((current) => ({ ...current, [module.id]: !current[module.id] }))}
+                  aria-expanded={Boolean(openModules[module.id])}
+                  onClick={() => {
+                    if (!openModules[module.id]) setTargetModule(module.id);
+                    setOpenModules((current) => ({ ...current, [module.id]: !current[module.id] }));
+                  }}
                 >
                   <span className="academy-module-index">{String(index + 1).padStart(2, "0")}</span>
-                  <span className="academy-module-title">{module.title.replace(/^\d+\s/, "")}</span>
+                  <span className="academy-module-title">{cleanTitle(module.title)}</span>
                   <span className="academy-module-count">{module.lessons.length} {module.lessons.length === 1 ? "lesson" : "lessons"}</span>
                   {openModules[module.id] ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
                 </button>
                 {openModules[module.id] ? (
                   <div className="space-y-1 pb-2">
-                    {module.lessons.length === 0 ? <p className="academy-studio-muted px-3 py-1 text-sm">No lessons yet.</p> : null}
+                    {module.lessons.length === 0 && !(creating && draftModuleId === module.id) ? <p className="academy-studio-muted px-3 py-1 text-sm">No lessons yet.</p> : null}
                     {module.lessons.map((lesson) => (
-                      <button
-                        key={lesson.id}
-                        type="button"
-                        className="academy-lesson-item"
-                        data-selected={selectedLessonId === lesson.id ? "true" : "false"}
-                        onClick={() => setSelectedLessonId(lesson.id)}
-                      >
-                        <GripVertical size={12} className="text-[#b7b1a6]" />
+                      <button key={lesson.id} type="button" className="academy-lesson-item" data-selected={!creating && selectedLessonId === lesson.id ? "true" : "false"} onClick={() => openLesson(lesson.id)}>
                         {lesson.title}
-                        <span className="academy-studio-muted ml-auto text-sm">{templateById(lesson.template)?.title}</span>
+                        <span className="academy-studio-muted ml-auto text-sm">{TEMPLATE_GALLERY_TITLES[lesson.template]}</span>
                       </button>
                     ))}
-                    <Link
-                      href={`/academy/templates?courseId=${params.courseId}&moduleId=${module.id}`}
-                      className="block px-3 py-1 text-sm font-semibold text-[#967232]"
-                    >
-                      + Add lesson
-                    </Link>
+                    {creating && draftModuleId === module.id ? (
+                      <div className="academy-lesson-item" data-selected="true">
+                        {lessonPreview?.draft.title || "New lesson"}
+                        <span className="academy-studio-muted ml-auto text-sm">Not saved</span>
+                      </div>
+                    ) : null}
+                    {data?.canEdit ? (
+                      <Link href={galleryHref(module.id)} className="block px-3 py-1 text-sm font-semibold text-[#967232]">
+                        + Add lesson
+                      </Link>
+                    ) : null}
                   </div>
                 ) : null}
               </div>
             ))}
           </div>
-          {addingModule ? (
-            <div className="mt-3 flex gap-2">
-              <input
-                className="h-10 flex-1 rounded-md border px-3 text-sm"
-                value={moduleTitle}
-                onChange={(event) => setModuleTitle(event.target.value)}
-                placeholder="New module title"
-              />
-              <button type="button" className="academy-ghost-btn" onClick={addModule} disabled={!data?.canEdit}>
-                Add
-              </button>
+          {!data?.canEdit ? null : addingModule ? (
+            <div className="academy-items mt-3">
+              <input className="academy-input" aria-label="New module title" value={moduleTitle} onChange={(event) => setModuleTitle(event.target.value)} placeholder="New module title" onKeyDown={(event) => event.key === "Enter" && void addModule()} />
+              <div className="academy-actions">
+                <button type="button" className="academy-outline-btn" disabled={!moduleTitle.trim()} onClick={() => void addModule()}>Add module</button>
+                <button type="button" className="academy-ghost-btn" onClick={() => setAddingModule(false)}>Cancel</button>
+              </div>
             </div>
           ) : (
-            <button type="button" className="academy-ghost-btn mt-4 w-full" onClick={() => setAddingModule(true)} disabled={!data?.canEdit}>
+            <button type="button" className="academy-ghost-btn mt-4 w-full" onClick={() => setAddingModule(true)}>
               + Add module
             </button>
           )}
         </aside>
         <section className="academy-editor">
-          <div className="mb-4 flex items-center justify-between gap-3">
-            <h2 className="text-base">Lesson editor</h2>
-            {selectedLesson ? (
-              <span className="academy-ghost-btn">{templateById(selectedLesson.template)?.title}</span>
-            ) : null}
-          </div>
-          {unsavedDraft && draftTemplate ? (
-            <LessonEditorForm
-              draft={{
-                courseId: params.courseId,
-                moduleId: draftModuleId,
-                template: draftTemplate,
-              }}
-              variant="studio"
-              onCancel={leaveUnsavedDraft}
-              onSaved={(view) => {
-                setSelectedLessonId(view.lesson.id);
-                router.replace(`/academy/courses/${params.courseId}`);
-                load().catch(() => undefined);
-              }}
-            />
-          ) : selectedLesson ? (
-            <LessonEditorForm lessonId={selectedLesson.id} variant="studio" onSaved={() => load().catch(() => undefined)} />
-          ) : (
+          {editing && data ? (
+            <>
+              <div className="academy-row mb-4">
+                <div>
+                  <p className="academy-hint">{activeModule ? cleanTitle(activeModule.title) : ""}</p>
+                  <h2 className="text-xl">{creating ? "New lesson" : "Edit lesson"}</h2>
+                </div>
+                {activeTemplate ? <span className="academy-tag">{TEMPLATE_GALLERY_TITLES[activeTemplate]}</span> : null}
+              </div>
+              {creating && draftTemplate ? (
+                <LessonEditorForm
+                  key={editorKey}
+                  draft={{ courseId, moduleId: draftModuleId, template: draftTemplate }}
+                  course={data}
+                  onPreview={setLessonPreview}
+                  onDirty={setLessonDirty}
+                  onCancel={closeEditor}
+                  onSaved={(view) => {
+                    setData((current) =>
+                      current && {
+                        ...current,
+                        modules: current.modules.map((module) => (module.id === draftModuleId ? { ...module, lessons: [...module.lessons, view.lesson] } : module)),
+                      }
+                    );
+                    setSelectedLessonId(view.lesson.id);
+                    leave();
+                    load().catch(() => undefined);
+                  }}
+                />
+              ) : selectedLesson ? (
+                <LessonEditorForm key={editorKey} lessonId={selectedLesson.id} course={data} onPreview={setLessonPreview} onDirty={setLessonDirty} onCancel={closeEditor} onSaved={() => load().catch(() => undefined)} />
+              ) : null}
+            </>
+          ) : data ? (
             <div className="academy-editor-empty academy-studio-card p-4">
               <div className="academy-editor-empty-photo academy-photo-frame">
                 <AcademyPhoto {...ACADEMY_PRESENTATION.foundation} />
               </div>
               <div className="grid gap-3">
-                <p className="academy-studio-kicker">Draft curriculum</p>
-                <h3 className="academy-editorial text-[24px] leading-tight">{data?.course.title ?? "Course draft"}</h3>
-                <p className="academy-studio-muted text-sm">
-                  {data?.modules.length ?? 0} modules · {data?.course.lessonCount ?? 0} lessons. Select a module, then add the first lesson. No lesson content is invented for this draft.
-                </p>
-                {(data?.modules[0] ? (
-                  <Link
-                    href={`/academy/templates?courseId=${params.courseId}&moduleId=${data.modules[0].id}`}
-                    className="academy-gold-btn w-fit"
-                  >
-                    Add first lesson
-                  </Link>
-                ) : null)}
+                <h3 className="academy-editorial text-[24px] leading-tight">{data.canEdit ? "Add a lesson" : data.course.title}</h3>
+                {data.canEdit && chosenModule ? (
+                  <>
+                    <p className="academy-studio-muted text-sm">
+                      Choose a module, then pick a template. You will see the lesson take shape in the preview as you write.
+                      {data.course.lessonCount ? " To edit a lesson, select it from the list." : ""}
+                    </p>
+                    <div className="academy-field">
+                      <label className="academy-label" htmlFor="target-module">Module</label>
+                      <select id="target-module" className="academy-input" value={chosenModule} onChange={(event) => {
+                        setTargetModule(event.target.value);
+                        setOpenModules((current) => ({ ...current, [event.target.value]: true }));
+                      }}>
+                        {data.modules.map((module) => <option key={module.id} value={module.id}>{cleanTitle(module.title)}</option>)}
+                      </select>
+                    </div>
+                    <Link href={galleryHref(chosenModule)} className="academy-gold-btn w-fit">
+                      <Plus size={16} /> Add lesson
+                    </Link>
+                  </>
+                ) : (
+                  <p className="academy-studio-muted text-sm">{data.canEdit ? "Add a module first, then you can add lessons to it." : "Select a lesson from the list to view it."}</p>
+                )}
               </div>
             </div>
+          ) : error ? null : (
+            <p className="academy-hint">Loading course…</p>
           )}
         </section>
-        <aside className="academy-preview-pane">
-          <div className="mb-3 flex items-center justify-between gap-2">
-            <h2 className="text-base">Live preview</h2>
-            <div className="flex gap-1">
-              <button type="button" className="academy-icon-btn" data-active={previewDevice === "phone" ? "true" : "false"} onClick={() => setPreviewDevice("phone")} aria-label="Phone preview">
-                <Smartphone size={14} />
-              </button>
-              <button type="button" className="academy-icon-btn" data-active={previewDevice === "tablet" ? "true" : "false"} onClick={() => setPreviewDevice("tablet")} aria-label="Tablet preview">
-                <Tablet size={14} />
-              </button>
-              <button type="button" className="academy-icon-btn" data-active={previewDevice === "desktop" ? "true" : "false"} onClick={() => setPreviewDevice("desktop")} aria-label="Desktop preview">
-                <Monitor size={14} />
-              </button>
-            </div>
-          </div>
-          <div className="academy-device-single">
-            {preview ? (
-              <AcademyDevicePreview device={previewDevice} active>
-                <AcademyCoursePlayer
-                  course={preview}
-                  onOpenLesson={(lessonId) => router.push(`/academy/learn/${params.courseId}/lessons/${lessonId}`)}
-                />
-              </AcademyDevicePreview>
-            ) : (
-              <p className="p-4 text-sm text-[#716e68]">Loading preview…</p>
-            )}
-          </div>
-          <p className="academy-studio-muted mt-3 text-center text-sm">Preview only. No completion credit.</p>
+        <aside className="academy-preview-pane" aria-label="Live preview">
+          <AcademyLivePreview key={editorKey} course={coursePreview} lesson={lessonPreview} editing={editing} onOpenLesson={openLesson} />
         </aside>
       </div>
     </div>

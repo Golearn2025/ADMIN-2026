@@ -6,7 +6,6 @@ export type AcademyStudioChromeState = {
   saved: boolean;
   saving: boolean;
   canEdit: boolean;
-  onSave?: () => void;
   onSettings?: () => void;
 };
 

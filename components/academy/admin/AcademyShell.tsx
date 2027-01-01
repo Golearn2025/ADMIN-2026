@@ -32,18 +32,13 @@ export function AcademyShell({ children }: { children: React.ReactNode }) {
           {studio ? (
             <>
               <span className="academy-studio-saved">
-                <Check size={14} strokeWidth={2.2} />
-                {chrome.saving ? "Saving" : chrome.saved ? "Saved" : "Unsaved"}
+                {chrome.saved && !chrome.saving ? <Check size={14} strokeWidth={2.2} /> : null}
+                {chrome.saving ? "Saving…" : chrome.saved ? "Saved" : "Not saved"}
               </span>
               {chrome.onSettings ? (
                 <button type="button" className="academy-studio-header-link" onClick={chrome.onSettings}>
                   <Settings size={15} strokeWidth={1.8} />
                   Course settings
-                </button>
-              ) : null}
-              {chrome.onSave ? (
-                <button type="button" className="academy-primary-btn academy-primary-btn-compact" onClick={chrome.onSave} disabled={chrome.saving || !chrome.canEdit}>
-                  Save draft
                 </button>
               ) : null}
             </>
