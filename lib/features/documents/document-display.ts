@@ -240,7 +240,7 @@ export function documentStatusLabel(status: string | null | undefined, expiryDat
   if (status === "rejected") return "Rejected";
   if (status === "expired" || (expiryDate && expiryDate < londonTodayIso())) return "Expired";
   if (status === "approved") return "Approved";
-  if (status === "pending") return "Pending review";
+  if (status === "pending" || status === "needs_review") return "Needs Review";
   return status;
 }
 

@@ -352,7 +352,7 @@ export function ShadowExceptionWorkspace() {
             <p>Account: {payload.driverContext.accountStatus || "—"}</p>
             <p>Compliance: {payload.driverContext.complianceStatus || "—"}</p>
             <p>Job eligibility: {payload.driverContext.jobEligibility || "—"}</p>
-            <p>Live jobs: {payload.driverContext.liveCanReceiveJobs ? "Yes, legacy rules" : "No"}</p>
+            <p>Legacy can_receive_jobs: {payload.driverContext.liveCanReceiveJobs ? "Yes" : "No"}. Job access follows Job Eligibility.</p>
             <p>
               Documents: {payload.driverContext.documentsMandatoryValid}/{payload.driverContext.documentsMandatoryApplicable} currently valid
             </p>

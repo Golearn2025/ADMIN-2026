@@ -12,6 +12,20 @@ import { DRIVER_DOCUMENT_ORDER, VEHICLE_DOCUMENT_ORDER, VEHICLE_PHOTO_ORDER } fr
 import type { DocumentComplianceRecord, DriverCompliancePayload } from "@/lib/document-intelligence/types";
 import type { DriverFleetStatus } from "@/lib/compliance/fleet-driver-status";
 
+function operationalReasons(reasons: string[] | undefined) {
+  return (reasons || []).filter((reason) => {
+    const text = reason.toLowerCase();
+    return !(
+      text.includes("official driving licence") ||
+      text.includes("assessment") ||
+      text.includes("currently not required") ||
+      text.includes("audit trail") ||
+      text.includes("administrator review is required") ||
+      text.includes("profile is incomplete")
+    );
+  });
+}
+
 const QUEUE_STATE_KEY = "vl-driver-review-queue";
 
 type QueueState = {
@@ -29,6 +43,14 @@ function statusLabel(record: DocumentComplianceRecord, fleet: DriverFleetStatus 
   }
   if (record.classificationMismatch) return "Wrong Document";
   if (record.status === "expired") return "Expired";
+  if (record.documentType === "mot_certificate") {
+    const resultField = record.fields.find((field) => field.key === "test_result");
+    const result = String(resultField?.confirmed || resultField?.operational || "").trim().toUpperCase();
+    const passConfirmed =
+      resultField?.confirmedByAdmin === true && (result === "PASS" || result === "PASSED");
+    if (result === "FAIL" || result === "FAILED") return "Failed";
+    if (!passConfirmed) return "Needs Review";
+  }
   if (record.officialStatus && record.officialStatus !== "verified" && record.documentType === "driving_licence") {
     return "Official Verification Required";
   }
@@ -223,6 +245,18 @@ export function DriverReviewWorkspace() {
             Next driver
           </Button>
         ) : null}
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => {
+            void reload().then(() => {
+              if (nextDriverId) router.push(`/documents/review?driver=${nextDriverId}`);
+              else saveAndNextProblem();
+            });
+          }}
+        >
+          Save and Next Driver
+        </Button>
       </div>
       {loading ? (
         <div className="space-y-2 rounded-lg border border-border bg-card p-4">
@@ -250,8 +284,10 @@ export function DriverReviewWorkspace() {
           />
           <div className="mt-3 grid gap-2 text-sm sm:grid-cols-3">
             <p>Account status: {fleet.accountStatus}</p>
-            <p>Compliance status: {fleet.complianceStatus}</p>
+            <p>Legal Compliance: {fleet.complianceStatus}</p>
+            <p>Commercial standards: {fleet.commercialStandardsReady ? "Met" : "Not met"}</p>
             <p>Job eligibility: {fleet.jobEligibility}</p>
+            <p>Action owner: {fleet.attentionActionOwner || fleet.actionCategory || "Administrator decision required"}</p>
           </div>
           <div className="mt-3 rounded-md border border-border p-3 text-sm">
             <p className="font-medium">Problem summary</p>
@@ -259,8 +295,8 @@ export function DriverReviewWorkspace() {
             <p>Affected document: {documentTypeParam ? documentLabel(documentTypeParam) : fleet.primaryProblemDocumentType ? documentLabel(fleet.primaryProblemDocumentType) : "Review the driver file"}</p>
             <p>Recommended action: {fleet.nextAction}</p>
             <p>Blocks jobs: {fleet.jobEligibility === "Ready" ? "No" : fleet.jobEligibility === "Restricted" || fleet.jobEligibility === "Not Eligible" ? "Yes" : "Needs Review"}</p>
-            <p>Action owner: {fleet.actionCategory || "Administrator decision required"}</p>
-            <p className="text-muted-foreground">Remaining actions: {fleet.remainingActions}</p>
+            <p>Remaining operational blockers: {fleet.remainingOperationalBlockers}</p>
+            <p>Remaining administrative actions: {fleet.remainingAdministrativeActions ?? fleet.remainingAdminItems}</p>
           </div>
           {fleet.driverAuthority && fleet.vehicleAuthority && fleet.driverAuthority !== fleet.vehicleAuthority ? (
             <p className="mt-2 text-sm">
@@ -270,7 +306,7 @@ export function DriverReviewWorkspace() {
           <p className="mt-2 text-sm" title={fleet.restrictionReasons.join(" · ")}>
             {fleet.jobEligibility === "Ready"
               ? "This driver is Job Ready."
-              : `Still needed for Job Ready: ${fleet.restrictionReasons[0] || "administrator review"}${fleet.restrictionReasons.length > 1 ? ` · +${fleet.restrictionReasons.length - 1} more` : ""}`}
+              : `Still needed for Job Ready: ${operationalReasons(fleet.restrictionReasons)[0] || "administrator review"}${operationalReasons(fleet.restrictionReasons).length > 1 ? ` · +${operationalReasons(fleet.restrictionReasons).length - 1} more` : ""}`}
           </p>
           {compare ? <p className="text-sm text-muted-foreground">Compare documents: {compare.replace(/_/g, " ")}</p> : null}
           {unmapped ? (
@@ -355,11 +391,18 @@ export function DriverReviewWorkspace() {
               fleetJobEligibility={fleet?.jobEligibility || null}
               fleetProblem={reason || fleet?.restrictionReasons?.[0] || fleet?.nextAction || null}
               blocksJobs={fleet ? fleet.jobEligibility !== "Ready" : null}
-              remainingBlockers={fleet?.restrictionReasons || []}
+              remainingBlockers={operationalReasons(fleet?.restrictionReasons)}
+              remainingOperationalBlockers={fleet?.remainingOperationalBlockers ?? null}
+              remainingAdministrativeActions={fleet?.remainingAdministrativeActions ?? null}
               queue={grouped}
               onClose={() => router.push("/documents?filter=queues")}
               onNavigate={(next) => openDocument(next)}
               onSaved={() => void reload()}
+              onSaveAndNextDriver={() => {
+                void reload().then(() => {
+                  if (nextDriverId) router.push(`/documents/review?driver=${nextDriverId}`);
+                });
+              }}
               onApprovedNext={(next) => {
                 void reload();
                 if (next) openDocument(next);

@@ -19,6 +19,7 @@ import { LICENCE_AUTHORITIES } from "@/lib/features/drivers/licence-authorities"
 import { documentLabel, documentHasExpiry } from "@/lib/features/documents/document-display";
 import { formatUkDate, looksLikeIsoDate, parseUkDateInput } from "@/lib/utils/uk-date";
 import { formatMotOperatorDeadline, motOperatorDeadlineReason, motRequiredAction } from "@/lib/compliance/mot-display";
+import { motReviewStatusLabel } from "@/lib/eligibility/compliance-layers";
 
 const REGISTRATION_KEYS = new Set(["vehicle_registration", "covered_vehicle_registrations"]);
 
@@ -42,8 +43,33 @@ function displayInput(value: string) {
   return looksLikeIsoDate(value) ? formatUkDate(value, "") : value;
 }
 
+function motPassConfirmed(record: DocumentComplianceRecord) {
+  const resultField = record.fields.find((field) => field.key === "test_result");
+  const result = String(resultField?.confirmed || resultField?.operational || "").trim().toUpperCase();
+  return resultField?.confirmedByAdmin === true && (result === "PASS" || result === "PASSED");
+}
+
+function documentReviewStatus(record: DocumentComplianceRecord) {
+  if (record.documentType !== "mot_certificate") return record.status;
+  const label = motReviewStatusLabel({
+    exempt: record.motDue?.exempt,
+    fileUrl: record.fileUrl,
+    classificationMismatch: record.classificationMismatch,
+    status: record.status,
+    testResultConfirmed: motPassConfirmed(record),
+    testResult: record.fields.find((field) => field.key === "test_result")?.confirmed || record.fields.find((field) => field.key === "test_result")?.operational,
+  });
+  if (label === "Needs Review") return "needs_review";
+  if (label === "Failed") return "rejected";
+  if (label === "Valid") return "approved";
+  if (label === "Expired") return "expired";
+  if (label === "Missing") return "missing";
+  return record.status;
+}
+
 function needsReviewRecord(record: DocumentComplianceRecord) {
   if (!record.documentId && record.documentType !== "profile_photo") return false;
+  if (record.documentType === "mot_certificate" && documentReviewStatus(record) === "needs_review") return true;
   const status = record.status || "";
   return status !== "approved";
 }
@@ -124,10 +150,13 @@ export function UnifiedDocumentReview({
   onReplace,
   onHistory,
   onSaved,
+  onSaveAndNextDriver,
   fleetProblem: fleetProblemProp,
   fleetJobEligibility: fleetJobEligibilityProp,
   blocksJobs,
   remainingBlockers,
+  remainingOperationalBlockers,
+  remainingAdministrativeActions,
 }: {
   driverId: string;
   driverName: string | null;
@@ -144,10 +173,13 @@ export function UnifiedDocumentReview({
   onReplace?: () => void;
   onHistory?: () => void;
   onSaved?: () => void;
+  onSaveAndNextDriver?: () => void;
   fleetProblem?: string | null;
   fleetJobEligibility?: string | null;
   blocksJobs?: boolean | null;
   remainingBlockers?: string[];
+  remainingOperationalBlockers?: number | null;
+  remainingAdministrativeActions?: number | null;
 }) {
   const [values, setValues] = useState<Record<string, string>>({});
   const [issuesOnly, setIssuesOnly] = useState(false);
@@ -284,6 +316,21 @@ export function UnifiedDocumentReview({
     }
   }
 
+  function confirmProposedFieldsAfterOriginal() {
+    const nextValues = { ...values };
+    const nextConfirm = { ...confirmKeys };
+    for (const field of record.fields) {
+      if (field.confirmedByAdmin && field.confirmed) continue;
+      if (!field.extracted && !field.proposal) continue;
+      if (field.conflict || field.matchStatus === "mismatch") continue;
+      nextValues[field.key] = field.extracted || field.proposal || nextValues[field.key] || "";
+      nextConfirm[field.key] = true;
+    }
+    setValues(nextValues);
+    setConfirmKeys(nextConfirm);
+    setDirty(true);
+  }
+
   function nextReview(afterApprove: boolean) {
     const start = index < 0 ? 0 : index + 1;
     const ordered = [...queue.slice(start), ...queue.slice(0, Math.max(index, 0))];
@@ -404,6 +451,12 @@ export function UnifiedDocumentReview({
             <p className="text-xs text-muted-foreground">
               Blocks jobs: {(blocksJobs ?? documentReviewBlocksJobs(record, fleetProblem, fleetJobEligibility)) ? "Yes" : "No"}
             </p>
+            {remainingOperationalBlockers != null ? (
+              <p className="text-xs text-muted-foreground">Remaining operational blockers: {remainingOperationalBlockers}</p>
+            ) : null}
+            {remainingAdministrativeActions != null ? (
+              <p className="text-xs text-muted-foreground">Remaining administrative actions: {remainingAdministrativeActions}</p>
+            ) : null}
             {remainingBlockers && remainingBlockers.length > 1 ? (
               <p className="text-xs text-muted-foreground">Other remaining blockers: {remainingBlockers.slice(1, 4).join(" · ")}</p>
             ) : null}
@@ -435,7 +488,7 @@ export function UnifiedDocumentReview({
           <div className="flex min-h-0 min-w-0 flex-1 flex-col">
             <div className="flex flex-col gap-2 border-b border-border px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-4">
               <div className="flex min-w-0 flex-wrap items-center gap-2">
-                <DocumentStatusBadge status={record.status} expiryDate={record.declaredExpiry} />
+                <DocumentStatusBadge status={documentReviewStatus(record)} expiryDate={record.declaredExpiry} />
                 {record.classificationMismatch ? (
                   <span className="text-xs text-destructive">Wrong document</span>
                 ) : null}
@@ -865,14 +918,40 @@ export function UnifiedDocumentReview({
                 <Button type="button" variant="destructive" onClick={() => setRejectOpen(true)}>
                   Reject
                 </Button>
+                <Button type="button" variant="outline" disabled={busy || !structured} onClick={() => confirmProposedFieldsAfterOriginal()}>
+                  Confirm OCR after original
+                </Button>
                 <Button type="button" variant="outline" disabled={busy || !structured} onClick={() => void saveChanges()}>
                   Save review
                 </Button>
-                {record.status === "approved" && (highlightedField || fleetProblem) ? (
-                  <Button type="button" disabled={busy} onClick={() => void saveChanges()}>
+                {highlightedField || fleetProblem || dirty ? (
+                  <Button
+                    type="button"
+                    disabled={busy}
+                    onClick={() =>
+                      void saveChanges().then((saved) => {
+                        if (saved) onApprovedNext?.(nextReview(false));
+                      })
+                    }
+                  >
                     Save and next problem
                   </Button>
-                ) : (
+                ) : null}
+                {onSaveAndNextDriver ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() =>
+                      void saveChanges().then((saved) => {
+                        if (saved) onSaveAndNextDriver();
+                      })
+                    }
+                  >
+                    Save and Next Driver
+                  </Button>
+                ) : null}
+                {documentReviewStatus(record) === "approved" ? null : (
                   <Button type="button" disabled={busy || (!record.documentId && record.documentType !== "profile_photo")} onClick={() => void approveAndNext()}>
                     Approve & Next
                   </Button>

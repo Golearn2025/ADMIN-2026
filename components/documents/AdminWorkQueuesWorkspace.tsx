@@ -57,6 +57,9 @@ type FleetRow = {
   nonBlockingProblemCount?: number;
   needsAttention?: boolean;
   needsAttentionReasons?: string[];
+  attentionActionOwner?: string;
+  remainingAdministrativeActions?: number;
+  commercialStandardsReady?: boolean;
   defaultDailyQueue?: boolean;
   lifecycleCategory?: string;
   actionCategory?: string;
@@ -281,7 +284,7 @@ export function AdminWorkQueuesWorkspace() {
           <Stat label="Remaining driver actions" value={payload?.summary.remainingDriverItems} />
           <Stat label="Remaining photo actions" value={payload?.summary.remainingPhotoItems} />
           <Stat label="Remaining official checks" value={payload?.summary.remainingOfficialItems} />
-          <Stat label="Live legacy eligibility" value={payload?.summary.liveCanReceiveJobs} />
+          <Stat label="Legacy can_receive_jobs" value={payload?.summary.liveCanReceiveJobs} />
           <Stat label="Not Eligible" value={payload?.summary.jobNotEligible} />
           <Stat label="Administrator decision" value={payload?.summary.administratorDecisionRequired} />
           <Stat label="Driver upload required" value={payload?.summary.driverUploadRequired} />
@@ -445,7 +448,12 @@ export function AdminWorkQueuesWorkspace() {
                   />
                 </td>
                 <td className="px-3 py-2">{row.accountStatus || "—"}</td>
-                <td className="px-3 py-2">{row.complianceStatus || (row.currentlyCompliant ? "Compliant" : "Non-Compliant")}</td>
+                <td className="px-3 py-2">
+                  <p>{row.complianceStatus || (row.currentlyCompliant ? "Compliant" : "Non-Compliant")}</p>
+                  <p className="text-xs text-muted-foreground">
+                    Commercial: {row.commercialStandardsReady ? "Met" : "Not met"}
+                  </p>
+                </td>
                 <td className="px-3 py-2">{row.jobEligibility || "—"}</td>
                 <td className="px-3 py-2">{row.jobEligibility === "Ready" ? "Central engine: Ready" : "No"}</td>
                 <td className="px-3 py-2">
@@ -453,12 +461,14 @@ export function AdminWorkQueuesWorkspace() {
                   <p className="text-xs text-muted-foreground">
                     {row.remainingOperationalBlockers ?? row.restrictionReasons.length} operational blocker
                     {(row.remainingOperationalBlockers ?? row.restrictionReasons.length) === 1 ? "" : "s"}
-                    {(row.nonBlockingProblemCount || 0) > 0 ? ` · ${row.nonBlockingProblemCount} non-blocking` : ""}
+                    {` · ${row.remainingAdministrativeActions ?? 0} administrative action${(row.remainingAdministrativeActions ?? 0) === 1 ? "" : "s"}`}
                     {row.jobEligibility && row.jobEligibility !== "Ready" ? " · blocks jobs" : " · does not block jobs"}
                     {` · ${workQueueSeverity(row)}`}
                   </p>
                   {row.needsAttention ? (
-                    <p className="text-xs text-amber-500">Needs attention: {(row.needsAttentionReasons || [])[0]}</p>
+                    <p className="text-xs text-amber-500">
+                      {row.attentionActionOwner || "Needs attention"}: {(row.needsAttentionReasons || [])[0]}
+                    </p>
                   ) : null}
                   <p className="text-xs text-muted-foreground">Administrator action: {row.nextAction}</p>
                 </td>

@@ -26,7 +26,7 @@ const ITEMS: Array<{ key: keyof Summary; label: string; unit: string }> = [
   { key: "jobRestricted", label: "Job Restricted", unit: "unique drivers" },
   { key: "jobNotEligible", label: "Not Eligible", unit: "unique drivers" },
   { key: "activationReady", label: "Activation Ready", unit: "unique drivers" },
-  { key: "liveCanReceiveJobs", label: "Live can receive jobs", unit: "unique drivers" },
+  { key: "liveCanReceiveJobs", label: "Legacy can_receive_jobs", unit: "unique drivers" },
   { key: "needsAdminIntervention", label: "Admin review required", unit: "unique drivers" },
   { key: "needsDriverUpload", label: "Driver action required", unit: "unique drivers" },
   { key: "needsOfficialVerification", label: "Official verification required", unit: "unique drivers" },

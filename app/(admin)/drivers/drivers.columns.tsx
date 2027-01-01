@@ -191,8 +191,8 @@ function EligibilityCell({ driver }: { driver: Driver }) {
           <p key={reason}>{reason}</p>
         ))}
         <p className="mt-2 text-muted-foreground">
-          Calculated Job Eligibility comes from the central engine. Live can receive jobs: {driver.can_receive_jobs ? "Yes" : "No"}.
-          After enforcement, live jobs follow this central result.
+          Calculated Job Eligibility comes from the central engine. Live jobs follow Job Eligibility.
+          Legacy can_receive_jobs remains for installed applications: {driver.can_receive_jobs ? "Yes" : "No"}.
         </p>
         {motMismatch ? (
           <p className="mt-1 text-amber-400">

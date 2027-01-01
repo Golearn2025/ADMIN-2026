@@ -378,7 +378,7 @@ export default function DriversPage() {
                     />
                   ) : null}
                   <p className="px-4 pb-3 pt-2 text-xs text-muted-foreground md:px-6">
-                    Account Status, Compliance Status and Job Eligibility are calculated. Live can receive jobs remains a separate production flag while enforcement is off.
+                    Account Status, Legal Compliance, commercial standards and Job Eligibility come from the central engine. A legacy can_receive_jobs flag remains only for installed applications.
                   </p>
                 </>
               }

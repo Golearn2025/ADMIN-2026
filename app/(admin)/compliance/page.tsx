@@ -75,13 +75,13 @@ export default function ComplianceOverviewPage() {
       label: "Job Ready",
       value: overview?.job_ready_drivers ?? overview?.ready_drivers,
       href: "/drivers",
-      note: "Central engine: Approved / Active and currently compliant.",
+      note: "Central engine: Approved / Active, legally compliant, and commercial photographs approved.",
     },
     {
-      label: "Live jobs (legacy)",
+      label: "Legacy can_receive_jobs",
       value: overview?.live_ready_legacy,
       href: "/drivers",
-      note: "Production can_receive_jobs while enforcement is off.",
+      note: "Installed-app compatibility flag. Job access uses Job Ready from the central engine.",
     },
     {
       label: "Currently compliant",
