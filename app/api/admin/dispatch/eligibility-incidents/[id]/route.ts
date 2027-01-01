@@ -78,34 +78,31 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
     return NextResponse.json({ error: loaded.error }, { status: loaded.status });
   }
   const { incident } = loaded as { incident: Record<string, unknown> };
-  if (incident.resolved_at) {
-    return NextResponse.json({ ok: true, idempotent: true, incident });
-  }
-
-  const resolvedAt = new Date().toISOString();
-  const { data, error } = await staffResult.staff.supabase
-    .from("job_eligibility_incidents")
-    .update({
-      status: "resolved",
-      resolution,
-      resolved_at: resolvedAt,
-      resolved_by: staffResult.staff.userId,
-      resolved_by_name: staffResult.staff.userName,
-      escalated: false,
-    })
-    .eq("id", id)
-    .is("resolved_at", null)
-    .select("*")
-    .maybeSingle();
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-
-  await staffResult.staff.supabase.from("audit_logs").insert({
-    action: "job_eligibility_incident_resolved",
-    entity_type: "booking_leg",
-    entity_id: String(incident.booking_leg_id),
-    performed_by: staffResult.staff.userId,
-    new_value: { incident_id: id, resolution, resolved_at: resolvedAt },
+  const { data, error } = await staffResult.staff.supabase.rpc("resolve_job_eligibility_incident", {
+    p_incident_id: id,
+    p_resolution: resolution,
+    p_organization_id: staffResult.staff.organizationId,
+    p_staff_user_id: staffResult.staff.userId,
+    p_staff_name: staffResult.staff.userName,
   });
-
-  return NextResponse.json({ ok: true, incident: data });
+  if (error) {
+    const missing = /does not exist|schema cache|could not find/i.test(error.message);
+    return NextResponse.json(
+      {
+        error: missing
+          ? "Atomic incident resolution is not available until the Phase 6F RC SQL is applied."
+          : error.message,
+      },
+      { status: missing ? 503 : 500 }
+    );
+  }
+  const result = (data || {}) as { ok?: boolean; error?: string; idempotent?: boolean; incident?: Record<string, unknown> };
+  if (result.ok !== true) {
+    return NextResponse.json({ error: result.error || "Failed to resolve incident" }, { status: 409 });
+  }
+  return NextResponse.json({
+    ok: true,
+    idempotent: result.idempotent === true,
+    incident: result.incident || incident,
+  });
 }
