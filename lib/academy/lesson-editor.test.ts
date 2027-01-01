@@ -70,7 +70,7 @@ it("lesson editor interactions in a headless browser", { skip: chrome ? false : 
   try {
     const results: Array<{ name: string; error?: string }> = JSON.parse(await done);
     for (const result of results) await t.test(result.name, () => assert.equal(result.error, undefined));
-    assert.equal(results.length, 15);
+    assert.equal(results.length, 16);
   } finally {
     clearTimeout(timer);
     const exited = new Promise((r) => browser.once("exit", r));

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Check, FileText, Layers, Play, Users } from "lucide-react";
-import { AcademyPhoto, ACADEMY_PRESENTATION } from "@/components/academy/admin/AcademyMedia";
+import { AcademyCourseCover } from "@/components/academy/admin/AcademyMedia";
 import { apiFetch } from "@/lib/api/apiClient";
 import type { OverviewView } from "@/lib/academy/contracts";
 
@@ -78,7 +78,7 @@ export default function AcademyOverviewPage() {
           <h2 className="mb-2 text-xl">Continue editing</h2>
           <div className="academy-studio-card academy-continue">
             <div className="academy-continue-photo academy-photo-frame">
-              <AcademyPhoto {...ACADEMY_PRESENTATION.foundation} />
+              <AcademyCourseCover cover={course.cover} />
             </div>
             <div className="flex flex-col justify-center gap-2 p-5">
               <span className="academy-draft-pill w-fit">Draft</span>

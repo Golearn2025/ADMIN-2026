@@ -71,6 +71,7 @@ export function toCourseListItem(snapshot: AcademyStoreSnapshot, course: CourseR
     lessonCount: snapshot.lessons.filter((lesson) => lesson.courseVersionId === version.id).length,
     moduleCount: snapshot.modules.filter((module) => module.courseVersionId === version.id).length,
     updatedAt: course.updatedAt,
+    cover: resolveOptionalMedia(version.coverMediaId, snapshot.media, version.coverObjectPosition),
   };
 }
 

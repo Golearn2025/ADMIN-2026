@@ -1,5 +1,7 @@
 /** Browser harness for lesson-editor.test.ts. All network calls are mocked. */
 import { createRoot, type Root } from "react-dom/client";
+import OverviewPage from "../../../app/(admin)/academy/page";
+import CataloguePage from "../../../app/(admin)/academy/courses/page";
 import CourseStudioPage from "../../../app/(admin)/academy/courses/[courseId]/page";
 import TemplateGalleryPage from "../../../app/(admin)/academy/templates/page";
 import MediaPage from "../../../app/(admin)/academy/media/page";
@@ -25,6 +27,7 @@ const photo = (durable: boolean) => ({ id: "p1", source: "local", durable, categ
 let durable = true;
 const SID = "11111111-1111-4111-8111-111111111111";
 let hosted = false;
+let cover: any = null;
 let signs = 0;
 let uploadKeys: string[] = [];
 let cats = [{ id: "k1", name: "General", isDefault: true, archived: false }];
@@ -44,6 +47,9 @@ w.fetch = async (url: string, init?: RequestInit) => {
     else cats = [...cats, { id: "k2", name: body.name, isDefault: false, archived: false }];
     return json({ category: cats[1] });
   }
+  if (hosted && method === "GET" && url.includes("/overview")) return json({ courses: [{ ...course.course, cover }], recentActivity: [] });
+  if (hosted && method === "GET" && url.includes("/courses?")) return json({ courses: [{ ...course.course, cover }], total: 1 });
+  if (hosted && method === "GET" && url.includes("/courses/")) return json({ ...course, course: { ...course.course, coverMediaId: cover?.id ?? null, cover } });
   if (hosted && url.includes("/media")) return json({ items: [stored()], categories: cats, durableStorageReady: true });
   if (method !== "GET") {
     writes.push({ method, url, body: JSON.parse(String(init?.body)) });
@@ -282,6 +288,29 @@ cases.push(
     await click(await wait("[aria-label='Archive Galas']"));
     await wait("[aria-label='Restore Galas']");
     ok(!$("[aria-label='Archive General']"), "default protected");
+  }],
+  ["saved course cover with fallback", async () => {
+    const surfaces: Array<[string, () => React.ReactElement]> = [[".academy-continue-photo", OverviewPage], [".academy-course-hero", CataloguePage], [".academy-editor-empty-photo", CourseStudioPage]];
+    const realNow = Date.now;
+    let shift = 300000;
+    Date.now = () => realNow() + shift;
+    for (const [frame, Page] of surfaces) {
+      const page = <Page />;
+      cover = { id: SID, alt: "Cover", src: storedMediaUrl(SID, "display"), webpSrc: null, missing: false, objectPosition: "20% 70%" };
+      await mount(page);
+      const img = (await wait(`${frame} img[src]`)) as HTMLImageElement;
+      const first = img.getAttribute("src");
+      ok(first?.startsWith(PIXEL) && img.style.objectPosition === "20% 70%", `${frame} shows cover`);
+      shift += 280000;
+      window.dispatchEvent(new Event("online"));
+      await tick(100);
+      ok(img.getAttribute("src") !== first, `${frame} renews`);
+      cover = null;
+      root.unmount();
+      await mount(page);
+      await wait(`${frame} img[src*="foundation-arrival"]`);
+    }
+    Date.now = realNow;
     hosted = false;
   }]
 );

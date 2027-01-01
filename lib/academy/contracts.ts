@@ -38,6 +38,7 @@ export type CourseListItem = {
   lessonCount: number;
   moduleCount: number;
   updatedAt: string;
+  cover: MediaView | null;
 };
 
 export type CourseBuilderView = {

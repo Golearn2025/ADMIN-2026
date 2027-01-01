@@ -111,7 +111,6 @@ function builderFromSnapshot(snapshot: AcademyStoreSnapshot, courseId: string): 
       ...listItem,
       description: version.description,
       coverMediaId: version.coverMediaId,
-      cover: resolveOptionalMedia(version.coverMediaId, snapshot.media, version.coverObjectPosition),
       draftVersionId: course.currentDraftVersionId,
       publishedVersionId: course.currentPublishedVersionId,
     },

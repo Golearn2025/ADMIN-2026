@@ -7,7 +7,7 @@ import { ChevronDown, ChevronLeft, ChevronUp, Eye, Images, Plus } from "lucide-r
 import { confirmDiscard, LessonEditorForm, useUnsavedWarning } from "@/components/academy/admin/LessonEditorForm";
 import { useAcademyStudioChrome } from "@/components/academy/admin/AcademyStudioChrome";
 import { AcademyLivePreview, type LessonPreviewState } from "@/components/academy/admin/AcademyLivePreview";
-import { AcademyPhoto, ACADEMY_PRESENTATION } from "@/components/academy/admin/AcademyMedia";
+import { AcademyCourseCover } from "@/components/academy/admin/AcademyMedia";
 import { AcademyMediaField } from "@/components/academy/admin/AcademyMediaField";
 import { Field } from "@/components/academy/admin/lesson-editors";
 import { TEMPLATE_GALLERY_TITLES } from "@/components/academy/admin/TemplateCardPreview";
@@ -333,7 +333,7 @@ function CourseStudioInner() {
           ) : data ? (
             <div className="academy-editor-empty academy-studio-card p-4">
               <div className="academy-editor-empty-photo academy-photo-frame">
-                <AcademyPhoto {...ACADEMY_PRESENTATION.foundation} />
+                <AcademyCourseCover cover={settings ? mediaViewFromChoice(settings.cover) : data.course.cover} />
               </div>
               <div className="grid gap-3">
                 <h3 className="academy-editorial text-[24px] leading-tight">{data.canEdit ? "Add a lesson" : data.course.title}</h3>

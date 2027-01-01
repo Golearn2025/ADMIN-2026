@@ -1,3 +1,5 @@
+import type { MediaView } from "@/lib/academy/contracts";
+import { DEFAULT_OBJECT_POSITION } from "@/lib/academy/media-library/framing";
 import { AcademySignedImage } from "@/components/academy/AcademySignedImage";
 export const ACADEMY_PHOTO_CROP = {
   foundation: "28% 22%",
@@ -66,4 +68,10 @@ export function AcademyPhoto({
       <AcademySignedImage src={src} alt={alt} style={{ objectPosition }} />
     </picture>
   );
+}
+
+/** The saved course cover, or the demo photograph when the course has none. */
+export function AcademyCourseCover({ cover }: { cover: MediaView | null | undefined }) {
+  if (!cover?.src || cover.missing) return <AcademyPhoto {...ACADEMY_PRESENTATION.foundation} />;
+  return <AcademyPhoto src={cover.src} webp={cover.webpSrc ?? undefined} alt={cover.alt} objectPosition={cover.objectPosition ?? DEFAULT_OBJECT_POSITION} />;
 }

@@ -4,7 +4,7 @@ import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { LayoutGrid, List, MoreHorizontal, Pencil, Search } from "lucide-react";
-import { AcademyPhoto, ACADEMY_PRESENTATION } from "@/components/academy/admin/AcademyMedia";
+import { AcademyCourseCover, AcademyPhoto, ACADEMY_PRESENTATION } from "@/components/academy/admin/AcademyMedia";
 import { apiFetch } from "@/lib/api/apiClient";
 import type { CourseListItem } from "@/lib/academy/contracts";
 
@@ -128,7 +128,7 @@ export default function AcademyCoursesPage() {
           {visible.map((course) => (
             <article key={course.id} className={`academy-studio-card ${view === "list" ? "academy-course-row" : ""}`}>
               <div className="academy-course-hero academy-photo-frame">
-                <AcademyPhoto {...ACADEMY_PRESENTATION.foundation} />
+                <AcademyCourseCover cover={course.cover} />
               </div>
               <div className="flex flex-col justify-center gap-2 p-4">
                 <span className="academy-draft-pill w-fit">

@@ -10,6 +10,8 @@ import { ABANDON_UPLOAD_MS, createHostedMediaLibrary, DuplicateError, mediaPaths
 import type { ProcessedAcademyMedia } from "./media-library/process";
 import { ACADEMY_BUCKET_CONFIG, provisionAcademyBucket } from "./media-library/provision";
 import { createSupabaseMediaBackend, getHostedMediaLibrary } from "./media-library/supabase-backend";
+import { createDemoAcademySnapshot } from "./content/demo-course";
+import { toCourseListItem } from "./services/helpers";
 import { snapshotFromRows } from "./repository/mapping";
 
 const ORG = randomUUID();
@@ -228,4 +230,16 @@ describe("Storage provisioning and integration", () => {
     assert.equal(resolveFraming(undefined, id, id, "1% 2%"), "1% 2%");
     assert.equal(resolveFraming("500% 2%", id, null), null);
   });
+});
+
+it("course list items carry the saved cover and its framing", () => {
+  const snapshot = createDemoAcademySnapshot();
+  const id = randomUUID();
+  snapshot.media.push({ ...snapshot.media[0], id, localPublicPath: storedMediaUrl(id, "display"), webpPublicPath: null });
+  for (const v of snapshot.versions) Object.assign(v, { coverMediaId: id, coverObjectPosition: "20% 70%" });
+  const { cover } = toCourseListItem(snapshot, snapshot.courses[0]);
+  assert.equal(cover?.src, storedMediaUrl(id, "display"));
+  assert.equal(cover?.objectPosition, "20% 70%");
+  for (const v of snapshot.versions) v.coverMediaId = null;
+  assert.equal(toCourseListItem(snapshot, snapshot.courses[0]).cover, null);
 });
