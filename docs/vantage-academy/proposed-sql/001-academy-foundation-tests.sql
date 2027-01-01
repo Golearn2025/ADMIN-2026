@@ -41,7 +41,11 @@ insert into public.drivers (id, organization_id) values
   ('33333333-3333-4333-8333-333333333333', '11111111-1111-4111-8111-111111111111'),
   ('44444444-4444-4444-8444-444444444444', '22222222-2222-4222-8222-222222222222'),
   ('55555555-5555-4555-8555-555555555555', '11111111-1111-4111-8111-111111111111'),
-  ('66666666-6666-4666-8666-666666666666', '11111111-1111-4111-8111-111111111111');
+  ('66666666-6666-4666-8666-666666666666', '11111111-1111-4111-8111-111111111111'),
+  ('77777777-7777-4777-8777-777777777777', '11111111-1111-4111-8111-111111111111'),
+  ('88888888-8888-4888-8888-888888888881', '11111111-1111-4111-8111-111111111111'),
+  ('88888888-8888-4888-8888-888888888882', '11111111-1111-4111-8111-111111111111'),
+  ('88888888-8888-4888-8888-888888888883', '11111111-1111-4111-8111-111111111111');
 
 -- 1. Valid Academy record creation
 insert into public.academy_media (id, organization_id, storage_key, kind, alt) values
@@ -368,6 +372,56 @@ select pg_temp.expect_fail(
   '7 completed progress delete'
 );
 
+insert into public.academy_enrolments (
+  id, organization_id, course_id, course_version_id, driver_id, cycle_number, status
+) values (
+  '99999999-9999-4999-8999-999999999997',
+  '11111111-1111-4111-8111-111111111111',
+  'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1',
+  'cccccccc-cccc-4ccc-8ccc-ccccccccccc1',
+  '77777777-7777-4777-8777-777777777777',
+  1, 'active'
+);
+
+insert into public.academy_lesson_progress (
+  id, organization_id, enrolment_id, lesson_id, course_version_id, status
+) values (
+  '99999999-9999-4999-8999-999999999998',
+  '11111111-1111-4111-8111-111111111111',
+  '99999999-9999-4999-8999-999999999997',
+  'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1',
+  'cccccccc-cccc-4ccc-8ccc-ccccccccccc1',
+  'in_progress'
+);
+
+update public.academy_enrolments
+set status = 'withdrawn', updated_at = now()
+where id = '99999999-9999-4999-8999-999999999997';
+
+select pg_temp.expect_fail(
+  $sql$
+    update public.academy_lesson_progress
+    set status = 'completed', completed_at = now(), updated_at = now()
+    where id = '99999999-9999-4999-8999-999999999998'
+  $sql$,
+  '7 progress update rejected after enrolment withdrawal'
+);
+
+select pg_temp.expect_fail(
+  $sql$
+    insert into public.academy_lesson_progress (
+      organization_id, enrolment_id, lesson_id, course_version_id, status
+    ) values (
+      '11111111-1111-4111-8111-111111111111',
+      '99999999-9999-4999-8999-999999999997',
+      'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1',
+      'cccccccc-cccc-4ccc-8ccc-ccccccccccc1',
+      'in_progress'
+    )
+  $sql$,
+  '7 progress insert rejected after enrolment withdrawal'
+);
+
 -- 8. Completed enrollment reopening rejection
 select pg_temp.expect_fail(
   $sql$
@@ -555,12 +609,22 @@ select pg_temp.expect_fail(
   '13 converted person cannot receive duplicate cycle credit'
 );
 
--- Convert the learner who still has an active path. Conversion is allowed.
--- A new driver active enrolment for that course is rejected pending owner decision.
+-- Convert the learner who still has an active path. The driver has no conflicting enrolment.
 select public.academy_link_learner_to_driver(
   '11111111-1111-4111-8111-111111111111',
   'ffffffff-ffff-4fff-8fff-fffffffffff2',
   '66666666-6666-4666-8666-666666666666'
+);
+
+select pg_temp.expect_ok(
+  $sql$
+    update public.academy_enrolments
+    set updated_at = now()
+    where id = '99999999-9999-4999-8999-999999999994'
+      and learner_id = 'ffffffff-ffff-4fff-8fff-fffffffffff2'
+      and status = 'active'
+  $sql$,
+  '11 existing learner enrolment stays usable after conversion'
 );
 
 select pg_temp.expect_fail(
@@ -575,8 +639,86 @@ select pg_temp.expect_fail(
       2, 'active'
     )
   $sql$,
-  '11 converted driver blocked while linked learner path is still active'
+  '11 new driver enrolment blocked while historical learner path is still active'
 );
+
+select pg_temp.expect_ok(
+  $sql$
+    update public.academy_enrolments
+    set status = 'completed',
+        completed_at = now(),
+        updated_at = now()
+    where id = '99999999-9999-4999-8999-999999999994'
+      and learner_id = 'ffffffff-ffff-4fff-8fff-fffffffffff2'
+  $sql$,
+  '11 converted person completes the existing learner enrolment'
+);
+
+select pg_temp.expect_ok(
+  $sql$
+    insert into public.academy_enrolments (
+      organization_id, course_id, course_version_id, driver_id, cycle_number, status
+    ) values (
+      '11111111-1111-4111-8111-111111111111',
+      'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1',
+      'cccccccc-cccc-4ccc-8ccc-ccccccccccc1',
+      '66666666-6666-4666-8666-666666666666',
+      2, 'active'
+    )
+  $sql$,
+  '11 recertification after completed learner path uses a new driver cycle'
+);
+
+-- Conflicting existing enrolments reject conversion and leave both records untouched.
+insert into public.academy_learners (id, organization_id, display_name, status) values
+  ('ffffffff-ffff-4fff-8fff-fffffffffff3', '11111111-1111-4111-8111-111111111111', 'Conflict learner', 'active');
+
+insert into public.academy_enrolments (
+  id, organization_id, course_id, course_version_id, learner_id, cycle_number, status
+) values (
+  '99999999-9999-4999-8999-999999999996',
+  '11111111-1111-4111-8111-111111111111',
+  'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1',
+  'cccccccc-cccc-4ccc-8ccc-ccccccccccc1',
+  'ffffffff-ffff-4fff-8fff-fffffffffff3',
+  1, 'active'
+);
+
+select pg_temp.expect_fail(
+  $sql$
+    select public.academy_link_learner_to_driver(
+      '11111111-1111-4111-8111-111111111111',
+      'ffffffff-ffff-4fff-8fff-fffffffffff3',
+      '33333333-3333-4333-8333-333333333333'
+    )
+  $sql$,
+  '11 conversion rejected when learner and driver enrolments conflict'
+);
+
+do $$
+declare
+  learner_link uuid;
+  learner_enrolments integer;
+  driver_enrolments integer;
+begin
+  select linked_driver_id into learner_link
+  from public.academy_learners
+  where id = 'ffffffff-ffff-4fff-8fff-fffffffffff3';
+  select count(*) into learner_enrolments
+  from public.academy_enrolments
+  where id = '99999999-9999-4999-8999-999999999996';
+  select count(*) into driver_enrolments
+  from public.academy_enrolments
+  where id = '99999999-9999-4999-8999-999999999993';
+  if learner_link is not null then
+    raise exception 'FAIL conflicting conversion linked the learner';
+  end if;
+  if learner_enrolments <> 1 or driver_enrolments <> 1 then
+    raise exception 'FAIL conflicting conversion changed enrolment records';
+  end if;
+  raise info 'PASS 11 conflicting conversion preserved both enrolment records';
+end
+$$;
 
 -- Recertification after the original learner path is completed uses a new cycle on drivers.id.
 -- The first converted learner already completed cycle 1, so cycle 2 on the linked driver is the recertification path.

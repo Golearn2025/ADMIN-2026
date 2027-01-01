@@ -37,6 +37,7 @@ drop policy if exists academy_courses_deny_client on public.academy_courses;
 drop policy if exists academy_media_deny_client on public.academy_media;
 
 drop function if exists public.academy_link_learner_to_driver(uuid, uuid, uuid);
+drop function if exists public.academy_lock_enrolment_identities(uuid, uuid);
 drop function if exists public.academy_protect_audit();
 drop function if exists public.academy_protect_progress_history();
 drop function if exists public.academy_protect_enrolment_history();

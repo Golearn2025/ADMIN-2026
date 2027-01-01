@@ -37,6 +37,7 @@ Fișiere partajate deja atinse de Academy față de `origin/main`: `lib/nav.ts`,
 | Phase 2A | model DB minim, SQL propus, repository Supabase local dezactivat |
 | Review SQL Phase 2A | owner a confirmat `academy_learners`; defectele de izolare, identitate și imutabilitate au fost corectate local |
 | Phase 2A.1 | hardening SQL și validare locală PostgreSQL; Phase 2A rămâne neaprobată |
+| Phase 2A.2 | continuitate learner-șofer, conflicte de conversie și progres pe enrolment închis; Phase 2A rămâne neaprobată |
 | Migrare live | neaprobată, neexecutată |
 | Phase 2B | neautorizată |
 
@@ -107,4 +108,4 @@ Migrări, scrieri Supabase, push, merge, deploy, Driver App, Website, Customer A
 6. Regulile de assessment final, certificat și acreditare.
 7. Review autentificat Admin pe `http://127.0.0.1:3022/login`.
 8. Phase 2B nu este autorizată.
-9. Cum se închide un enrolment activ de learner după conversie, dacă persoana trebuie să continue același curs ca șofer. Phase 2A.1 blochează al doilea traseu activ; nu alege regula de business.
+9. Phase 2A.2 păstrează enrolmentul existent de learner după conversie. Un enrolment nou folosește `drivers.id` numai după închiderea traseului istoric.

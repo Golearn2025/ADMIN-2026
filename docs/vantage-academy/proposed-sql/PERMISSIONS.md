@@ -31,7 +31,7 @@ Proposed only. Not applied.
 
 | Function | Security | `search_path` | `PUBLIC` / `anon` / `authenticated` | `service_role` |
 |---|---|---|---|---|
-| trigger and helper functions | INVOKER | `public, pg_temp` | no execute | execute, required to fire triggers |
+| trigger and helper functions, including `academy_lock_enrolment_identities` | INVOKER | `public, pg_temp` | no execute | execute, required to fire triggers |
 | `academy_link_learner_to_driver` | INVOKER | `public, pg_temp` | no execute | execute |
 
 No `SECURITY DEFINER` function is created.

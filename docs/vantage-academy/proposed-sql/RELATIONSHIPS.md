@@ -25,7 +25,7 @@ erDiagram
 - Every Academy table stores `organization_id`.
 - Cross-table Academy FKs are composite with `organization_id` or parent identity.
 - `drivers` is reused and is not altered. Driver organisation match is a trigger.
-- A converted learner keeps `academy_learners.id`. New active enrolments use `drivers.id`.
+- A converted learner keeps `academy_learners.id`. Existing learner enrolments stay usable. New enrolments use `drivers.id`.
 - Recertification inserts a new enrolment `cycle_number`. Historical progress stays on the previous enrolment.
 - Published versions freeze modules, lessons and referenced media. A revision uses a new draft version.
 - Completed enrolments and progress keep identity, answers, timestamps and organisation.

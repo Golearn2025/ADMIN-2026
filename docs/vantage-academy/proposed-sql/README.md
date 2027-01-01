@@ -11,7 +11,7 @@ These files are **not** active migrations.
 
 | File | Purpose |
 |---|---|
-| `001-academy-foundation.sql` | Hardened proposed first migration |
+| `001-academy-foundation.sql` | Phase 2A.2 proposed first migration |
 | `001-academy-foundation-preflight.sql` | Read-only live checks before a later approved apply |
 | `001-academy-foundation-validate.sql` | Read-only validation queries after a later approved apply |
 | `001-academy-foundation-rollback.sql` | Drop order if an approved apply must be reversed before live learning data exists |
