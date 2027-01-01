@@ -92,7 +92,8 @@ export default function LessonBuilderPage() {
     setClosing(view.lesson.content.policy?.closing ?? "");
   }
 
-  useEffect(() => {
+  function load() {
+    setError(null);
     apiFetch(`/api/admin/academy/lessons/${params.lessonId}`)
       .then(async (response) => {
         const payload = await response.json();
@@ -100,6 +101,11 @@ export default function LessonBuilderPage() {
         hydrate(payload);
       })
       .catch((err: Error) => setError(err.message));
+  }
+
+  useEffect(() => {
+    load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params.lessonId]);
 
   function applyTemplate(nextTemplate: string) {
@@ -185,7 +191,15 @@ export default function LessonBuilderPage() {
         }
       />
       <div className="mx-auto w-full max-w-3xl space-y-4 px-4 py-6 sm:px-6 md:px-8">
-        {error ? <p className="text-sm text-destructive">{error}</p> : null}
+        {!data && !error ? <p className="text-sm text-muted-foreground">Loading lesson…</p> : null}
+        {error ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-sm text-destructive">{error}</p>
+            <Button variant="outline" onClick={load}>
+              Retry
+            </Button>
+          </div>
+        ) : null}
         {fieldErrors.length ? (
           <ul className="list-disc space-y-1 pl-5 text-sm text-destructive">
             {fieldErrors.map((item) => (

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { academyErrorResponse, requireAcademyAdmin } from "@/lib/academy/http";
-import { addLesson, reorderLessons } from "@/lib/academy/services/courses";
+import { academyAccessContext, academyErrorResponse, requireAcademyAdmin } from "@/lib/academy/http";
+import { academyAddLesson, academyReorderLessons } from "@/lib/academy/facade";
 
 export async function POST(
   request: NextRequest,
@@ -11,7 +11,7 @@ export async function POST(
   try {
     const { courseId, moduleId } = await context.params;
     const body = await request.json();
-    return NextResponse.json(addLesson(courseId, moduleId, body, gate.access.user.id));
+    return NextResponse.json(await academyAddLesson(academyAccessContext(gate), courseId, moduleId, body));
   } catch (error) {
     return academyErrorResponse(error);
   }
@@ -26,7 +26,7 @@ export async function PATCH(
   try {
     const { courseId, moduleId } = await context.params;
     const body = await request.json();
-    return NextResponse.json(reorderLessons(courseId, moduleId, body.orderedIds, gate.access.user.id));
+    return NextResponse.json(await academyReorderLessons(academyAccessContext(gate), courseId, moduleId, body.orderedIds));
   } catch (error) {
     return academyErrorResponse(error);
   }

@@ -13,15 +13,23 @@ import { DEMO_COURSE_ID } from "@/lib/academy/content/demo-course";
 export default function AcademyOverviewPage() {
   const [data, setData] = useState<OverviewView | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
+  function load() {
+    setLoading(true);
+    setError(null);
     apiFetch("/api/admin/academy/overview")
       .then(async (response) => {
         const body = await response.json();
         if (!response.ok) throw new Error(body.error || "Unable to load Academy overview.");
         setData(body);
       })
-      .catch((err: Error) => setError(err.message));
+      .catch((err: Error) => setError(err.message))
+      .finally(() => setLoading(false));
+  }
+
+  useEffect(() => {
+    load();
   }, []);
 
   return (
@@ -31,12 +39,25 @@ export default function AcademyOverviewPage() {
         subtitle="Local development foundation. Production publishing is disabled."
         actions={
           <Button asChild>
-            <Link href={`/academy/courses/${DEMO_COURSE_ID}`}>Open demonstration course</Link>
+            <Link href={data?.courses[0] ? `/academy/courses/${data.courses[0].id}` : `/academy/courses/${DEMO_COURSE_ID}`}>
+              Open demonstration course
+            </Link>
           </Button>
         }
       />
       <div className="space-y-6 px-4 py-6 sm:px-6 md:px-8">
-        {error ? <p className="text-sm text-destructive">{error}</p> : null}
+        {loading ? <p className="text-sm text-muted-foreground">Loading Academy overview…</p> : null}
+        {error ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-sm text-destructive">{error}</p>
+            <Button variant="outline" onClick={load}>
+              Retry
+            </Button>
+          </div>
+        ) : null}
+        {!loading && !error && (data?.courses.length ?? 0) === 0 ? (
+          <p className="text-sm text-muted-foreground">No local courses yet.</p>
+        ) : null}
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <StatCard title="Courses" value={data?.courseCount ?? "—"} icon={BookOpen} />
           <StatCard title="Draft versions" value={data?.draftCount ?? "—"} icon={Layers} />

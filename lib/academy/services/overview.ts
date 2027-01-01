@@ -17,7 +17,6 @@ export function getAcademyOverview(): OverviewView {
     templateTotalCount: LESSON_TEMPLATES.length,
     courses,
     deferred: [
-      { id: "learners", title: "Learners", reason: "Enrolment of live chauffeurs waits for database approval." },
       { id: "question-bank", title: "Question Bank", reason: "Prepared as a later Academy catalogue." },
       { id: "assessments", title: "Assessments", reason: "Pass marks remain an open business decision." },
       { id: "certificates", title: "Certificates", reason: "Completion certificates are not issued in Phase 1B." },

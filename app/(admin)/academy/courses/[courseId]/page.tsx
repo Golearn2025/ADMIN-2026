@@ -228,7 +228,15 @@ export default function CourseBuilderPage() {
         }
       />
       <div className="grid gap-6 px-4 py-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] sm:px-6 md:px-8">
-        {error ? <p className="text-sm text-destructive lg:col-span-2">{error}</p> : null}
+        {!data && !error ? <p className="text-sm text-muted-foreground lg:col-span-2">Loading course…</p> : null}
+        {error ? (
+          <div className="flex flex-wrap items-center gap-2 lg:col-span-2">
+            <p className="text-sm text-destructive">{error}</p>
+            <Button variant="outline" onClick={() => load().catch((err: Error) => setError(err.message))}>
+              Retry
+            </Button>
+          </div>
+        ) : null}
         <section className="space-y-4 rounded-lg border border-border bg-card p-4">
           <div className="flex items-center gap-2">
             <h2 className="font-semibold">Course details</h2>

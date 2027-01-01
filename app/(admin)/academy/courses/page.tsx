@@ -24,8 +24,9 @@ export default function AcademyCoursesPage() {
   const [newTitle, setNewTitle] = useState("New local course");
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
+  function load() {
     setLoading(true);
+    setError(null);
     const params = new URLSearchParams({
       page: String(page),
       pageSize: String(pageSize),
@@ -34,12 +35,24 @@ export default function AcademyCoursesPage() {
     apiFetch(`/api/admin/academy/courses?${params}`)
       .then(async (response) => {
         const body = await response.json();
-        if (response.ok) {
-          setRows(body.courses ?? []);
-          setTotal(body.total ?? 0);
+        if (response.status === 401 || response.status === 403) {
+          setError("You do not have permission to view Academy courses.");
+          return;
         }
+        if (!response.ok) {
+          setError(body.error || "Unable to load courses.");
+          return;
+        }
+        setRows(body.courses ?? []);
+        setTotal(body.total ?? 0);
       })
+      .catch((err: Error) => setError(err.message))
       .finally(() => setLoading(false));
+  }
+
+  useEffect(() => {
+    load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page, pageSize, debounced]);
 
   const columns = useMemo<DataTableColumn<CourseListItem>[]>(
@@ -89,7 +102,14 @@ export default function AcademyCoursesPage() {
         }
       />
       <div className="space-y-4 px-4 py-6 sm:px-6 md:px-8">
-        {error ? <p className="text-sm text-destructive">{error}</p> : null}
+        {error ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-sm text-destructive">{error}</p>
+            <Button variant="outline" onClick={load}>
+              Retry
+            </Button>
+          </div>
+        ) : null}
         <div className="flex flex-wrap gap-2">
           <input
             className="h-10 min-w-[220px] flex-1 rounded-md border border-input bg-background px-3 text-sm"

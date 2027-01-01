@@ -522,6 +522,30 @@ export function createDemoAcademySnapshot(): AcademyStoreSnapshot {
       },
     ],
     lessons,
+    learners: [
+      {
+        id: "learner-external-one",
+        organizationId: ORG,
+        displayName: "External Learner One",
+        status: "active",
+        linkedDriverId: null,
+        createdAt: NOW,
+        updatedAt: NOW,
+      },
+      {
+        id: "learner-simulation",
+        organizationId: ORG,
+        displayName: "Simulation Learner",
+        status: "active",
+        linkedDriverId: null,
+        createdAt: NOW,
+        updatedAt: NOW,
+      },
+    ],
+    drivers: [
+      { id: "driver-ada-cole", organizationId: ORG, displayName: "Ada Cole" },
+      { id: "driver-ben-hart", organizationId: ORG, displayName: "Ben Hart" },
+    ],
     enrolments: [
       {
         id: "enrolment-local-preview",

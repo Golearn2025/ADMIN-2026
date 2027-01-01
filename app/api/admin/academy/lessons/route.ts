@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { academyErrorResponse, requireAcademyAdmin } from "@/lib/academy/http";
-import { listLessons } from "@/lib/academy/services/lessons";
+import { academyAccessContext, academyErrorResponse, requireAcademyAdmin } from "@/lib/academy/http";
+import { academyListLessons } from "@/lib/academy/facade";
 
 export async function GET(request: NextRequest) {
   const gate = await requireAcademyAdmin();
@@ -8,7 +8,7 @@ export async function GET(request: NextRequest) {
   try {
     const params = request.nextUrl.searchParams;
     return NextResponse.json(
-      listLessons({
+      await academyListLessons(academyAccessContext(gate), {
         q: params.get("q") ?? undefined,
         page: Number(params.get("page") ?? "1"),
         pageSize: Number(params.get("pageSize") ?? "20"),

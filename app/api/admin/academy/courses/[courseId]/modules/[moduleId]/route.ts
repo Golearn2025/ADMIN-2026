@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { academyErrorResponse, requireAcademyAdmin } from "@/lib/academy/http";
-import { updateModule } from "@/lib/academy/services/courses";
+import { academyAccessContext, academyErrorResponse, requireAcademyAdmin } from "@/lib/academy/http";
+import { academyUpdateModule } from "@/lib/academy/facade";
 
 export async function PATCH(
   request: NextRequest,
@@ -11,7 +11,7 @@ export async function PATCH(
   try {
     const { courseId, moduleId } = await context.params;
     const body = await request.json();
-    return NextResponse.json(updateModule(courseId, moduleId, body, gate.access.user.id));
+    return NextResponse.json(await academyUpdateModule(academyAccessContext(gate), courseId, moduleId, body));
   } catch (error) {
     return academyErrorResponse(error);
   }

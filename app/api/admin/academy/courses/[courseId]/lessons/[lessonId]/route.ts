@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { academyErrorResponse, requireAcademyAdmin } from "@/lib/academy/http";
-import { duplicateLesson, removeDraftLesson } from "@/lib/academy/services/courses";
+import { academyAccessContext, academyErrorResponse, requireAcademyAdmin } from "@/lib/academy/http";
+import { academyDuplicateLesson, academyRemoveDraftLesson } from "@/lib/academy/facade";
 
 export async function POST(
   request: NextRequest,
@@ -12,7 +12,7 @@ export async function POST(
     const { courseId, lessonId } = await context.params;
     const body = await request.json().catch(() => ({}));
     if (body?.action === "duplicate") {
-      return NextResponse.json(duplicateLesson(courseId, lessonId, gate.access.user.id), { status: 201 });
+      return NextResponse.json(await academyDuplicateLesson(academyAccessContext(gate), courseId, lessonId), { status: 201 });
     }
     return NextResponse.json({ error: "Unsupported lesson action." }, { status: 400 });
   } catch (error) {
@@ -28,7 +28,7 @@ export async function DELETE(
   if ("error" in gate && gate.error) return gate.error;
   try {
     const { courseId, lessonId } = await context.params;
-    return NextResponse.json(removeDraftLesson(courseId, lessonId, gate.access.user.id));
+    return NextResponse.json(await academyRemoveDraftLesson(academyAccessContext(gate), courseId, lessonId));
   } catch (error) {
     return academyErrorResponse(error);
   }

@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/common";
 import { DataTableShell } from "@/components/table";
 import type { DataTableColumn } from "@/components/table";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { apiFetch } from "@/lib/api/apiClient";
 import { templateById, type LessonTemplateId } from "@/lib/academy/templates";
 
@@ -28,9 +29,11 @@ export default function AcademyLessonsPage() {
   const debounced = useDeferredValue(search);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
+  const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
+  function load() {
     setLoading(true);
+    setError(null);
     const params = new URLSearchParams({
       page: String(page),
       pageSize: String(pageSize),
@@ -39,12 +42,24 @@ export default function AcademyLessonsPage() {
     apiFetch(`/api/admin/academy/lessons?${params}`)
       .then(async (response) => {
         const body = await response.json();
-        if (response.ok) {
-          setRows(body.lessons ?? []);
-          setTotal(body.total ?? 0);
+        if (response.status === 401 || response.status === 403) {
+          setError("You do not have permission to view Academy lessons.");
+          return;
         }
+        if (!response.ok) {
+          setError(body.error || "Unable to load lessons.");
+          return;
+        }
+        setRows(body.lessons ?? []);
+        setTotal(body.total ?? 0);
       })
+      .catch((err: Error) => setError(err.message))
       .finally(() => setLoading(false));
+  }
+
+  useEffect(() => {
+    load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page, pageSize, debounced]);
 
   const columns = useMemo<DataTableColumn<LessonRow>[]>(
@@ -65,7 +80,15 @@ export default function AcademyLessonsPage() {
   return (
     <div className="flex flex-1 flex-col">
       <PageHeader title="Lessons" subtitle="Open a lesson to edit structured local content." />
-      <div className="px-4 py-6 sm:px-6 md:px-8">
+      <div className="space-y-4 px-4 py-6 sm:px-6 md:px-8">
+        {error ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-sm text-destructive">{error}</p>
+            <Button variant="outline" onClick={load}>
+              Retry
+            </Button>
+          </div>
+        ) : null}
         <DataTableShell
           columns={columns}
           rows={rows}

@@ -14,7 +14,8 @@ export default function CoursePreviewPage() {
   const [course, setCourse] = useState<PlayerCourseView | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
+  function load() {
+    setError(null);
     apiFetch(`/api/admin/academy/player/${params.courseId}`)
       .then(async (response) => {
         const body = await response.json();
@@ -22,15 +23,28 @@ export default function CoursePreviewPage() {
         setCourse(body);
       })
       .catch((err: Error) => setError(err.message));
+  }
+
+  useEffect(() => {
+    load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params.courseId]);
 
   return (
     <div className="flex flex-1 flex-col">
       <PageHeader
         title="Course preview"
-        subtitle="This preview uses the same structured lesson data as the local chauffeur journey."
+        subtitle="Preview only. Opening lessons does not change learner records or award completion credit."
       />
-      {error ? <p className="px-4 py-4 text-sm text-destructive">{error}</p> : null}
+      {error ? (
+        <div className="flex flex-wrap items-center gap-2 px-4 py-4">
+          <p className="text-sm text-destructive">{error}</p>
+          <button type="button" className="text-sm underline" onClick={load}>
+            Retry
+          </button>
+        </div>
+      ) : null}
+      {!course && !error ? <p className="px-4 py-4 text-sm text-muted-foreground">Loading preview…</p> : null}
       {course ? (
         <div className="bg-[#faf9f7] py-4">
           <AcademyCoursePlayer

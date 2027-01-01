@@ -8,11 +8,11 @@ const ITEMS = [
   { href: "/academy", label: "Overview" },
   { href: "/academy/courses", label: "Courses" },
   { href: "/academy/lessons", label: "Lessons" },
+  { href: "/academy/learners", label: "Learners" },
   { href: "/academy/settings", label: "Settings" },
 ];
 
 const DEFERRED = [
-  { label: "Learners" },
   { label: "Question Bank" },
   { label: "Assessments" },
   { label: "Certificates" },
