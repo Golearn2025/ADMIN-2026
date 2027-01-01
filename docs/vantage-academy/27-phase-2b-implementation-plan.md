@@ -1,6 +1,6 @@
 # Phase 2B — plan de conectare a aplicației la fundația de date
 
-**Status:** plan propus. Phase 2B **nu** este implementată și **nu** este autorizată.  
+**Status:** plan aprobat. Implementarea locală Phase 2B 2B.0–2B.8 este încheiată pe `2026-12-31-v1.22` și așteaptă review-ul owner-ului. Aceasta **nu** este aprobarea finală Phase 2B. Producția, VL NEW și Phase 2C rămân neautorizate.  
 **Checkpoint Phase 2A aprobat:** `67080643de7cce24f77e25518ec4a929f73587a7` pe `2026-12-31-v1.22`.  
 **Aprobare Phase 2A:** fundație tehnică locală de bază de date. Nu autorizează migrări de producție, deploy sau activare în producție.  
 **Continuare:** `ACADEMY-PROJECT-STATUS.md`.
@@ -14,6 +14,8 @@ Roadmap-ul `10-implementation-roadmap.md` încă descrie un „Phase 2 — Admin
 Scope-ul curent, confirmat de owner prin această cerere, este:
 
 > Pregătirea planului de implementare Phase 2B pentru conectarea aplicației Academy la fundația de date aprobată. Fără implementare Phase 2B. Fără extindere de scope.
+
+După aprobarea owner-ului, acest plan a fost implementat local. Textul de mai jos păstrează baseline-ul de dinaintea implementării.
 
 Phase 2A a aprobat local:
 
@@ -95,7 +97,7 @@ Reguli:
 
 ## 5. Subfaze exacte
 
-Nicio subfază nu începe fără aprobarea acestui plan.
+Owner-ul a aprobat planul și a autorizat implementarea locală 2B.0–2B.8. Aprobarea finală Phase 2B rămâne a owner-ului după review.
 
 ### 2B.0 — înghețarea checkpoint-ului
 
@@ -311,19 +313,17 @@ După aprobarea planului, nu acum:
 
 Fiecare commit păstrează producția oprită și nu copiază SQL-ul în `supabase/migrations/`.
 
-## 14. Decizii owner necesare înainte de implementare
+## 14. Decizii owner aplicate la implementarea locală
 
-Acestea **lipsesc** acum. Phase 2B nu trebuie începută până la răspuns:
+1. Planul Phase 2B este aprobat pentru implementare locală 2B.0–2B.8.
+2. Ținta de date: PostgreSQL local de unică folosință. Supabase local nu a fost disponibil. Niciun proiect hosted.
+3. SQL-ul Phase 2A aprobat se aplică numai pe baza locală izolată. VL NEW rămâne interzis.
+4. Admin local include secțiunea Learners pentru șoferi VL și learneri externi, plus conversia aprobată.
+5. Fiecare enrolment rămâne pe versiunea originală. O versiune nouă nu mută enrolment-urile existente.
+6. Recertificarea este un ciclu nou inițiat manual, o călătorie completă pe versiunea publicată curentă.
+7. `requireAcademyAdmin()` rămâne granița Academy. Organizația este derivată pe server.
+8. Contractele Academy sunt tipizate separat. `lib/supabase/database.types.ts` nu se regenerează în această fază.
+9. Integrarea cu `origin/main` nu se face înaintea implementării locale.
+10. Preview-ul chauffeur rămâne în Admin local. Driver App nu se modifică.
 
-1. Aprobarea acestui plan Phase 2B.
-2. Ținta de date pentru implementarea locală: numai PostgreSQL de unică folosință, sau și un proiect Supabase non-producție.
-3. Dacă SQL-ul aprobat poate fi aplicat pe acea țintă locală / non-producție. VL NEW rămâne interzis.
-4. Dacă Phase 2B Admin include ecrane locale pentru `academy_learners`, sau doar identitatea de șofer plus API de conversie.
-5. Dacă learner-ul în progress rămâne pe versiunea de enrolment. Documentul 07 o propune; nu este confirmată.
-6. Dacă recertificarea Phase 2B este re-parcurgere integrală. Examenul formal rămâne ulterior; regula de business este încă deschisă.
-7. Dacă `requireAdminAccess()` ajunge pentru Academy, sau e nevoie de rol dedicat.
-8. Dacă `database.types.ts` se regenerează în Phase 2B local sau rămâne client untyped până la migrarea aprobată.
-9. Dacă integrarea cu `origin/main` se face înainte de codul Phase 2B.
-10. Confirmarea că preview-ul chauffeur Phase 2B rămâne în Admin local, nu în Driver App.
-
-Până la aceste răspunsuri: checkpoint-ul Phase 2A rămâne `6708064`; migrarea live rămâne neaprobată; Phase 2B rămâne neimplementată.
+Checkpoint-ul Phase 2A rămâne `6708064`. Migrarea live rămâne neaprobată. Phase 2C nu este începută.

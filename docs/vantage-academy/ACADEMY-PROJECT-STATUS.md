@@ -43,7 +43,7 @@ Fișiere partajate deja atinse de Academy față de baza `da808b8`: `lib/nav.ts`
 | Phase 2A.2 | continuitate learner-șofer, conflicte de conversie și progres pe enrolment închis |
 | Review integritate final | `linked_driver_id` nu mai poate ocoli conversia; enrolmentul nou folosește `drivers.id` indiferent de status |
 | Migrare live | neaprobată, neexecutată |
-| Phase 2B | plan propus în `27-phase-2b-implementation-plan.md`; implementarea **nu** este autorizată |
+| Phase 2B | plan aprobat; implementare locală 2B.0–2B.8 încheiată, **așteaptă review owner**. Nu este aprobarea finală Phase 2B |
 
 Aprobarea Phase 2A nu autorizează migrări de producție, deploy sau activare Academy în producție.
 
@@ -85,16 +85,30 @@ Copia completă pentru review owner: `proposed-sql/PHASE-2A-COMPLETE-REVIEW.sql`
 
 ## Repository
 
-- Runtime local: repository fixture / `.data/academy-local.json`
-- Repository Supabase viitor: `lib/academy/repository/supabase.ts`
-- Implicit dezactivat. Se poate porni numai cu `ACADEMY_SUPABASE_REPOSITORY=1` și `ACADEMY_MIGRATION_APPROVED=1`, și niciodată în producție
+- Runtime local implicit: repository fixture / `.data/academy-local.json`
+- Persistenta de bază de date este locală și explicită: `ACADEMY_LOCAL_DATABASE=1` plus `ACADEMY_DATABASE_URL` pe localhost
+- Repository-ul PostgreSQL de comenzi: `lib/academy/repository/postgres.ts`
+- Repository-ul Supabase istoric rămâne oprit. Flag-urile `ACADEMY_SUPABASE_REPOSITORY` și `ACADEMY_MIGRATION_APPROVED` nu deschid clientul Admin
+- Persistenta Academy nu folosește `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` sau `createAdminClient()`
 - Clientul privilegiat rămâne server-side
 - ID-urile fixture locale nu sunt UUID și nu se copiază în tabelele live
+- Un eșec de scriere pe baza locală nu cade automat pe fixture
 
 ## Phase 2B
 
-Planul de conectare a aplicației la fundația aprobată este `27-phase-2b-implementation-plan.md`.  
-Nu implementa Phase 2B până la aprobarea planului și a deciziilor din acel document.
+Planul aprobat este `27-phase-2b-implementation-plan.md`.  
+Implementarea locală 2B.0–2B.8 este încheiată pe branch-ul `2026-12-31-v1.22` și așteaptă review-ul owner-ului.  
+Aceasta nu este aprobarea finală Phase 2B. Phase 2C nu este începută.
+
+Ce există local:
+
+- catalog, versiuni, module, lecții și referințe media pe PostgreSQL de unică folosință
+- Learners Admin: șoferi VL pe identitatea existentă, learneri externi, conversie learner-șofer
+- enrolment pinuit pe versiunea originală; recertificare manuală ca ciclu nou
+- preview fără credit; simulare locală numai pentru learner-ul sintetic desemnat
+- producția rămâne oprită prin `NODE_ENV=production`
+
+Corecție locală documentată: `proposed-sql/002-phase-2b-local-stub-display.sql` adaugă coloane de afișare numai pe stub-ul local `drivers`. SQL-ul aprobat `001-academy-foundation.sql` rămâne neschimbat. Nu s-a făcut `ALTER` pe tabelele live.
 
 ## Supabase live
 
@@ -105,7 +119,7 @@ Ultima citire read-only documentată rămâne 1 ianuarie 2027. Această actualiz
 
 ## Ce nu este autorizat
 
-Migrări live, scrieri Supabase, merge în `main`, deploy, activare producție, Driver App, Website, Customer App, pricing, OCR, enforcement compliance/eligibility, notificări, publish de cursuri reale, implementare Phase 2B.
+Migrări live, scrieri Supabase, merge în `main`, deploy, activare producție, Driver App, Website, Customer App, pricing, OCR, enforcement compliance/eligibility, notificări, publish de cursuri reale, Phase 2C.
 
 ## Decizii owner rămase
 
@@ -116,5 +130,6 @@ Migrări live, scrieri Supabase, merge în `main`, deploy, activare producție, 
 5. Bucket privat Academy și URL-uri semnate.
 6. Regulile de assessment final, certificat și acreditare.
 7. Review autentificat Admin pe `http://127.0.0.1:3022/login`.
-8. Aprobarea planului Phase 2B și a deciziilor din `27-phase-2b-implementation-plan.md`.
+8. Review-ul owner pentru implementarea locală Phase 2B. Aprobarea finală Phase 2B nu este pretinsă.
 9. Phase 2A.2 păstrează enrolmentul existent de learner după conversie. Un enrolment nou folosește `drivers.id`. Un enrolment nou de learner după conversie este respins, indiferent de status.
+10. Integrarea locală Supabase rămâne netestată cât timp Docker este indisponibil.
