@@ -454,3 +454,48 @@ export function createSupabaseAcademyCommandRepository(): AcademyCommandReposito
 
   return repo;
 }
+
+export async function createHostedDraftCourse(
+  ctx: AcademyCommandContext,
+  input: {
+    idempotencyKey: string;
+    code: string | null;
+    title: string;
+    description: string;
+    coverMediaId: string | null;
+    category: string;
+    audience: string;
+    estimatedDurationMinutes: number;
+    required: boolean;
+    language: string;
+    moduleTitle: string;
+  }
+) {
+  assertServerOnly();
+  assertContext(ctx);
+  if (!ctx.actorUserId || !isUuid(ctx.actorUserId)) {
+    throw new Error("Academy draft course creation requires an authorised Admin identity.");
+  }
+  const client = getHostedClient();
+  const { data, error } = await client.rpc("academy_create_draft_course", {
+    p_organization_id: ctx.organizationId,
+    p_actor_user_id: ctx.actorUserId,
+    p_idempotency_key: input.idempotencyKey,
+    p_code: input.code,
+    p_title: input.title,
+    p_description: input.description,
+    p_cover_media_id: input.coverMediaId,
+    p_category: input.category,
+    p_audience: input.audience,
+    p_estimated_duration_minutes: input.estimatedDurationMinutes,
+    p_required: input.required,
+    p_language: input.language,
+    p_modules: [{ sort_order: 1, title: input.moduleTitle, summary: "", lessons: [] }],
+  });
+  throwIfError(error, "Academy atomic draft course creation failed.");
+  const result = data as { course_id?: string } | null;
+  if (!result?.course_id) {
+    throw new Error("Academy atomic draft course creation returned no course.");
+  }
+  return result.course_id;
+}

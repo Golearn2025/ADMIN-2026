@@ -1,17 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { PageHeader } from "@/components/common";
-import { Badge } from "@/components/ui/badge";
 import { apiFetch } from "@/lib/api/apiClient";
 
 type ProfileV2Payload = {
   version: string;
   productionActive: boolean;
   profilingQuestionCount: number;
-  questions: Array<{ id: string; number: string; prompt: string; type: string; required: boolean }>;
-  integrity: Array<{ id: string; title: string }>;
-  mapping: Array<{ v2Id: string; v2Number: string; action: string; autoConvert: boolean; notes: string }>;
 };
 
 export default function AcademySettingsPage() {
@@ -27,42 +22,19 @@ export default function AcademySettingsPage() {
   }, []);
 
   return (
-    <div className="flex flex-1 flex-col">
-      <PageHeader
-        title="Academy settings"
-        subtitle="Professional Profile V2 is defined and is not active for drivers or learners."
-      />
-      <div className="space-y-6 px-4 py-6 sm:px-6 md:px-8">
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="outline">Questionnaire {data?.version ?? "v2"}</Badge>
-          <Badge variant="warning">Production inactive</Badge>
-          <Badge variant="outline">{data?.profilingQuestionCount ?? 30} profiling questions</Badge>
-          <Badge variant="outline">{data?.integrity.length ?? 5} integrity scenarios</Badge>
-        </div>
-        <p className="max-w-3xl text-sm text-muted-foreground">
-          V1 remains the live questionnaire. Requested rates stay informational and do not determine payout.
-          Self-declared scores do not approve, reject or restrict chauffeurs.
+    <div className="space-y-5">
+      <h1 className="academy-studio-title">Settings</h1>
+      <div className="academy-studio-card space-y-3 p-5">
+        <p className="font-semibold">Academy activation</p>
+        <p className="academy-studio-muted text-sm">Driver and learner activation stays off. Production publishing is disabled.</p>
+        <p className="text-sm">Language: English (UK)</p>
+        <p className="text-sm">Audience: VL chauffeur</p>
+      </div>
+      <div className="academy-studio-card space-y-3 p-5">
+        <p className="font-semibold">Professional Profile {data?.version ?? "v2"}</p>
+        <p className="academy-studio-muted text-sm">
+          {data?.productionActive ? "Active" : "Defined and inactive"}. {data?.profilingQuestionCount ?? 30} profiling questions remain unused for approval or payout.
         </p>
-        <section className="space-y-2">
-          <h2 className="text-sm font-semibold">Profiling questions</h2>
-          <ul className="space-y-1 text-sm text-muted-foreground">
-            {(data?.questions ?? []).map((question) => (
-              <li key={question.id}>
-                {question.number} · {question.prompt}
-              </li>
-            ))}
-          </ul>
-        </section>
-        <section className="space-y-2">
-          <h2 className="text-sm font-semibold">V1 → V2 mapping</h2>
-          <ul className="space-y-1 text-sm text-muted-foreground">
-            {(data?.mapping ?? []).map((row) => (
-              <li key={`${row.v2Id}-${row.v2Number}`}>
-                {row.v2Number} · {row.action} · {row.notes}
-              </li>
-            ))}
-          </ul>
-        </section>
       </div>
     </div>
   );

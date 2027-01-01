@@ -6,6 +6,9 @@ import { createUuid, nowIso } from "../ids";
 import { isUuid } from "../identity";
 import { PLACEHOLDER_MEDIA_ID, resolveOptionalMedia, toMediaView } from "../media";
 import { academyCommandContext, getAcademyCommandRepository } from "../runtime";
+import { recentAcademyActivity } from "./activity";
+import { isAcademyHostedRepositoryEnabled } from "../gate";
+import { createHostedDraftCourse } from "../repository/supabase-commands";
 import { isMutableVersionStatus } from "../statuses";
 import { isImplementedLessonTemplate, LESSON_TEMPLATES } from "../templates";
 import { validateCourseWrite, validateModuleWrite, validateReorder } from "../validation/course";
@@ -140,16 +143,15 @@ export async function dbGetAcademyOverview(organizationId: string, actorUserId: 
     lessonCount: snapshot.lessons.filter((lesson) =>
       snapshot.courses.some((course) => course.currentDraftVersionId === lesson.courseVersionId)
     ).length,
+    enrolmentCount: snapshot.enrolments.length,
+    learnerCount:
+      (snapshot.learners ?? []).length +
+      new Set(snapshot.enrolments.map((item) => item.driverId).filter((id): id is string => Boolean(id))).size,
     templateImplementedCount: LESSON_TEMPLATES.filter((item) => item.implemented).length,
     templateTotalCount: LESSON_TEMPLATES.length,
     courses,
-    deferred: [
-      { id: "question-bank", title: "Question Bank", reason: "Prepared as a later Academy catalogue." },
-      { id: "assessments", title: "Assessments", reason: "Pass marks remain an open business decision." },
-      { id: "certificates", title: "Certificates", reason: "Completion certificates are not issued in Phase 2B." },
-      { id: "media", title: "Media Library", reason: "Local media references exist; production storage is deferred." },
-      { id: "settings", title: "Settings", reason: "Professional Profile V2 is defined and remains inactive." },
-    ],
+    deferred: [],
+    recentActivity: recentAcademyActivity(snapshot),
   };
 }
 
@@ -203,6 +205,29 @@ export async function dbCreateCourse(
   });
   if (!validated.ok) throw new AcademyServiceError("Course details are incomplete.", 400, validated.errors);
   const coverMediaId = resolveCoverMediaId(snapshot, validated.value.coverMediaId);
+  if (isAcademyHostedRepositoryEnabled()) {
+    const moduleTitle = asTrimmedString(input.moduleTitle) || "Module 1";
+    if (moduleTitle.length < 2 || moduleTitle.length > 120) {
+      throw new AcademyServiceError("Enter a module title between 2 and 120 characters.", 400, [
+        { field: "moduleTitle", message: "Enter a module title between 2 and 120 characters." },
+      ]);
+    }
+    const requestedHostedCode = asTrimmedString(input.code) || null;
+    const courseId = await createHostedDraftCourse(academyCommandContext(organizationId, actorUserId), {
+      idempotencyKey: `vl-admin-create-${createUuid()}`,
+      code: requestedHostedCode,
+      title: validated.value.title,
+      description: validated.value.description,
+      coverMediaId: coverMediaId && snapshot.media.some((item) => item.id === coverMediaId) ? coverMediaId : null,
+      category: validated.value.category,
+      audience: validated.value.audience,
+      estimatedDurationMinutes: validated.value.estimatedDurationMinutes,
+      required: validated.value.required,
+      language: validated.value.language,
+      moduleTitle,
+    });
+    return dbGetCourseBuilder(organizationId, actorUserId, courseId);
+  }
   const requestedCode = asTrimmedString(input.code);
   const code = requestedCode || nextCourseCode(snapshot.courses);
   if (snapshot.courses.some((course) => course.code === code)) {
@@ -810,18 +835,25 @@ export async function dbListLearners(
     ).length,
     completedEnrolments: snapshot.enrolments.filter((item) => item.learnerId === learner.id && item.status === "completed").length,
   }));
-  const drivers: LearnerListItem[] = (snapshot.drivers ?? []).map((driver) => ({
-    id: driver.id,
-    kind: "driver" as const,
-    displayName: driver.displayName,
-    status: "active",
-    linkedDriverId: driver.id,
-    linkedDriverName: driver.displayName,
-    openEnrolments: snapshot.enrolments.filter(
-      (item) => item.driverId === driver.id && (item.status === "invited" || item.status === "active")
-    ).length,
-    completedEnrolments: snapshot.enrolments.filter((item) => item.driverId === driver.id && item.status === "completed").length,
-  }));
+  const enrolledDriverIds = new Set(
+    snapshot.enrolments.map((item) => item.driverId).filter((id): id is string => Boolean(id))
+  );
+  const includeUnenrolledDrivers = kind === "driver";
+  const drivers: LearnerListItem[] = (snapshot.drivers ?? [])
+    .filter((driver) => includeUnenrolledDrivers || enrolledDriverIds.has(driver.id))
+    .map((driver) => ({
+      id: driver.id,
+      kind: "driver" as const,
+      displayName: driver.displayName,
+      status: "active",
+      linkedDriverId: driver.id,
+      linkedDriverName: driver.displayName,
+      openEnrolments: snapshot.enrolments.filter(
+        (item) => item.driverId === driver.id && (item.status === "invited" || item.status === "active")
+      ).length,
+      completedEnrolments: snapshot.enrolments.filter((item) => item.driverId === driver.id && item.status === "completed")
+        .length,
+    }));
   let rows = [...drivers, ...learners];
   if (q) rows = rows.filter((row) => row.displayName.toLowerCase().includes(q));
   if (kind === "driver" || kind === "learner") rows = rows.filter((row) => row.kind === kind);

@@ -2,6 +2,20 @@ import type { OverviewView } from "../contracts";
 import { getAcademyRepository } from "../repository";
 import { LESSON_TEMPLATES } from "../templates";
 import { toCourseListItem } from "./helpers";
+import { recentAcademyActivity } from "./activity";
+
+function enrolledDriverIds(enrolments: Array<{ driverId?: string | null }>) {
+  return new Set(enrolments.map((item) => item.driverId).filter((id): id is string => Boolean(id)));
+}
+
+export function academyLearnerCount(snapshot: {
+  learners?: Array<{ id: string }>;
+  enrolments: Array<{ driverId?: string | null; learnerId?: string | null }>;
+}) {
+  const learners = snapshot.learners ?? [];
+  const enrolledDrivers = enrolledDriverIds(snapshot.enrolments);
+  return learners.length + enrolledDrivers.size;
+}
 
 export function getAcademyOverview(): OverviewView {
   const snapshot = getAcademyRepository().read();
@@ -13,15 +27,12 @@ export function getAcademyOverview(): OverviewView {
     lessonCount: snapshot.lessons.filter((lesson) =>
       snapshot.courses.some((course) => course.currentDraftVersionId === lesson.courseVersionId)
     ).length,
+    enrolmentCount: snapshot.enrolments.length,
+    learnerCount: academyLearnerCount(snapshot),
     templateImplementedCount: LESSON_TEMPLATES.filter((item) => item.implemented).length,
     templateTotalCount: LESSON_TEMPLATES.length,
     courses,
-    deferred: [
-      { id: "question-bank", title: "Question Bank", reason: "Prepared as a later Academy catalogue." },
-      { id: "assessments", title: "Assessments", reason: "Pass marks remain an open business decision." },
-      { id: "certificates", title: "Certificates", reason: "Completion certificates are not issued in Phase 1B." },
-      { id: "media", title: "Media Library", reason: "Local media references exist; production storage is deferred." },
-      { id: "settings", title: "Settings", reason: "Professional Profile V2 is defined and remains inactive." },
-    ],
+    deferred: [],
+    recentActivity: recentAcademyActivity(snapshot),
   };
 }

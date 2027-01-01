@@ -1,9 +1,14 @@
 "use client";
 
+import { useMemo, useState } from "react";
 import type { PlayerCourseView } from "@/lib/academy/contracts";
+import { AcademyBrand } from "@/components/academy/admin/AcademyBrand";
+import { AcademyPhoto, ACADEMY_PRESENTATION } from "@/components/academy/admin/AcademyMedia";
 import { AcademyHeader } from "./AcademyHeader";
 import { AcademyHeroImage } from "./AcademyHeroImage";
+import { AcademyLearnerNav, type AcademyLearnerTab } from "./AcademyLearnerNav";
 import { AcademyLessonRow } from "./AcademyLessonRow";
+import { AcademyPrimaryButton } from "./AcademyPrimaryButton";
 import { AcademyProgress } from "./AcademyProgress";
 
 type AcademyCoursePlayerProps = {
@@ -11,35 +16,86 @@ type AcademyCoursePlayerProps = {
   onOpenLesson: (lessonId: string) => void;
 };
 
+function coverOrFallback(course: PlayerCourseView) {
+  if (course.cover?.src) return { kind: "media" as const, media: course.cover };
+  return { kind: "presentation" as const };
+}
+
 export function AcademyCoursePlayer({ course, onOpenLesson }: AcademyCoursePlayerProps) {
+  const [tab, setTab] = useState<AcademyLearnerTab>("home");
+  const lessons = useMemo(() => course.modules.flatMap((module) => module.lessons), [course.modules]);
+  const nextLesson = lessons.find((lesson) => lesson.status !== "completed") ?? lessons[0] ?? null;
+  const cover = coverOrFallback(course);
+
   return (
-    <div className="academy-c">
+    <div className="academy-c academy-c-phone">
       <div className="academy-c-shell">
-        <AcademyHeader variant="home" />
-        <p className="kicker">Vantage Academy</p>
-        <h1>{course.title}</h1>
-        <p className="support">{course.description}</p>
-        <AcademyHeroImage media={course.cover} />
-        <div className="academy-c-course-meta">
-          <h2>Your progress</h2>
-          <p>{course.progress.label}</p>
-        </div>
-        <AcademyProgress percent={course.progress.percent} />
-        {course.modules.map((module) => (
-          <section key={module.id}>
-            <h2>{module.title}</h2>
-            {module.lessons.map((lesson) => (
-              <AcademyLessonRow
-                key={lesson.id}
-                title={lesson.title}
-                minutes={lesson.minutes}
-                status={lesson.status}
-                onClick={() => onOpenLesson(lesson.id)}
-              />
-            ))}
-          </section>
-        ))}
+        {tab === "awards" ? (
+          <>
+            <header className="academy-c-header academy-c-header-home">
+              <AcademyBrand stacked />
+            </header>
+            <h1>My awards</h1>
+            <div className="academy-c-award-card">
+              <AcademyBrand stacked />
+              <p className="academy-c-award-kicker">Certificate of Completion</p>
+              <p className="support">Certificates stay locked until assessment and certificate rules are approved.</p>
+            </div>
+          </>
+        ) : (
+          <>
+            <AcademyHeader variant="home" />
+            <h1>My Academy</h1>
+            <p className="support">Continue the current draft preview. Completion credit is not awarded.</p>
+            {cover.kind === "media" ? (
+              <AcademyHeroImage media={cover.media} />
+            ) : (
+              <figure className="academy-c-hero">
+                <AcademyPhoto {...ACADEMY_PRESENTATION.foundation} />
+              </figure>
+            )}
+            <h2 className="academy-c-course-name">{course.title}</h2>
+            <AcademyProgress percent={course.progress.percent} label={course.progress.label} />
+            <p className="academy-c-progress-label">{course.progress.percent}% complete</p>
+            {nextLesson ? (
+              <AcademyPrimaryButton onClick={() => onOpenLesson(nextLesson.id)}>Continue learning</AcademyPrimaryButton>
+            ) : (
+              <p className="support">This course has no lessons yet.</p>
+            )}
+            <section>
+              <h2>Up next</h2>
+              {nextLesson ? (
+                <AcademyLessonRow
+                  title={nextLesson.title}
+                  minutes={nextLesson.minutes}
+                  status={nextLesson.status}
+                  onClick={() => onOpenLesson(nextLesson.id)}
+                />
+              ) : (
+                <p className="support">Add the first lesson from Studio to preview it here.</p>
+              )}
+            </section>
+            {tab === "courses"
+              ? course.modules.map((module) => (
+                  <section key={module.id}>
+                    <h2>{module.title}</h2>
+                    {module.lessons.length === 0 ? <p className="support">No lessons in this module yet.</p> : null}
+                    {module.lessons.map((lesson) => (
+                      <AcademyLessonRow
+                        key={lesson.id}
+                        title={lesson.title}
+                        minutes={lesson.minutes}
+                        status={lesson.status}
+                        onClick={() => onOpenLesson(lesson.id)}
+                      />
+                    ))}
+                  </section>
+                ))
+              : null}
+          </>
+        )}
       </div>
+      <AcademyLearnerNav tab={tab} onTab={setTab} />
     </div>
   );
 }

@@ -1,8 +1,16 @@
+import { Playfair_Display } from "next/font/google";
 import { requireAdminAccess } from "@/lib/auth/require-admin";
 import { isAcademyLocalEnabled } from "@/lib/academy/gate";
 import { notFound, redirect } from "next/navigation";
 import type { Viewport } from "next";
 import "@/components/academy/chauffeur/concept-c.css";
+import "@/components/academy/admin/academy-studio.css";
+
+const playfair = Playfair_Display({
+  subsets: ["latin"],
+  variable: "--font-academy-playfair",
+  display: "swap",
+});
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -14,5 +22,5 @@ export default async function AcademyLocalLayout({ children }: { children: React
   if (!isAcademyLocalEnabled()) notFound();
   const access = await requireAdminAccess();
   if (!access) redirect("/login");
-  return <div className="min-h-dvh bg-[#faf9f7]">{children}</div>;
+  return <div className={`${playfair.variable} min-h-dvh bg-[#faf9f7]`}>{children}</div>;
 }

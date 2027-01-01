@@ -245,7 +245,7 @@ export function QuestionEditor({ practice, disabled, onChange }: QuestionEditorP
               })
             }
           >
-            Add answer
+            Add option
           </Button>
         </div>
         {practice.answers.map((answer, index) => (

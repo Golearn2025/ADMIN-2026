@@ -1,24 +1,30 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { PageHeader } from "@/components/common";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { Badge } from "@/components/ui/badge";
+import { ChevronDown, ChevronLeft, ChevronUp, Eye, GripVertical, Monitor, Smartphone, Tablet } from "lucide-react";
+import { LessonEditorForm } from "@/components/academy/admin/LessonEditorForm";
+import { useAcademyStudioChrome } from "@/components/academy/admin/AcademyStudioChrome";
+import { AcademyCoursePlayer } from "@/components/academy/chauffeur";
 import { apiFetch } from "@/lib/api/apiClient";
-import type { CourseBuilderView } from "@/lib/academy/contracts";
-import { LESSON_TEMPLATES, templateById } from "@/lib/academy/templates";
+import type { CourseBuilderView, PlayerCourseView } from "@/lib/academy/contracts";
+import { templateById } from "@/lib/academy/templates";
+import "@/components/academy/chauffeur/concept-c.css";
 
-export default function CourseBuilderPage() {
+export default function CourseStudioPage() {
   const params = useParams<{ courseId: string }>();
   const router = useRouter();
+  const { setChrome } = useAcademyStudioChrome();
   const [data, setData] = useState<CourseBuilderView | null>(null);
+  const [preview, setPreview] = useState<PlayerCourseView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(true);
+  const [selectedLessonId, setSelectedLessonId] = useState<string | null>(null);
+  const [openModules, setOpenModules] = useState<Record<string, boolean>>({});
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [previewDevice, setPreviewDevice] = useState<"phone" | "tablet" | "desktop">("phone");
   const [form, setForm] = useState({
     title: "",
     description: "",
@@ -30,9 +36,7 @@ export default function CourseBuilderPage() {
     coverMediaId: "",
   });
   const [moduleTitle, setModuleTitle] = useState("");
-  const [lessonTitle, setLessonTitle] = useState("New lesson");
-  const [lessonTemplate, setLessonTemplate] = useState("text");
-  const [renameDrafts, setRenameDrafts] = useState<Record<string, string>>({});
+  const [addingModule, setAddingModule] = useState(false);
 
   const applyBuilder = useCallback((body: CourseBuilderView) => {
     setData(body);
@@ -46,7 +50,10 @@ export default function CourseBuilderPage() {
       language: body.course.language,
       coverMediaId: body.course.coverMediaId ?? "",
     });
-    setRenameDrafts(Object.fromEntries(body.modules.map((module) => [module.id, module.title])));
+    setOpenModules((current) => {
+      if (Object.keys(current).length) return current;
+      return Object.fromEntries(body.modules.map((module, index) => [module.id, index === 0]));
+    });
   }, []);
 
   const load = useCallback(async () => {
@@ -57,21 +64,26 @@ export default function CourseBuilderPage() {
       return;
     }
     applyBuilder(body);
+    const previewResponse = await apiFetch(`/api/admin/academy/player/${params.courseId}`);
+    const previewBody = await previewResponse.json();
+    if (previewResponse.ok) setPreview(previewBody);
   }, [applyBuilder, params.courseId]);
 
   useEffect(() => {
     load().catch((err: Error) => setError(err.message));
   }, [load]);
 
-  async function saveCourse() {
+  const selectedLesson = useMemo(() => {
+    if (!data || !selectedLessonId) return null;
+    return data.modules.flatMap((module) => module.lessons).find((lesson) => lesson.id === selectedLessonId) ?? null;
+  }, [data, selectedLessonId]);
+
+  const saveCourse = useCallback(async () => {
     setSaving(true);
     setError(null);
     const response = await apiFetch(`/api/admin/academy/courses/${params.courseId}`, {
       method: "PATCH",
-      body: JSON.stringify({
-        ...form,
-        coverMediaId: form.coverMediaId || null,
-      }),
+      body: JSON.stringify({ ...form, coverMediaId: form.coverMediaId || null }),
     });
     const body = await response.json();
     setSaving(false);
@@ -80,12 +92,29 @@ export default function CourseBuilderPage() {
       return;
     }
     applyBuilder(body);
-  }
+    setSaved(true);
+  }, [applyBuilder, form, params.courseId]);
+  const saveCourseRef = useRef(saveCourse);
+  saveCourseRef.current = saveCourse;
+
+  useEffect(() => {
+    setChrome({
+      saved,
+      saving,
+      canEdit: Boolean(data?.canEdit),
+      onSave: () => {
+        void saveCourseRef.current();
+      },
+      onSettings: () => setSettingsOpen((value) => !value),
+    });
+    return () => setChrome({ saved: true, saving: false, canEdit: false });
+  }, [data?.canEdit, saved, saving, setChrome]);
 
   async function addModule() {
+    if (!moduleTitle.trim()) return;
     const response = await apiFetch(`/api/admin/academy/courses/${params.courseId}/modules`, {
       method: "POST",
-      body: JSON.stringify({ title: moduleTitle, summary: "" }),
+      body: JSON.stringify({ title: moduleTitle.trim(), summary: "" }),
     });
     const body = await response.json();
     if (!response.ok) {
@@ -93,348 +122,153 @@ export default function CourseBuilderPage() {
       return;
     }
     setModuleTitle("");
+    setAddingModule(false);
     applyBuilder(body);
-  }
-
-  async function renameModule(moduleId: string) {
-    const response = await apiFetch(`/api/admin/academy/courses/${params.courseId}/modules/${moduleId}`, {
-      method: "PATCH",
-      body: JSON.stringify({ title: renameDrafts[moduleId] ?? "" }),
-    });
-    const body = await response.json();
-    if (!response.ok) {
-      setError(body.error || "Unable to rename module.");
-      return;
-    }
-    applyBuilder(body);
-  }
-
-  async function moveModule(index: number, direction: -1 | 1) {
-    if (!data) return;
-    const ids = data.modules.map((module) => module.id);
-    const target = index + direction;
-    if (target < 0 || target >= ids.length) return;
-    [ids[index], ids[target]] = [ids[target], ids[index]];
-    const response = await apiFetch(`/api/admin/academy/courses/${params.courseId}/modules`, {
-      method: "PATCH",
-      body: JSON.stringify({ orderedIds: ids }),
-    });
-    const body = await response.json();
-    if (response.ok) applyBuilder(body);
-    else setError(body.error || "Unable to reorder modules.");
-  }
-
-  async function addLesson(moduleId: string) {
-    const response = await apiFetch(
-      `/api/admin/academy/courses/${params.courseId}/modules/${moduleId}/lessons`,
-      {
-        method: "POST",
-        body: JSON.stringify({ title: lessonTitle, template: lessonTemplate }),
-      }
-    );
-    const body = await response.json();
-    if (!response.ok) {
-      setError(body.error || "Unable to add lesson.");
-      return;
-    }
-    applyBuilder(body.course);
-    router.push(`/academy/lessons/${body.lessonId}`);
-  }
-
-  async function moveLesson(moduleId: string, lessonIds: string[], index: number, direction: -1 | 1) {
-    const next = [...lessonIds];
-    const target = index + direction;
-    if (target < 0 || target >= next.length) return;
-    [next[index], next[target]] = [next[target], next[index]];
-    const response = await apiFetch(
-      `/api/admin/academy/courses/${params.courseId}/modules/${moduleId}/lessons`,
-      {
-        method: "PATCH",
-        body: JSON.stringify({ orderedIds: next }),
-      }
-    );
-    const body = await response.json();
-    if (response.ok) applyBuilder(body);
-    else setError(body.error || "Unable to reorder lessons.");
-  }
-
-  async function duplicateLesson(lessonId: string) {
-    const response = await apiFetch(`/api/admin/academy/courses/${params.courseId}/lessons/${lessonId}`, {
-      method: "POST",
-      body: JSON.stringify({ action: "duplicate" }),
-    });
-    const body = await response.json();
-    if (!response.ok) {
-      setError(body.error || "Unable to duplicate lesson.");
-      return;
-    }
-    applyBuilder(body.course);
-  }
-
-  async function removeLesson(lessonId: string, title: string) {
-    if (!window.confirm(`Remove the draft lesson “${title}”? Historical snapshots will stay unchanged.`)) return;
-    const response = await apiFetch(`/api/admin/academy/courses/${params.courseId}/lessons/${lessonId}`, {
-      method: "DELETE",
-    });
-    const body = await response.json();
-    if (!response.ok) {
-      setError(body.error || "Unable to remove lesson.");
-      return;
-    }
-    applyBuilder(body);
-  }
-
-  async function duplicateCourse() {
-    const response = await apiFetch(`/api/admin/academy/courses/${params.courseId}/duplicate`, { method: "POST" });
-    const body = await response.json();
-    if (!response.ok) {
-      setError(body.error || "Unable to duplicate course.");
-      return;
-    }
-    router.push(`/academy/courses/${body.course.id}`);
-  }
-
-  async function createSnapshot() {
-    if (!window.confirm("Create an immutable snapshot of this draft? Driver and learner activation stays off.")) return;
-    const response = await apiFetch(`/api/admin/academy/courses/${params.courseId}/snapshot`, { method: "POST" });
-    const body = await response.json();
-    if (!response.ok) {
-      setError(body.error || "Unable to create snapshot.");
-      return;
-    }
-    applyBuilder(body);
+    setSaved(false);
   }
 
   return (
-    <div className="flex flex-1 flex-col">
-      <PageHeader
-        title={data?.course.title ?? "Course builder"}
-        subtitle="Draft editing stays in Academy Admin. A published snapshot is immutable. Drivers and learners stay inactive."
-        actions={
-          <div className="flex flex-wrap gap-2">
-            <Button variant="outline" asChild>
-              <Link href={`/academy/courses/${params.courseId}/preview`}>Preview as chauffeur</Link>
-            </Button>
-            <Button variant="outline" onClick={duplicateCourse}>
-              Duplicate course
-            </Button>
-            <Button variant="outline" onClick={createSnapshot} disabled={!data?.canEdit}>
-              Create snapshot
-            </Button>
-            <Button onClick={saveCourse} disabled={saving || !data?.canEdit}>
-              Save draft
-            </Button>
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="academy-toolbar-row">
+        <div className="flex items-center gap-3">
+          <button type="button" className="academy-icon-btn" onClick={() => router.push("/academy/courses")} aria-label="Back to catalogue">
+            <ChevronLeft size={16} />
+          </button>
+          <h1 className="text-xl font-bold">{data?.course.title ?? "Academy Studio"}</h1>
+          <span className="academy-draft-pill">{data?.course.versionStatus ?? "draft"}</span>
+        </div>
+        <Link href={`/academy/courses/${params.courseId}/preview`} className="academy-ghost-btn">
+          <Eye size={16} /> Preview as chauffeur
+        </Link>
+      </div>
+      {error ? <p className="px-5 py-2 text-sm text-destructive">{error}</p> : null}
+      {settingsOpen && data ? (
+        <div className="grid gap-3 border-b border-[#e8e4dc] bg-[#faf9f7] p-5 md:grid-cols-2">
+          <input className="h-10 rounded-md border px-3 text-sm" value={form.title} onChange={(event) => { setForm({ ...form, title: event.target.value }); setSaved(false); }} />
+          <input className="h-10 rounded-md border px-3 text-sm" value={form.category} onChange={(event) => { setForm({ ...form, category: event.target.value }); setSaved(false); }} />
+          <textarea className="min-h-20 rounded-md border px-3 py-2 text-sm md:col-span-2" value={form.description} onChange={(event) => { setForm({ ...form, description: event.target.value }); setSaved(false); }} />
+        </div>
+      ) : null}
+      <div className="academy-studio-workspace">
+        <aside className="academy-curriculum">
+          <div className="mb-3 flex items-center justify-between px-1">
+            <h2 className="text-base">
+              Curriculum <span className="academy-studio-muted font-medium">{data?.modules.length ?? 0} modules</span>
+            </h2>
+            <button type="button" className="academy-icon-btn" onClick={() => setAddingModule((value) => !value)} aria-label="Add module">
+              +
+            </button>
           </div>
-        }
-      />
-      <div className="grid gap-6 px-4 py-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] sm:px-6 md:px-8">
-        {!data && !error ? <p className="text-sm text-muted-foreground lg:col-span-2">Loading course…</p> : null}
-        {error ? (
-          <div className="flex flex-wrap items-center gap-2 lg:col-span-2">
-            <p className="text-sm text-destructive">{error}</p>
-            <Button variant="outline" onClick={() => load().catch((err: Error) => setError(err.message))}>
-              Retry
-            </Button>
-          </div>
-        ) : null}
-        <section className="space-y-4 rounded-lg border border-border bg-card p-4">
-          <div className="flex items-center gap-2">
-            <h2 className="font-semibold">Course details</h2>
-            {data ? <Badge variant="outline">{data.course.versionStatus}</Badge> : null}
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="title">Title</Label>
-            <Input id="title" value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="description">Description</Label>
-            <Textarea
-              id="description"
-              value={form.description}
-              onChange={(event) => setForm({ ...form, description: event.target.value })}
-            />
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-2">
-              <Label htmlFor="category">Category</Label>
-              <Input
-                id="category"
-                value={form.category}
-                onChange={(event) => setForm({ ...form, category: event.target.value })}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="duration">Estimated duration (minutes)</Label>
-              <Input
-                id="duration"
-                type="number"
-                value={form.estimatedDurationMinutes}
-                onChange={(event) =>
-                  setForm({ ...form, estimatedDurationMinutes: Number(event.target.value) })
-                }
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="audience">Audience</Label>
-              <select
-                id="audience"
-                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
-                value={form.audience}
-                onChange={(event) => setForm({ ...form, audience: event.target.value })}
-              >
-                <option value="vl_chauffeur">VL chauffeur</option>
-                <option value="partner_chauffeur">Partner chauffeur</option>
-                <option value="external_learner">External learner</option>
-              </select>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="language">Language</Label>
-              <Input id="language" value="English (UK)" readOnly />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="required">Requirement</Label>
-              <select
-                id="required"
-                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
-                value={form.required ? "required" : "optional"}
-                onChange={(event) => setForm({ ...form, required: event.target.value === "required" })}
-              >
-                <option value="required">Required</option>
-                <option value="optional">Optional</option>
-              </select>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="cover">Cover photograph</Label>
-              <select
-                id="cover"
-                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
-                value={form.coverMediaId}
-                onChange={(event) => setForm({ ...form, coverMediaId: event.target.value })}
-              >
-                <option value="">No cover photograph</option>
-                {(data?.mediaLibrary ?? []).map((media) => (
-                  <option key={media.id} value={media.id}>
-                    {media.alt}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-          <p className="text-xs text-muted-foreground">
-            Draft version {data?.course.versionNumber ?? "—"} · production publishing is disabled.
-          </p>
-          <section className="space-y-2">
-            <h3 className="text-sm font-semibold">Version history</h3>
-            {(data?.versions ?? []).length === 0 ? (
-              <p className="text-sm text-muted-foreground">No snapshots yet.</p>
-            ) : (
-              <ul className="space-y-2 text-sm">
-                {(data?.versions ?? []).map((version) => (
-                  <li key={version.id} className="rounded-md border border-border px-3 py-2">
-                    Version {version.versionNumber} · {version.status} · {version.lessonCount} lessons
-                    {version.publishedAt ? ` · snapshot ${new Date(version.publishedAt).toLocaleString("en-GB")}` : ""}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-        </section>
-        <section className="space-y-4 rounded-lg border border-border bg-card p-4">
-          <h2 className="font-semibold">Modules and lessons</h2>
-          {(data?.modules ?? []).map((module, moduleIndex) => (
-            <div key={module.id} className="space-y-3 rounded-md border border-border p-3">
-              <div className="flex flex-wrap gap-2">
-                <Input
-                  value={renameDrafts[module.id] ?? module.title}
-                  onChange={(event) => setRenameDrafts({ ...renameDrafts, [module.id]: event.target.value })}
-                />
-                <Button variant="outline" onClick={() => renameModule(module.id)} disabled={!data?.canEdit}>
-                  Rename module
-                </Button>
-                <Button variant="outline" onClick={() => moveModule(moduleIndex, -1)} disabled={!data?.canEdit || moduleIndex === 0}>
-                  Module up
-                </Button>
-                <Button
-                  variant="outline"
-                  onClick={() => moveModule(moduleIndex, 1)}
-                  disabled={!data?.canEdit || moduleIndex === (data?.modules.length ?? 1) - 1}
+          <div>
+            {(data?.modules ?? []).map((module, index) => (
+              <div key={module.id} className="academy-module">
+                <button
+                  type="button"
+                  className="academy-module-toggle"
+                  onClick={() => setOpenModules((current) => ({ ...current, [module.id]: !current[module.id] }))}
                 >
-                  Module down
-                </Button>
-              </div>
-              {module.lessons.map((lesson, index) => (
-                <div key={lesson.id} className="flex flex-col gap-2 rounded-md bg-muted/40 p-2 text-sm sm:flex-row sm:items-center sm:justify-between">
-                  <Link href={`/academy/lessons/${lesson.id}`} className="hover:underline">
-                    {index + 1}. {lesson.title} · {templateById(lesson.template)?.title ?? "Lesson"}
-                  </Link>
-                  <div className="flex flex-wrap gap-1">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() =>
-                        moveLesson(
-                          module.id,
-                          module.lessons.map((item) => item.id),
-                          index,
-                          -1
-                        )
-                      }
+                  <span>
+                    {String(index + 1).padStart(2, "0")} {module.title.replace(/^\d+\s/, "")}
+                  </span>
+                  {openModules[module.id] ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                </button>
+                {openModules[module.id] ? (
+                  <div className="space-y-1 pb-2">
+                    {module.lessons.length === 0 ? <p className="academy-studio-muted px-3 py-1 text-xs">No lessons yet.</p> : null}
+                    {module.lessons.map((lesson) => (
+                      <button
+                        key={lesson.id}
+                        type="button"
+                        className="academy-lesson-item"
+                        data-selected={selectedLessonId === lesson.id ? "true" : "false"}
+                        onClick={() => setSelectedLessonId(lesson.id)}
+                      >
+                        <GripVertical size={12} className="text-[#b7b1a6]" />
+                        {lesson.title}
+                        <span className="academy-studio-muted ml-auto text-[11px]">{templateById(lesson.template)?.title}</span>
+                      </button>
+                    ))}
+                    <Link
+                      href={`/academy/templates?courseId=${params.courseId}&moduleId=${module.id}`}
+                      className="block px-3 py-1 text-xs font-semibold text-[#967232]"
                     >
-                      Up
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() =>
-                        moveLesson(
-                          module.id,
-                          module.lessons.map((item) => item.id),
-                          index,
-                          1
-                        )
-                      }
-                    >
-                      Down
-                    </Button>
-                    <Button size="sm" variant="outline" onClick={() => duplicateLesson(lesson.id)} disabled={!data?.canEdit}>
-                      Duplicate
-                    </Button>
-                    <Button size="sm" variant="outline" onClick={() => removeLesson(lesson.id, lesson.title)} disabled={!data?.canEdit}>
-                      Remove
-                    </Button>
+                      + Add lesson
+                    </Link>
                   </div>
-                </div>
-              ))}
-              <div className="flex flex-wrap gap-2 pt-2">
-                <Input value={lessonTitle} onChange={(event) => setLessonTitle(event.target.value)} />
-                <select
-                  className="h-10 rounded-md border border-input bg-background px-3 text-sm"
-                  value={lessonTemplate}
-                  onChange={(event) => setLessonTemplate(event.target.value)}
-                >
-                  {LESSON_TEMPLATES.filter((item) => item.implemented).map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.number} {item.title}
-                    </option>
-                  ))}
-                </select>
-                <Button variant="outline" onClick={() => addLesson(module.id)} disabled={!data?.canEdit}>
-                  Add lesson
-                </Button>
+                ) : null}
               </div>
-            </div>
-          ))}
-          <div className="flex gap-2">
-            <Input
-              placeholder="New module title"
-              value={moduleTitle}
-              onChange={(event) => setModuleTitle(event.target.value)}
-            />
-            <Button variant="outline" onClick={addModule} disabled={!data?.canEdit}>
-              Add module
-            </Button>
+            ))}
           </div>
+          {addingModule ? (
+            <div className="mt-3 flex gap-2">
+              <input
+                className="h-10 flex-1 rounded-md border px-3 text-sm"
+                value={moduleTitle}
+                onChange={(event) => setModuleTitle(event.target.value)}
+                placeholder="New module title"
+              />
+              <button type="button" className="academy-ghost-btn" onClick={addModule} disabled={!data?.canEdit}>
+                Add
+              </button>
+            </div>
+          ) : (
+            <button type="button" className="academy-ghost-btn mt-4 w-full" onClick={() => setAddingModule(true)} disabled={!data?.canEdit}>
+              + Add module
+            </button>
+          )}
+        </aside>
+        <section className="academy-editor">
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <h2 className="text-base">Lesson editor</h2>
+            {selectedLesson ? (
+              <span className="academy-ghost-btn">{templateById(selectedLesson.template)?.title}</span>
+            ) : null}
+          </div>
+          {selectedLesson ? (
+            <LessonEditorForm lessonId={selectedLesson.id} variant="studio" onSaved={() => load().catch(() => undefined)} />
+          ) : (
+            <div className="space-y-4">
+              <p className="academy-studio-muted text-sm">
+                This draft has {data?.modules.length ?? 0} modules and {data?.course.lessonCount ?? 0} lessons. Select a lesson or add the first lesson from a module.
+              </p>
+              {(data?.modules[0] ? (
+                <Link
+                  href={`/academy/templates?courseId=${params.courseId}&moduleId=${data.modules[0].id}`}
+                  className="academy-gold-btn w-fit"
+                >
+                  Add first lesson
+                </Link>
+              ) : null)}
+            </div>
+          )}
         </section>
+        <aside className="academy-preview-pane">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-base">Live preview</h2>
+            <div className="flex gap-1">
+              <button type="button" className="academy-icon-btn" data-active={previewDevice === "phone" ? "true" : "false"} onClick={() => setPreviewDevice("phone")} aria-label="Phone preview">
+                <Smartphone size={14} />
+              </button>
+              <button type="button" className="academy-icon-btn" data-active={previewDevice === "tablet" ? "true" : "false"} onClick={() => setPreviewDevice("tablet")} aria-label="Tablet preview">
+                <Tablet size={14} />
+              </button>
+              <button type="button" className="academy-icon-btn" data-active={previewDevice === "desktop" ? "true" : "false"} onClick={() => setPreviewDevice("desktop")} aria-label="Desktop preview">
+                <Monitor size={14} />
+              </button>
+            </div>
+          </div>
+          <div className="academy-phone" style={previewDevice === "phone" ? undefined : { width: previewDevice === "tablet" ? 340 : "100%", borderRadius: 18 }}>
+            {preview ? (
+              <AcademyCoursePlayer
+                course={preview}
+                onOpenLesson={(lessonId) => router.push(`/academy/learn/${params.courseId}/lessons/${lessonId}`)}
+              />
+            ) : (
+              <p className="p-4 text-sm text-[#716e68]">Loading preview…</p>
+            )}
+          </div>
+          <p className="academy-studio-muted mt-3 text-center text-xs">Preview only. No completion credit.</p>
+        </aside>
       </div>
     </div>
   );

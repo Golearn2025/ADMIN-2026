@@ -70,8 +70,10 @@ describe("Academy fixture learners and preview", () => {
   it("lists synthetic VL drivers and external learners without duplicating driver identities", () => {
     setAcademyRepositoryForTests(createMemoryAcademyRepository({ persist: false }));
     const listed = listLearners();
-    assert.equal(listed.learners.some((row) => row.displayName === "Ada Cole" && row.kind === "driver"), true);
+    assert.equal(listed.learners.some((row) => row.displayName === "Ada Cole" && row.kind === "driver"), false);
     assert.equal(listed.learners.some((row) => row.displayName === "External Learner One" && row.kind === "learner"), true);
+    const drivers = listLearners({ kind: "driver" });
+    assert.equal(drivers.learners.some((row) => row.displayName === "Ada Cole" && row.kind === "driver"), true);
     const created = createExternalLearner({ displayName: "Second External" }, "test-admin");
     assert.equal(created.kind, "learner");
     setAcademyRepositoryForTests(null);

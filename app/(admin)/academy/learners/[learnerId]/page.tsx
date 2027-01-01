@@ -2,9 +2,6 @@
 
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { PageHeader } from "@/components/common";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { apiFetch } from "@/lib/api/apiClient";
 
 type LearnerDetail = {
@@ -186,33 +183,33 @@ export default function AcademyLearnerDetailPage() {
 
   return (
     <div className="flex flex-1 flex-col">
-      <PageHeader
-        title={data?.displayName ?? "Learner"}
-        subtitle="Enrolment history stays on the original identity and course version."
-        actions={
-          <Button variant="outline" onClick={() => router.push("/academy/learners")}>
-            Back to learners
-          </Button>
-        }
-      />
-      <div className="space-y-6 px-4 py-6 sm:px-6 md:px-8">
-        {loading ? <p className="text-sm text-muted-foreground">Loading learner…</p> : null}
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="academy-studio-title">{data?.displayName ?? "Learner"}</h1>
+          <p className="academy-studio-lead">Enrolment history stays on the original identity and course version.</p>
+        </div>
+        <button type="button" className="academy-ghost-btn" onClick={() => router.push("/academy/learners")}>
+          Back to learners
+        </button>
+      </div>
+      <div className="space-y-6">
+        {loading ? <p className="academy-studio-muted text-sm">Loading learner…</p> : null}
         {error ? (
           <div className="flex flex-wrap items-center gap-2">
             <p className="text-sm text-destructive">{error}</p>
-            <Button variant="outline" onClick={load}>
+            <button type="button" className="academy-ghost-btn" onClick={load}>
               Retry
-            </Button>
+            </button>
           </div>
         ) : null}
         {data ? (
           <>
             <div className="flex flex-wrap gap-2">
-              <Badge variant="outline">{data.kind === "driver" ? "VL driver" : "External learner"}</Badge>
-              <Badge variant="outline">{data.status}</Badge>
-              {data.linkedDriverName ? <Badge variant="outline">Linked: {data.linkedDriverName}</Badge> : null}
+              <span className="academy-required-pill">{data.kind === "driver" ? "VL driver" : "External learner"}</span>
+              <span className="academy-required-pill">{data.status}</span>
+              {data.linkedDriverName ? <span className="academy-required-pill">Linked: {data.linkedDriverName}</span> : null}
               {data.historicalLearnerId && data.kind === "driver" ? (
-                <Badge variant="outline">Historical learner kept</Badge>
+                <span className="academy-required-pill">Historical learner kept</span>
               ) : null}
             </div>
             {data.kind === "learner" ? (
@@ -230,9 +227,9 @@ export default function AcademyLearnerDetailPage() {
                   }}
                 />
                 {dirty ? <p className="text-sm text-muted-foreground">Unsaved changes</p> : null}
-                <Button onClick={save} disabled={saving || !dirty}>
+                <button type="button" className="academy-gold-btn" onClick={save} disabled={saving || !dirty}>
                   Save learner
-                </Button>
+                </button>
               </div>
             ) : null}
             {data.kind === "learner" && !data.linkedDriverId ? (
@@ -253,9 +250,9 @@ export default function AcademyLearnerDetailPage() {
                     </option>
                   ))}
                 </select>
-                <Button variant="outline" onClick={convert} disabled={saving || !driverId}>
+                <button type="button" className="academy-ghost-btn" onClick={convert} disabled>
                   Convert learner
-                </Button>
+                </button>
               </div>
             ) : null}
             <div className="space-y-2">
@@ -277,26 +274,27 @@ export default function AcademyLearnerDetailPage() {
               </select>
             </div>
             <div className="flex flex-wrap gap-2">
-              <Button onClick={enrol} disabled={saving || !courseId}>
+              <button type="button" className="academy-gold-btn" onClick={enrol} disabled>
                 Enrol on current published version
-              </Button>
-              <Button variant="outline" onClick={recertify} disabled={saving || !courseId}>
+              </button>
+              <button type="button" className="academy-ghost-btn" onClick={recertify} disabled>
                 Start recertification cycle
-              </Button>
-              <Button variant="outline" onClick={simulate} disabled={saving}>
+              </button>
+              <button type="button" className="academy-ghost-btn" onClick={simulate} disabled>
                 Run local learning simulation
-              </Button>
+              </button>
+              <p className="academy-studio-muted text-sm">Enrolment and activation stay off.</p>
             </div>
-            {simulationNote ? <p className="text-sm text-muted-foreground">{simulationNote}</p> : null}
+            {simulationNote ? <p className="academy-studio-muted text-sm">{simulationNote}</p> : null}
             <section className="space-y-2">
-              <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Enrolment history</h2>
+              <h2 className="text-sm font-semibold uppercase tracking-wide academy-studio-muted">Enrolment history</h2>
               {data.enrolments.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No enrolments yet.</p>
+                <p className="academy-studio-muted text-sm">No enrolments yet.</p>
               ) : (
                 data.enrolments.map((enrolment) => (
-                  <div key={enrolment.id} className="rounded-lg border border-border bg-card px-4 py-3">
+                  <div key={enrolment.id} className="academy-studio-card px-4 py-3">
                     <p className="font-medium">{enrolment.courseTitle}</p>
-                    <p className="text-sm text-muted-foreground">
+                    <p className="academy-studio-muted text-sm">
                       Version {enrolment.versionNumber} · cycle {enrolment.cycleNumber} · {enrolment.status} ·{" "}
                       {enrolment.progressPercent}%{enrolment.completedAt ? ` · completed ${enrolment.completedAt}` : ""}
                     </p>

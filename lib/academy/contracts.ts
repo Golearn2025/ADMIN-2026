@@ -35,6 +35,7 @@ export type CourseListItem = {
   versionStatus: CourseVersionStatus;
   estimatedDurationMinutes: number;
   lessonCount: number;
+  moduleCount: number;
   updatedAt: string;
 };
 
@@ -179,10 +180,13 @@ export type OverviewView = {
   courseCount: number;
   draftCount: number;
   lessonCount: number;
+  enrolmentCount: number;
+  learnerCount: number;
   templateImplementedCount: number;
   templateTotalCount: number;
   courses: CourseListItem[];
   deferred: Array<{ id: string; title: string; reason: string }>;
+  recentActivity: Array<{ id: string; label: string; createdAt: string }>;
 };
 
 export type CourseWriteInput = {
@@ -195,6 +199,7 @@ export type CourseWriteInput = {
   required?: unknown;
   language?: unknown;
   code?: unknown;
+  moduleTitle?: unknown;
 };
 
 export type LessonWriteInput = {

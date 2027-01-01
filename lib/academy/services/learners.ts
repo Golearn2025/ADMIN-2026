@@ -14,8 +14,14 @@ export function listLearners(query?: { q?: string; kind?: string; status?: strin
   const q = query?.q?.trim().toLowerCase() ?? "";
   const kind = query?.kind?.trim() ?? "";
   const status = query?.status?.trim() ?? "";
+  const enrolledDriverIds = new Set(
+    snapshot.enrolments.map((item) => item.driverId).filter((id): id is string => Boolean(id))
+  );
+  const includeUnenrolledDrivers = kind === "driver";
   let rows: LearnerListItem[] = [
-    ...drivers.map((driver) => ({
+    ...drivers
+      .filter((driver) => includeUnenrolledDrivers || enrolledDriverIds.has(driver.id))
+      .map((driver) => ({
       id: driver.id,
       kind: "driver" as const,
       displayName: driver.displayName,

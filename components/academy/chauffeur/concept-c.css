@@ -11,13 +11,13 @@
   max-width: 100%;
   --c-bg: #faf9f7;
   --c-surface: #ffffff;
-  --c-ink: #211f20;
-  --c-ink-soft: #756961;
-  --c-muted: #81756d;
-  --c-gold: #c6a15b;
-  --c-gold-deep: #8d7040;
-  --c-button: #dfc18a;
-  --c-button-ink: #171513;
+  --c-ink: #191816;
+  --c-ink-soft: #716e68;
+  --c-muted: #716e68;
+  --c-gold: #c5a059;
+  --c-gold-deep: #967232;
+  --c-button: #c5a059;
+  --c-button-ink: #191816;
   --c-selected-bg: #fbf5ea;
   --c-selected-border: #b78c3b;
   --c-quote: #f7efe1;
@@ -53,8 +53,8 @@
   min-height: 56px;
   margin-bottom: 18px;
 }
-.academy-c-header-home { grid-template-columns: 1fr auto; }
-.academy-c-header-lesson { grid-template-columns: 48px 1fr auto; }
+.academy-c-header-home { grid-template-columns: 1fr; justify-items: center; text-align: center; }
+.academy-c-header-lesson { grid-template-columns: 48px 1fr auto; justify-items: center; }
 .academy-c-brand {
   display: flex;
   align-items: center;
@@ -91,10 +91,11 @@
   word-break: break-word;
 }
 .academy-c h1 {
+  font-family: var(--font-academy-playfair), "Playfair Display", Georgia, serif;
   font-size: clamp(28px, 8vw, 34px);
-  font-weight: 800;
+  font-weight: 600;
   line-height: 1.08;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.02em;
   margin: 6px 0 14px;
 }
 .academy-c h2 {
@@ -137,6 +138,11 @@
   height: 196px;
   object-fit: cover;
   object-position: 42% 28%;
+}
+.academy-c-hero picture,
+.academy-c-hero picture img {
+  display: block;
+  width: 100%;
 }
 .academy-c-hero-fallback {
   min-height: 88px;
@@ -377,6 +383,66 @@
   font-weight: 800;
 }
 .academy-c-timeline p { margin: 4px 0 0; color: var(--c-ink-soft); }
+
+.academy-c-phone {
+  position: relative;
+  min-height: 100%;
+  padding-bottom: 72px;
+}
+.academy-c-course-name {
+  font-family: var(--font-academy-playfair), "Playfair Display", Georgia, serif;
+  font-size: 26px;
+  font-weight: 600;
+  margin: 16px 0 10px;
+}
+.academy-c-progress-label {
+  margin: 8px 0 16px;
+  color: var(--c-ink-soft);
+  font-size: 13px;
+}
+.academy-c-tabbar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 8px 10px 14px;
+  background: #fff;
+  border-top: 1px solid var(--c-divider);
+}
+.academy-c-tab {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  border: 0;
+  background: transparent;
+  color: var(--c-muted);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+}
+.academy-c-tab[data-active="true"] {
+  color: var(--c-ink);
+}
+.academy-c-award-card {
+  margin-top: 12px;
+  padding: 22px 16px;
+  border: 1px solid #e4d3a6;
+  border-radius: 16px;
+  background: #fff;
+  text-align: center;
+}
+.academy-c-award-kicker {
+  margin: 12px 0 8px;
+  font-family: var(--font-academy-playfair), "Playfair Display", Georgia, serif;
+  font-size: 22px;
+}
+.academy-c .academy-brand-wordmark {
+  color: #191816;
+  letter-spacing: 0.16em;
+}
 
 @media (max-width: 360px) {
   .academy-c { --c-pad: 12px; }

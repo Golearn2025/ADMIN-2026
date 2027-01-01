@@ -60,8 +60,11 @@ describe("Academy local database persistence", { skip: !enabled }, () => {
 
   it("lists only the authorised organisation and hides the other organisation course", async () => {
     const listed = await dbListLearners(ORG_A, ACTOR);
-    assert.equal(listed.learners.some((row) => row.displayName === "Ada Cole"), true);
+    assert.equal(listed.learners.some((row) => row.displayName === "Ada Cole"), false);
+    assert.equal(listed.learners.some((row) => row.displayName === "External Learner One"), true);
     assert.equal(listed.learners.some((row) => row.displayName === "Other Org Learner"), false);
+    const drivers = await dbListLearners(ORG_A, ACTOR, { kind: "driver" });
+    assert.equal(drivers.learners.some((row) => row.displayName === "Ada Cole"), true);
     await assert.rejects(() => dbGetCourseBuilder(ORG_A, ACTOR, OTHER_COURSE), (error: unknown) => {
       return error instanceof AcademyServiceError && error.status === 404;
     });
