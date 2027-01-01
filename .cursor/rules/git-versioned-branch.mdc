@@ -1,25 +1,39 @@
 ---
-description: Development happens on the next versioned branch; main is reserved for validated production versions
+description: Two assigned development branches; main is reserved for validated production releases
 alwaysApply: true
 ---
 
-# Git: branch versionat, niciodată dezvoltare pe main
+# Git: două branch-uri asignate, niciodată dezvoltare pe main
 
-Dezvoltarea se face pe următorul branch versionat. Nu se dezvoltă niciodată direct pe `main`.
+Decizie owner, 1 ianuarie 2027. Această regulă înlocuiește crearea unui branch versionat nou pentru fiecare fază, task, feature sau milestone.
 
-`main` este rezervat integrării versiunilor validate pentru producție.
+Două branch-uri de dezvoltare în curs:
+
+1. `2026-12-31-v1.22` — Vantage Academy, worktree `/Users/kkk/CascadeProjects/ADMIN-2026-v1.22`
+2. `2027-01-01-v1.23` — Admin, Compliance și Eligibility, worktree `/Users/kkk/CascadeProjects/ADMIN-2026`
+
+`main` este rezervat pentru release-uri de producție validate.
+
+Sesiunea din acest worktree lucrează pe `2027-01-01-v1.23`.
 
 ## Pași
 
-1. Actualizează `origin/main`.
-2. Creează următorul branch `YYYY-MM-DD-vX.Y` de la acel `main`.
-3. Păstrează modificările locale pe branch-ul nou.
-4. Validează, apoi commit și push pe branch-ul versionat.
-5. Integrează în `main` numai după validare, păstrând modificările noi ale altor colaboratori.
-6. Păstrează branch-ul versionat pe GitHub pentru istoric.
+1. Verifică `git status`, branch-ul curent, `origin/main` și worktree-urile active.
+2. Rămâi pe branch-ul asignat și pe worktree-ul izolat asignat.
+3. Lucrează, testează și validează pe branch-ul asignat.
+4. Folosește commit-uri incrementale descriptive pe branch-ul asignat, de exemplu `feat(academy): implement course persistence`, `fix(compliance): correct MOT validation`, `fix(eligibility): resolve driver readiness calculation`.
+5. Înainte de integrare, verifică `origin/main` și revizuiește fișierele partajate.
+6. Integrează în `main` numai după validare și aprobare, păstrând modificările noi ale altor colaboratori.
+7. După o integrare aprobată în `main`, continuă pe același branch asignat.
 
 ## Interzis
 
-- Commit sau dezvoltare directă pe `main`.
-- Ștergerea branch-ului versionat după integrare.
-- Deploy, enforcement, Faza 6, publicare Driver App, Website sau Customer App fără autorizare.
+- Dezvoltare directă pe `main`.
+- Crearea unui branch nou pentru fiecare fază, task, feature sau milestone.
+- Crearea unui branch nou fără aprobarea explicită a owner-ului.
+- Schimbarea branch-ului altui worktree activ.
+- Suprascrierea muncii altei sesiuni de dezvoltare.
+- Resetarea sau ștergerea branch-urilor existente.
+- Force push.
+- Pierderea istoricului Git sau a modificărilor făcute de Cristian și de alți agenți.
+- Push, merge, deploy, enforcement, Faza 6, publicare Driver App, Website, Customer App sau modificări ale bazei de date de producție fără autorizare.
