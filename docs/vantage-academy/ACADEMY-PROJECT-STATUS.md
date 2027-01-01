@@ -100,6 +100,10 @@ Planul aprobat este `27-phase-2b-implementation-plan.md`.
 Implementarea locală 2B.0–2B.8 este încheiată pe branch-ul `2026-12-31-v1.22` și așteaptă review-ul owner-ului.  
 Aceasta nu este aprobarea finală Phase 2B. Phase 2C nu este începută.
 
+Cele 24 de scenarii de acceptare au fost rulate pe date sintetice. Scenariile de serviciu, persistenta și API neautentificat sunt executate. UI-ul Academy autentificat rămâne BLOCKED: login-ul Admin local folosește VL NEW, iar autentificarea nu a fost ocolită.
+
+`package.json` și `package-lock.json` au fost modificate pentru `pg` / `@types/pg` și pentru testele Academy locale. Fără `pg`, repository-ul PostgreSQL local nu poate rula.
+
 Ce există local:
 
 - catalog, versiuni, module, lecții și referințe media pe PostgreSQL de unică folosință
