@@ -101,7 +101,7 @@ export default function AcademyLessonsPage() {
                 {row.courseTitle} · {templateById(row.template as LessonTemplateId)?.title ?? "Lesson"}
               </p>
             </div>
-            <span className="text-xs">{row.versionStatus}</span>
+            <span className="text-sm">{row.versionStatus}</span>
           </button>
         ))}
       </div>

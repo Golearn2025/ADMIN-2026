@@ -43,22 +43,13 @@ function TemplateGalleryInner() {
       .catch(() => undefined);
   }, [courseId, moduleId]);
 
-  async function useTemplate() {
+  function useTemplate() {
     if (!current.implemented) return;
     if (!courseId || !moduleId) {
       setError("Open the gallery from a Studio module to add a lesson.");
       return;
     }
-    const response = await apiFetch(`/api/admin/academy/courses/${courseId}/modules/${moduleId}/lessons`, {
-      method: "POST",
-      body: JSON.stringify({ title: TEMPLATE_GALLERY_TITLES[current.id], template: current.id }),
-    });
-    const body = await response.json();
-    if (!response.ok) {
-      setError(body.error || "Unable to add lesson.");
-      return;
-    }
-    router.push(`/academy/courses/${courseId}`);
+    router.push(`/academy/courses/${courseId}?moduleId=${encodeURIComponent(moduleId)}&template=${encodeURIComponent(current.id)}`);
   }
 
   return (
@@ -67,7 +58,12 @@ function TemplateGalleryInner() {
         <p className="academy-studio-muted">
           {courseTitle} / {moduleTitle} / Add lesson
         </p>
-        <button type="button" className="academy-icon-btn" onClick={() => router.back()} aria-label="Close template gallery">
+        <button
+          type="button"
+          className="academy-icon-btn"
+          onClick={() => (courseId ? router.push(`/academy/courses/${courseId}`) : router.back())}
+          aria-label="Close template gallery"
+        >
           <X size={16} />
         </button>
       </div>
@@ -99,9 +95,18 @@ function TemplateGalleryInner() {
       </div>
       <div className="mt-auto flex items-center justify-between border-t border-[#e8e4dc] bg-white px-6 py-4">
         <p className="font-semibold">{TEMPLATE_GALLERY_TITLES[current.id]}</p>
-        <button type="button" className="academy-gold-btn" onClick={useTemplate} disabled={!current.implemented}>
-          Use template →
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            className="academy-outline-btn"
+            onClick={() => (courseId ? router.push(`/academy/courses/${courseId}`) : router.back())}
+          >
+            Cancel
+          </button>
+          <button type="button" className="academy-primary-btn" onClick={useTemplate} disabled={!current.implemented}>
+            Use template →
+          </button>
+        </div>
       </div>
     </div>
   );

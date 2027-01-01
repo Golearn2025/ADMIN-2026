@@ -87,8 +87,9 @@
 .academy-c-answer,
 .academy-c-instruction p,
 .academy-c-quote p {
-  overflow-wrap: anywhere;
-  word-break: break-word;
+  overflow-wrap: break-word;
+  word-break: normal;
+  hyphens: manual;
 }
 .academy-c h1 {
   font-family: var(--font-academy-playfair), "Playfair Display", Georgia, serif;
@@ -110,7 +111,8 @@
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+  word-break: normal;
 }
 .academy-c .statement {
   margin: 16px 0 6px;
@@ -130,8 +132,8 @@
   border-radius: var(--c-radius-photo);
   overflow: hidden;
   background: #efeae3;
-  aspect-ratio: 16 / 10;
-  max-height: 168px;
+  aspect-ratio: 16 / 9;
+  max-height: none;
 }
 .academy-c-hero img,
 .academy-c-hero picture,
@@ -141,6 +143,7 @@
   height: 100%;
   max-width: 100%;
   object-fit: cover;
+  object-position: center;
 }
 .academy-c-hero-fallback {
   min-height: 88px;
@@ -454,7 +457,7 @@
 
 @media (min-width: 768px) {
   .academy-c-shell { max-width: 560px; }
-  .academy-c-hero { max-height: 196px; }
+  .academy-c-hero { max-height: none; }
 }
 
 @media (max-width: 430px) {

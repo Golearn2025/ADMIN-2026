@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { AcademyDevicePreview } from "@/components/academy/admin/AcademyDevicePreview";
+import { AcademyDevicePreview, type AcademyPreviewDevice } from "@/components/academy/admin/AcademyDevicePreview";
+import { Monitor, Smartphone, Tablet } from "lucide-react";
 import { useAcademyStudioChrome } from "@/components/academy/admin/AcademyStudioChrome";
 import { AcademyCoursePlayer, AcademyLessonPlayer } from "@/components/academy/chauffeur";
 import { apiFetch } from "@/lib/api/apiClient";
@@ -16,6 +17,8 @@ export default function CoursePreviewPage() {
   const [course, setCourse] = useState<PlayerCourseView | null>(null);
   const [lesson, setLesson] = useState<PlayerLessonView | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [previewDevice, setPreviewDevice] = useState<AcademyPreviewDevice>("phone");
+  const [previewSurface, setPreviewSurface] = useState<"home" | "lesson">("home");
 
   useEffect(() => {
     setChrome({
@@ -55,17 +58,33 @@ export default function CoursePreviewPage() {
     <div className="academy-page bg-[#f3f0ea] px-4 py-6">
       <p className="text-center text-sm text-[#716e68]">My Academy preview. Opening lessons does not award completion credit.</p>
       {error ? <p className="text-center text-sm text-destructive">{error}</p> : null}
-      <div className="academy-device-trio">
-        <AcademyDevicePreview device="phone" active>{home}</AcademyDevicePreview>
-        <AcademyDevicePreview device="tablet">{home}</AcademyDevicePreview>
-        <AcademyDevicePreview device="desktop">{home}</AcademyDevicePreview>
+      <div className="flex justify-center gap-2">
+        <button type="button" className="academy-icon-btn" data-active={previewDevice === "phone" ? "true" : "false"} onClick={() => setPreviewDevice("phone")} aria-label="Phone preview">
+          <Smartphone size={16} />
+        </button>
+        <button type="button" className="academy-icon-btn" data-active={previewDevice === "tablet" ? "true" : "false"} onClick={() => setPreviewDevice("tablet")} aria-label="Tablet preview">
+          <Tablet size={16} />
+        </button>
+        <button type="button" className="academy-icon-btn" data-active={previewDevice === "desktop" ? "true" : "false"} onClick={() => setPreviewDevice("desktop")} aria-label="Desktop preview">
+          <Monitor size={16} />
+        </button>
       </div>
-      <div className="academy-device-trio mt-8">
-        <AcademyDevicePreview device="phone">
-          {lesson ? (
+      <div className="flex justify-center gap-2">
+        <button type="button" className="academy-ghost-btn" onClick={() => setPreviewSurface("home")}>
+          Course home
+        </button>
+        <button type="button" className="academy-ghost-btn" onClick={() => setPreviewSurface("lesson")}>
+          Lesson
+        </button>
+      </div>
+      <div className="academy-device-single">
+        <AcademyDevicePreview device={previewDevice} active>
+          {previewSurface === "home" ? (
+            home
+          ) : lesson ? (
             <AcademyLessonPlayer
               lesson={lesson}
-              onBack={() => undefined}
+              onBack={() => setPreviewSurface("home")}
               onExit={() => router.push(`/academy/courses/${params.courseId}`)}
               onSubmitAnswer={async () => ({
                 correct: false,
@@ -81,17 +100,6 @@ export default function CoursePreviewPage() {
               <p className="support">This draft has no lessons yet. Add a lesson in Studio to preview it here.</p>
             </div>
           )}
-        </AcademyDevicePreview>
-        <AcademyDevicePreview device="phone">
-          <div className="academy-c academy-c-phone">
-            <div className="academy-c-shell">
-              <h1>My awards</h1>
-              <div className="academy-c-award-card">
-                <p className="academy-c-award-kicker">Certificate of Completion</p>
-                <p className="support">Certificate presentation stays locked. No award is issued from preview.</p>
-              </div>
-            </div>
-          </div>
         </AcademyDevicePreview>
       </div>
     </div>

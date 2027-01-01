@@ -27,7 +27,7 @@ import type {
   TimelineStep,
 } from "@/lib/academy/domain";
 import { seedContentForTemplate } from "@/lib/academy/content/lesson-seeds";
-import { isImplementedLessonTemplate } from "@/lib/academy/templates";
+import { isImplementedLessonTemplate, LESSON_TEMPLATES, type LessonTemplateId } from "@/lib/academy/templates";
 import { AcademyPhoto, ACADEMY_PRESENTATION } from "@/components/academy/admin/AcademyMedia";
 import { TEMPLATE_GALLERY_TITLES } from "@/components/academy/admin/TemplateCardPreview";
 
@@ -51,11 +51,19 @@ const EMPTY_PRACTICE: PracticeDefinition = {
 
 export function LessonEditorForm({
   lessonId,
+  draft,
   onSaved,
+  onCancel,
   variant = "page",
 }: {
-  lessonId: string;
+  lessonId?: string;
+  draft?: {
+    courseId: string;
+    moduleId: string;
+    template: LessonTemplateId;
+  };
   onSaved?: (view: LessonBuilderView) => void;
+  onCancel?: () => void;
   variant?: "page" | "studio";
 }) {
   const [data, setData] = useState<LessonBuilderView | null>(null);
@@ -101,6 +109,57 @@ export function LessonEditorForm({
 
   function load() {
     setError(null);
+    if (draft) {
+      apiFetch(`/api/admin/academy/courses/${draft.courseId}`)
+        .then(async (response) => {
+          const payload = await response.json();
+          if (!response.ok) throw new Error(payload.error || "Unable to load course.");
+          const seeded = seedContentForTemplate(draft.template);
+          hydrate({
+            lesson: {
+              id: "draft",
+              moduleId: draft.moduleId,
+              title: "Untitled lesson",
+              template: draft.template,
+              minutes: 2,
+              sortOrder: 0,
+              hasMedia: false,
+              hasPractice: Boolean(seeded.practice),
+              icon: "shield",
+              mediaId: null,
+              media: null,
+              content: {
+                statement: seeded.statement,
+                body: seeded.body,
+                instructions: seeded.instructions,
+                comparison: seeded.comparison,
+                practice: seeded.practice,
+                conversation: seeded.conversation,
+                checklist: seeded.checklist,
+                timeline: seeded.timeline,
+                policy: seeded.policy,
+              },
+              courseId: draft.courseId,
+              courseTitle: payload.course?.title ?? "Course draft",
+              versionStatus: payload.course?.versionStatus ?? "draft",
+            },
+            templates: LESSON_TEMPLATES.map((item) => ({
+              id: item.id,
+              number: item.number,
+              title: item.title,
+              implemented: item.implemented,
+            })),
+            mediaLibrary: payload.mediaLibrary ?? [],
+            canEdit: Boolean(payload.canEdit),
+          });
+        })
+        .catch((err: Error) => setError(err.message));
+      return;
+    }
+    if (!lessonId) {
+      setError("Lesson is missing.");
+      return;
+    }
     apiFetch(`/api/admin/academy/lessons/${lessonId}`)
       .then(async (response) => {
         const payload = await response.json();
@@ -113,7 +172,7 @@ export function LessonEditorForm({
   useEffect(() => {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lessonId]);
+  }, [lessonId, draft?.courseId, draft?.moduleId, draft?.template]);
 
   function applyTemplate(nextTemplate: string) {
     setTemplate(nextTemplate);
@@ -163,6 +222,29 @@ export function LessonEditorForm({
       timeline: template === "process_timeline" ? { steps } : null,
       policy: template === "rules_policy" ? { rules, closing: closing || null } : null,
     };
+    if (draft) {
+      const createdResponse = await apiFetch(`/api/admin/academy/courses/${draft.courseId}/modules/${draft.moduleId}/lessons`, {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+      const created = await createdResponse.json();
+      if (!createdResponse.ok) {
+        setSaving(false);
+        setError(created.error || "Unable to save lesson.");
+        setFieldErrors((created.errors ?? []).map((item: { message: string }) => item.message));
+        return;
+      }
+      const lessonResponse = await apiFetch(`/api/admin/academy/lessons/${created.lessonId}`);
+      const lessonView = await lessonResponse.json();
+      setSaving(false);
+      if (!lessonResponse.ok) {
+        setError(lessonView.error || "Lesson was saved, but the editor could not reload it.");
+        return;
+      }
+      hydrate(lessonView);
+      onSaved?.(lessonView);
+      return;
+    }
     const response = await apiFetch(`/api/admin/academy/lessons/${lessonId}`, {
       method: "PATCH",
       body: JSON.stringify(payload),
@@ -203,16 +285,28 @@ export function LessonEditorForm({
         <>
           {variant === "page" ? (
             <div className="flex flex-wrap gap-2">
-              <Button variant="outline" asChild>
-                <Link href={`/academy/learn/${data.lesson.courseId}/lessons/${data.lesson.id}`}>Preview lesson</Link>
-              </Button>
-              <Button onClick={save} disabled={saving || disabled || locked}>
+              {draft ? null : (
+                <Button variant="outline" asChild>
+                  <Link href={`/academy/learn/${data.lesson.courseId}/lessons/${data.lesson.id}`}>Preview lesson</Link>
+                </Button>
+              )}
+              {onCancel ? (
+                <button type="button" className="academy-outline-btn" onClick={onCancel}>
+                  Cancel
+                </button>
+              ) : null}
+              <button type="button" className="academy-primary-btn" onClick={save} disabled={saving || disabled || locked}>
                 Save lesson
-              </Button>
+              </button>
             </div>
           ) : (
-            <div className="flex justify-end">
-              <button type="button" className="academy-gold-btn academy-gold-btn-compact" onClick={save} disabled={saving || disabled || locked}>
+            <div className="flex justify-end gap-2">
+              {onCancel ? (
+                <button type="button" className="academy-outline-btn" onClick={onCancel}>
+                  Cancel
+                </button>
+              ) : null}
+              <button type="button" className="academy-primary-btn academy-primary-btn-compact" onClick={save} disabled={saving || disabled || locked}>
                 Save lesson
               </button>
             </div>
@@ -233,7 +327,7 @@ export function LessonEditorForm({
                 )}
                 <span className="academy-cover-replace academy-ghost-btn">Replace</span>
               </div>
-              <p className="academy-studio-muted text-xs">
+              <p className="academy-studio-muted text-sm">
                 {data.mediaLibrary.length === 0
                   ? "The Academy media library is empty. Presentation photography is shown until a stored photograph is attached."
                   : "Choose a stored photograph below."}

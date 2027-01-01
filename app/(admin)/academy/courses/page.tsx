@@ -135,7 +135,7 @@ export default function AcademyCoursesPage() {
                   {course.versionStatus === "draft" ? "Draft" : course.versionStatus}
                 </span>
                 <p className="academy-studio-kicker">{course.category}</p>
-                <h3 className="academy-editorial text-[24px] leading-tight">{course.title}</h3>
+                <h3 className="academy-editorial text-[28px] leading-tight">{course.title}</h3>
                 <p className="academy-studio-muted text-sm">
                   {course.moduleCount} modules · {course.lessonCount} lessons · {course.language === "en-GB" ? "English (UK)" : course.language}
                 </p>

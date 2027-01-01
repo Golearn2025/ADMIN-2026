@@ -1,10 +1,10 @@
 export const ACADEMY_PHOTO_CROP = {
-  foundation: "48% 42%",
-  airport: "50% 28%",
-  interior: "52% 48%",
-  appearance: "50% 22%",
-  event: "50% 38%",
-  welcome: "58% 40%",
+  foundation: "28% 22%",
+  airport: "62% 16%",
+  interior: "72% 48%",
+  appearance: "50% 14%",
+  event: "50% 22%",
+  welcome: "34% 18%",
 } as const;
 
 export const ACADEMY_PRESENTATION = {

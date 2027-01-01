@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { ChevronDown, ChevronLeft, ChevronUp, Eye, GripVertical, Monitor, Smartphone, Tablet } from "lucide-react";
 import { LessonEditorForm } from "@/components/academy/admin/LessonEditorForm";
 import { useAcademyStudioChrome } from "@/components/academy/admin/AcademyStudioChrome";
@@ -11,11 +11,12 @@ import { AcademyPhoto, ACADEMY_PRESENTATION } from "@/components/academy/admin/A
 import { AcademyCoursePlayer } from "@/components/academy/chauffeur";
 import { apiFetch } from "@/lib/api/apiClient";
 import type { CourseBuilderView, PlayerCourseView } from "@/lib/academy/contracts";
-import { templateById } from "@/lib/academy/templates";
+import { isImplementedLessonTemplate, templateById, type LessonTemplateId } from "@/lib/academy/templates";
 import "@/components/academy/chauffeur/concept-c.css";
 
-export default function CourseStudioPage() {
+function CourseStudioInner() {
   const params = useParams<{ courseId: string }>();
+  const search = useSearchParams();
   const router = useRouter();
   const { setChrome } = useAcademyStudioChrome();
   const [data, setData] = useState<CourseBuilderView | null>(null);
@@ -39,6 +40,10 @@ export default function CourseStudioPage() {
   });
   const [moduleTitle, setModuleTitle] = useState("");
   const [addingModule, setAddingModule] = useState(false);
+  const draftModuleId = search.get("moduleId") ?? "";
+  const draftTemplateParam = search.get("template") ?? "";
+  const draftTemplate = isImplementedLessonTemplate(draftTemplateParam) ? (draftTemplateParam as LessonTemplateId) : null;
+  const unsavedDraft = Boolean(draftModuleId && draftTemplate);
 
   const applyBuilder = useCallback((body: CourseBuilderView) => {
     setData(body);
@@ -100,17 +105,29 @@ export default function CourseStudioPage() {
   saveCourseRef.current = saveCourse;
 
   useEffect(() => {
+    if (unsavedDraft && draftModuleId) {
+      setOpenModules((current) => ({ ...current, [draftModuleId]: true }));
+    }
+  }, [draftModuleId, unsavedDraft]);
+
+  useEffect(() => {
     setChrome({
-      saved,
+      saved: unsavedDraft ? false : saved,
       saving,
       canEdit: Boolean(data?.canEdit),
-      onSave: () => {
-        void saveCourseRef.current();
-      },
+      onSave: unsavedDraft
+        ? undefined
+        : () => {
+            void saveCourseRef.current();
+          },
       onSettings: () => setSettingsOpen((value) => !value),
     });
     return () => setChrome({ saved: true, saving: false, canEdit: false });
-  }, [data?.canEdit, saved, saving, setChrome]);
+  }, [data?.canEdit, saved, saving, setChrome, unsavedDraft]);
+
+  function leaveUnsavedDraft() {
+    router.replace(`/academy/courses/${params.courseId}`);
+  }
 
   async function addModule() {
     if (!moduleTitle.trim()) return;
@@ -176,7 +193,7 @@ export default function CourseStudioPage() {
                 </button>
                 {openModules[module.id] ? (
                   <div className="space-y-1 pb-2">
-                    {module.lessons.length === 0 ? <p className="academy-studio-muted px-3 py-1 text-xs">No lessons yet.</p> : null}
+                    {module.lessons.length === 0 ? <p className="academy-studio-muted px-3 py-1 text-sm">No lessons yet.</p> : null}
                     {module.lessons.map((lesson) => (
                       <button
                         key={lesson.id}
@@ -187,12 +204,12 @@ export default function CourseStudioPage() {
                       >
                         <GripVertical size={12} className="text-[#b7b1a6]" />
                         {lesson.title}
-                        <span className="academy-studio-muted ml-auto text-[11px]">{templateById(lesson.template)?.title}</span>
+                        <span className="academy-studio-muted ml-auto text-sm">{templateById(lesson.template)?.title}</span>
                       </button>
                     ))}
                     <Link
                       href={`/academy/templates?courseId=${params.courseId}&moduleId=${module.id}`}
-                      className="block px-3 py-1 text-xs font-semibold text-[#967232]"
+                      className="block px-3 py-1 text-sm font-semibold text-[#967232]"
                     >
                       + Add lesson
                     </Link>
@@ -226,7 +243,22 @@ export default function CourseStudioPage() {
               <span className="academy-ghost-btn">{templateById(selectedLesson.template)?.title}</span>
             ) : null}
           </div>
-          {selectedLesson ? (
+          {unsavedDraft && draftTemplate ? (
+            <LessonEditorForm
+              draft={{
+                courseId: params.courseId,
+                moduleId: draftModuleId,
+                template: draftTemplate,
+              }}
+              variant="studio"
+              onCancel={leaveUnsavedDraft}
+              onSaved={(view) => {
+                setSelectedLessonId(view.lesson.id);
+                router.replace(`/academy/courses/${params.courseId}`);
+                load().catch(() => undefined);
+              }}
+            />
+          ) : selectedLesson ? (
             <LessonEditorForm lessonId={selectedLesson.id} variant="studio" onSaved={() => load().catch(() => undefined)} />
           ) : (
             <div className="academy-editor-empty academy-studio-card p-4">
@@ -266,35 +298,29 @@ export default function CourseStudioPage() {
               </button>
             </div>
           </div>
-          <div className="academy-device-trio">
+          <div className="academy-device-single">
             {preview ? (
-              <>
-                <AcademyDevicePreview device="phone" compact={previewDevice !== "phone"} active={previewDevice === "phone"}>
-                  <AcademyCoursePlayer
-                    course={preview}
-                    onOpenLesson={(lessonId) => router.push(`/academy/learn/${params.courseId}/lessons/${lessonId}`)}
-                  />
-                </AcademyDevicePreview>
-                <AcademyDevicePreview device="tablet" compact={previewDevice !== "tablet"} active={previewDevice === "tablet"}>
-                  <AcademyCoursePlayer
-                    course={preview}
-                    onOpenLesson={(lessonId) => router.push(`/academy/learn/${params.courseId}/lessons/${lessonId}`)}
-                  />
-                </AcademyDevicePreview>
-                <AcademyDevicePreview device="desktop" compact={previewDevice !== "desktop"} active={previewDevice === "desktop"}>
-                  <AcademyCoursePlayer
-                    course={preview}
-                    onOpenLesson={(lessonId) => router.push(`/academy/learn/${params.courseId}/lessons/${lessonId}`)}
-                  />
-                </AcademyDevicePreview>
-              </>
+              <AcademyDevicePreview device={previewDevice} active>
+                <AcademyCoursePlayer
+                  course={preview}
+                  onOpenLesson={(lessonId) => router.push(`/academy/learn/${params.courseId}/lessons/${lessonId}`)}
+                />
+              </AcademyDevicePreview>
             ) : (
               <p className="p-4 text-sm text-[#716e68]">Loading preview…</p>
             )}
           </div>
-          <p className="academy-studio-muted mt-3 text-center text-xs">Preview only. No completion credit.</p>
+          <p className="academy-studio-muted mt-3 text-center text-sm">Preview only. No completion credit.</p>
         </aside>
       </div>
     </div>
+  );
+}
+
+export default function CourseStudioPage() {
+  return (
+    <Suspense fallback={<p className="p-6 text-sm">Loading Studio…</p>}>
+      <CourseStudioInner />
+    </Suspense>
   );
 }

@@ -82,7 +82,7 @@ export default function AcademyOverviewPage() {
             </div>
             <div className="flex flex-col justify-center gap-2 p-5">
               <span className="academy-draft-pill w-fit">Draft</span>
-              <h2 className="academy-editorial text-[26px] leading-tight">{course.title}</h2>
+              <h2 className="academy-editorial text-[30px] leading-tight">{course.title}</h2>
               <p className="academy-studio-muted text-sm">
                 {course.moduleCount} modules · {course.lessonCount} lessons · Version {course.versionNumber}
               </p>

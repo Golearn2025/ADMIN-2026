@@ -14,7 +14,7 @@ const playfair = Playfair_Display({
 export default function AcademyAdminLayout({ children }: { children: React.ReactNode }) {
   if (!isAcademyLocalEnabled()) notFound();
   return (
-    <div className={`${playfair.variable} min-w-0 overflow-x-clip`}>
+    <div className={`${playfair.variable} flex min-h-full min-w-0 w-full flex-1 flex-col bg-[#faf9f7]`}>
       <AcademyStudioChromeProvider>
         <AcademyShell>{children}</AcademyShell>
       </AcademyStudioChromeProvider>
