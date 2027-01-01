@@ -1,6 +1,8 @@
 -- Rollback Phase 6F Release Candidate local SQL.
 -- Restores 6F eligibility and enforcement function bodies.
+-- Preserves job_eligibility_incidents and audit_logs.
 -- Does not apply itself to production.
+-- Irreversible if an operator later drops job_eligibility_incidents: that deletion is not part of this rollback.
 
 CREATE OR REPLACE FUNCTION public.normalize_licence_authority(p_value text)
  RETURNS text
@@ -870,10 +872,17 @@ BEGIN
 END;
 $function$;
 
+-- Restore previous application behaviour without deleting operational history.
+-- RC helper functions are removed so 6F bodies are authoritative again.
+-- The incident table is retained, including rows already recorded.
+-- audit_logs is not modified.
 DROP FUNCTION IF EXISTS public.record_job_eligibility_incident(uuid, uuid, uuid, text, text, jsonb);
 DROP FUNCTION IF EXISTS public.job_eligibility_has_legal_blocker(jsonb);
 DROP FUNCTION IF EXISTS public.job_eligibility_has_commercial_blocker(jsonb);
-DROP TABLE IF EXISTS public.job_eligibility_incidents;
+REVOKE ALL ON TABLE public.job_eligibility_incidents FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON TABLE public.job_eligibility_incidents TO service_role;
+COMMENT ON TABLE public.job_eligibility_incidents IS
+  'Retained after Phase 6F RC rollback. Operational incident history is preserved and is not deleted by rollback.';
 GRANT EXECUTE ON FUNCTION public.driver_job_eligibility(uuid, uuid, uuid) TO authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.driver_accept_job(uuid, uuid) TO PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.driver_accept_job(uuid, uuid, uuid) TO PUBLIC, anon, authenticated, service_role;

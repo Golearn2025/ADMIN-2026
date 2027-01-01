@@ -31,22 +31,22 @@ Regulile owner rămân neschimbate: MOT PASS confirmat când MOT este necesar; p
 6. Lipsește un workspace dedicat pentru incidentele de eligibilitate.
 7. Utilizarea work queue pe mobil rămâne nerezolvată.
 8. Daily Admin Decisions rămâne 107.
-9. Păstrarea datelor la rollback trebuie verificată înainte de orice aplicare.
+9. Rollback-ul RC păstrează incidentele și auditul pe baza izolată; aplicarea în producție rămâne neautorizată.
 
-## Rollback — analiză statică, neexecutată
+## Rollback — păstrarea istoricului
 
 Rollback-ul propus `supabase/migrations/rollback/20270101140000_phase6f_rc_ssot_lifecycle_rpc_rollback.sql`:
 
 - restaurează corpurile 6F pentru eligibilitate, acceptare și update de status;
 - restaurează `normalize_licence_authority` live;
 - restaurează grant-urile `PUBLIC` / `anon` pe acceptare și update de status;
-- execută `DROP TABLE IF EXISTS public.job_eligibility_incidents`.
+- elimină funcțiile helper RC;
+- păstrează tabela `job_eligibility_incidents` și rândurile deja înregistrate;
+- nu modifică `audit_logs`.
 
-Consecință: dacă migrarea RC ar fi fost aplicată și ar fi înregistrat incidente, rollback-ul ar **șterge** rândurile din `job_eligibility_incidents`.
+Ștergerea ulterioară a tabelei de incidente ar fi o operațiune ireversibilă și nu face parte din rollback.
 
-`record_job_eligibility_incident` scrie și în `audit_logs`. Rollback-ul **nu** șterge `audit_logs`. Istoricul din `audit_logs` ar rămâne, dar evidența dedicată din tabela de incidente ar fi pierdută.
-
-Această analiză este statică. Rollback-ul nu a fost executat. Păstrarea datelor nu a fost verificată pe o bază izolată.
+Migrările 6F deja aplicate în producție nu sunt modificate. Corecția de ambiguitate `scheduled_at` există numai în migrarea RC neaplicată. Pe baza izolată, corpul 6F restaurat de rollback încă eșuează când `p_leg_id` este prezent.
 
 ## Compatibilitate migrare — analiză statică
 
