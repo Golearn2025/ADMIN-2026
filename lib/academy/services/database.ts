@@ -37,7 +37,11 @@ function cloneLessonContent(lesson: LessonRecord): LessonRecord["content"] {
 
 function nextCourseCode(existing: CourseRecord[]): string {
   const used = new Set(existing.map((course) => course.code));
-  let index = existing.length + 1;
+  let index = 1;
+  for (const code of used) {
+    const match = /^VL-AC-(\d+)$/.exec(code);
+    if (match) index = Math.max(index, Number(match[1]) + 1);
+  }
   let code = `VL-AC-${String(index).padStart(3, "0")}`;
   while (used.has(code)) {
     index += 1;
