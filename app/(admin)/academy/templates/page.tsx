@@ -1,10 +1,11 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Check, X } from "lucide-react";
+import { Check, Lock, X } from "lucide-react";
 import { useAcademyStudioChrome } from "@/components/academy/admin/AcademyStudioChrome";
-import { TEMPLATE_GALLERY_TITLES, TemplateCardPreview } from "@/components/academy/admin/TemplateCardPreview";
+import { TEMPLATE_GALLERY_TITLES, TEMPLATE_GALLERY_USES, TemplateCardPreview } from "@/components/academy/admin/TemplateCardPreview";
 import { apiFetch } from "@/lib/api/apiClient";
 import { LESSON_TEMPLATES, type LessonTemplateId } from "@/lib/academy/templates";
 
@@ -14,21 +15,15 @@ function TemplateGalleryInner() {
   const { setChrome } = useAcademyStudioChrome();
   const courseId = params.get("courseId");
   const moduleId = params.get("moduleId");
-  const [selected, setSelected] = useState<LessonTemplateId>("interactive_scenario");
-  const [error, setError] = useState<string | null>(null);
-  const [courseTitle, setCourseTitle] = useState("Academy");
-  const [moduleTitle, setModuleTitle] = useState("Add lesson");
-  const current = useMemo(() => LESSON_TEMPLATES.find((item) => item.id === selected) ?? LESSON_TEMPLATES[0], [selected]);
+  const [selected, setSelected] = useState<LessonTemplateId>("text");
+  const [courseTitle, setCourseTitle] = useState("Course");
+  const [moduleTitle, setModuleTitle] = useState("Module");
+  const ready = Boolean(courseId && moduleId);
+  const back = courseId ? `/academy/courses/${courseId}` : "/academy/courses";
 
   useEffect(() => {
-    setChrome({
-      saved: true,
-      saving: false,
-      canEdit: Boolean(courseId),
-      onSettings: courseId ? () => router.push(`/academy/courses/${courseId}`) : undefined,
-    });
-    return () => setChrome({ saved: true, saving: false, canEdit: false });
-  }, [courseId, router, setChrome]);
+    setChrome({ saved: true, saving: false, canEdit: Boolean(courseId) });
+  }, [courseId, setChrome]);
 
   useEffect(() => {
     if (!courseId) return;
@@ -36,40 +31,34 @@ function TemplateGalleryInner() {
       .then(async (response) => {
         const body = await response.json();
         if (!response.ok) return;
-        setCourseTitle(body.course?.title ?? "Academy");
+        setCourseTitle(body.course?.title ?? "Course");
         const found = (body.modules ?? []).find((module: { id: string; title: string }) => module.id === moduleId);
         if (found) setModuleTitle(found.title.replace(/^\d+\s/, ""));
       })
       .catch(() => undefined);
   }, [courseId, moduleId]);
 
-  function useTemplate() {
-    if (!current.implemented) return;
-    if (!courseId || !moduleId) {
-      setError("Open the gallery from a Studio module to add a lesson.");
-      return;
-    }
-    router.push(`/academy/courses/${courseId}?moduleId=${encodeURIComponent(moduleId)}&template=${encodeURIComponent(current.id)}`);
+  function openTemplate(id: LessonTemplateId) {
+    if (!courseId || !moduleId) return;
+    router.push(`/academy/courses/${courseId}?moduleId=${encodeURIComponent(moduleId)}&template=${encodeURIComponent(id)}`);
   }
 
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-[#faf9f7]">
       <div className="flex items-center justify-between border-b border-[#e8e4dc] px-6 py-3 text-sm">
-        <p className="academy-studio-muted">
-          {courseTitle} / {moduleTitle} / Add lesson
-        </p>
-        <button
-          type="button"
-          className="academy-icon-btn"
-          onClick={() => (courseId ? router.push(`/academy/courses/${courseId}`) : router.back())}
-          aria-label="Close template gallery"
-        >
+        <p className="academy-studio-muted">{ready ? `${courseTitle} / ${moduleTitle} / Add lesson` : "Lesson templates"}</p>
+        <Link href={back} className="academy-icon-btn" aria-label="Close template gallery">
           <X size={16} />
-        </button>
+        </Link>
       </div>
       <div className="space-y-5 p-6">
-        <h1 className="academy-studio-title">Choose a lesson template</h1>
-        {error ? <p className="text-sm text-destructive">{error}</p> : null}
+        <div>
+          <h1 className="academy-studio-title">Choose a lesson template</h1>
+          <p className="academy-studio-lead">Pick the layout that best suits what you want to teach. The examples are for illustration only.</p>
+        </div>
+        {ready ? null : (
+          <p className="academy-notice">To add a lesson, <Link className="academy-link" href="/academy/courses">open a course</Link> and choose a module.</p>
+        )}
         <div className="academy-template-grid">
           {LESSON_TEMPLATES.map((item) => (
             <button
@@ -78,34 +67,31 @@ function TemplateGalleryInner() {
               className="academy-studio-card academy-template-card"
               data-selected={selected === item.id ? "true" : "false"}
               data-locked={item.implemented ? "false" : "true"}
+              aria-pressed={selected === item.id}
               onClick={() => item.implemented && setSelected(item.id)}
+              onDoubleClick={() => item.implemented && openTemplate(item.id)}
               disabled={!item.implemented}
             >
-              {selected === item.id && item.implemented ? (
-                <span className="academy-template-check">
-                  <Check size={13} />
-                </span>
+              {selected === item.id ? (
+                <span className="academy-template-check"><Check size={13} /></span>
               ) : null}
               <TemplateCardPreview id={item.id} />
-              <p className="mt-3 font-semibold">{TEMPLATE_GALLERY_TITLES[item.id]}</p>
+              <span className="academy-template-name">
+                {TEMPLATE_GALLERY_TITLES[item.id]}
+                {item.implemented ? null : <span className="academy-tag"><Lock size={11} /> Locked</span>}
+              </span>
+              <span className="academy-hint">{TEMPLATE_GALLERY_USES[item.id]}</span>
             </button>
           ))}
-          <div className="academy-studio-card academy-template-card academy-template-empty">+</div>
         </div>
       </div>
-      <div className="mt-auto flex items-center justify-between border-t border-[#e8e4dc] bg-white px-6 py-4">
-        <p className="font-semibold">{TEMPLATE_GALLERY_TITLES[current.id]}</p>
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            className="academy-outline-btn"
-            onClick={() => (courseId ? router.push(`/academy/courses/${courseId}`) : router.back())}
-          >
-            Cancel
-          </button>
-          <button type="button" className="academy-primary-btn" onClick={useTemplate} disabled={!current.implemented}>
-            Use template →
-          </button>
+      <div className="academy-gallery-bar">
+        <p className="font-semibold">{TEMPLATE_GALLERY_TITLES[selected]}</p>
+        <div className="academy-actions">
+          <Link href={back} className="academy-outline-btn">Cancel</Link>
+          {ready ? (
+            <button type="button" className="academy-primary-btn" onClick={() => openTemplate(selected)}>Use template →</button>
+          ) : null}
         </div>
       </div>
     </div>
