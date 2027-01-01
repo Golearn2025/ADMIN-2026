@@ -2,6 +2,10 @@
 
 **Citește acest fișier și verifică Git înainte de orice reluare.**
 
+## Programul Foundation (ianuarie 2027)
+
+Implementat pe `2026-12-31-v1.22`: import/export, 92 de lecții + examen + certificat, 132 de întrebări, simulare examen, certificat eșantion, preview complet și ecran de review. Detalii în `foundation-programme.md`. Pachetul așteaptă importul de către owner. Migrarea `proposed-sql/005-*` este neaplicată. Secțiunile de mai jos descriu etape anterioare.
+
 ## Cum se reia
 
 1. Lucrează numai în `/Users/kkk/CascadeProjects/ADMIN-2026-v1.22`.
