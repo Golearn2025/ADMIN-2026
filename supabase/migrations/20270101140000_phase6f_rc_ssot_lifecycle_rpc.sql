@@ -102,6 +102,9 @@ DECLARE
   conflict_count integer;
   photo_pending integer := 0;
   photo_ready boolean := false;
+  commercial_ready boolean := false;
+  year_ok boolean := true;
+  booking_match boolean := true;
   mot_result text;
   insurance_hr text;
   alt jsonb;
@@ -461,9 +464,8 @@ BEGIN
       reasons := reasons || jsonb_build_array(jsonb_build_object('code', 'AUTHORITY_NEEDS_CHECK', 'severity', 'review', 'message', 'Driver or vehicle licensing authority could not be normalised and must be verified.'));
     END IF;
 
-    IF vehicle_row.year IS NOT NULL AND NOT public.vehicle_year_is_accepted(vehicle_row.year, as_of) THEN
-      currently_compliant := false;
-      invalid_failure := true;
+    year_ok := vehicle_row.year IS NULL OR public.vehicle_year_is_accepted(vehicle_row.year, as_of);
+    IF year_ok IS NOT TRUE THEN
       reasons := reasons || jsonb_build_array(jsonb_build_object('code', 'VEHICLE_YEAR_POLICY', 'severity', 'block', 'message', 'Vehicle year is outside the accepted age policy.'));
     END IF;
 
@@ -518,10 +520,12 @@ BEGIN
       blocking := true;
     END IF;
 
-    IF p_leg_id IS NOT NULL AND NOT public.driver_vehicle_matches_booking(leg_model, leg_category, vehicle_row.model_id, vehicle_row.category_id) THEN
+    booking_match := p_leg_id IS NULL OR public.driver_vehicle_matches_booking(leg_model, leg_category, vehicle_row.model_id, vehicle_row.category_id);
+    IF booking_match IS NOT TRUE THEN
       reasons := reasons || jsonb_build_array(jsonb_build_object('code', 'VEHICLE_BOOKING_MISMATCH', 'severity', 'block', 'message', 'Selected vehicle does not match the booking model or category.'));
       blocking := true;
     END IF;
+    commercial_ready := photo_ready AND coalesce(driver_row.profile_photo_status, '') = 'approved' AND year_ok AND booking_match;
   END IF;
 
   IF p_leg_id IS NOT NULL AND v_scheduled_at IS NOT NULL THEN
@@ -550,7 +554,9 @@ BEGIN
     compliance_status := 'Non-Compliant';
   END IF;
 
-  IF account_status = 'Approved / Active' AND currently_compliant AND photo_ready AND coalesce(driver_row.profile_photo_status, '') = 'approved' AND NOT pending_review THEN
+  IF blocking AND account_status = 'Approved / Active' THEN
+    job_eligibility := 'Restricted';
+  ELSIF account_status = 'Approved / Active' AND currently_compliant AND commercial_ready AND NOT pending_review THEN
     job_eligibility := 'Ready';
   ELSIF account_status = 'Approved / Active' THEN
     job_eligibility := 'Restricted';
@@ -593,7 +599,7 @@ BEGIN
     'job_eligibility', job_eligibility,
     'currently_compliant', currently_compliant,
     'pending_review', pending_review,
-    'commercial_standards_ready', photo_ready AND coalesce(driver_row.profile_photo_status, '') = 'approved',
+    'commercial_standards_ready', commercial_ready,
     'legal_compliance_status', compliance_status,
     'invalid_failure', invalid_failure,
     'live_can_receive_jobs', live_can_receive_jobs,
@@ -607,6 +613,236 @@ BEGIN
   );
 END;
 $function$;
+
+
+
+CREATE TABLE IF NOT EXISTS public.job_eligibility_reason_catalog (
+  code text PRIMARY KEY,
+  category text NOT NULL,
+  severity text NOT NULL,
+  blocks_ready boolean NOT NULL,
+  blocks_acceptance boolean NOT NULL,
+  blocks_pickup boolean NOT NULL,
+  requires_admin_action boolean NOT NULL,
+  requires_driver_action boolean NOT NULL,
+  recommended_action text NOT NULL
+);
+
+INSERT INTO public.job_eligibility_reason_catalog (
+  code, category, severity, blocks_ready, blocks_acceptance, blocks_pickup,
+  requires_admin_action, requires_driver_action, recommended_action
+) VALUES
+  ('FORBIDDEN', 'LEGAL', 'block', true, true, true, true, false, 'Use the authenticated driver identity.'),
+  ('DRIVER_REQUIRED', 'LEGAL', 'block', true, true, true, true, true, 'Provide a driver.'),
+  ('DRIVER_NOT_FOUND', 'LEGAL', 'block', true, true, true, true, true, 'Use an existing driver account.'),
+  ('DRIVING_LICENCE_MISSING', 'LEGAL', 'block', true, true, true, true, true, 'Upload an approved driving licence.'),
+  ('DRIVING_LICENCE_PENDING', 'ADMIN_REVIEW', 'review', true, true, true, true, false, 'Review the pending driving licence.'),
+  ('DRIVING_LICENCE_NOT_CURRENT', 'LEGAL', 'block', true, true, true, true, true, 'Replace or approve a current driving licence.'),
+  ('DRIVING_LICENCE_EXPIRED', 'LEGAL', 'block', true, true, true, true, true, 'Replace the expired driving licence.'),
+  ('DRIVING_LICENCE_WRONG_DOCUMENT', 'LEGAL', 'block', true, true, true, true, true, 'Upload the correct driving licence document.'),
+  ('PCO_LICENCE_MISSING', 'LEGAL', 'block', true, true, true, true, true, 'Upload an approved PCO licence.'),
+  ('PCO_LICENCE_PENDING', 'ADMIN_REVIEW', 'review', true, true, true, true, false, 'Review the pending PCO licence.'),
+  ('PCO_LICENCE_NOT_CURRENT', 'LEGAL', 'block', true, true, true, true, true, 'Replace or approve a current PCO licence.'),
+  ('PCO_LICENCE_EXPIRED', 'LEGAL', 'block', true, true, true, true, true, 'Replace the expired PCO licence.'),
+  ('PCO_LICENCE_WRONG_DOCUMENT', 'LEGAL', 'block', true, true, true, true, true, 'Upload the correct PCO licence document.'),
+  ('IDENTITY_UNSATISFIED', 'LEGAL', 'block', true, true, true, true, true, 'Approve a UK photocard driving licence or a separate identity document.'),
+  ('NO_ACTIVE_VEHICLE', 'LEGAL', 'block', true, true, true, true, true, 'Assign an active vehicle.'),
+  ('VEHICLE_NOT_ASSOCIATED', 'OPERATIONAL', 'block', true, true, true, true, false, 'Use a vehicle associated with this driver.'),
+  ('VEHICLE_INACTIVE', 'OPERATIONAL', 'block', true, true, true, true, false, 'Activate the selected vehicle or choose another.'),
+  ('PHV_LICENCE_MISSING', 'LEGAL', 'block', true, true, true, true, true, 'Upload an approved vehicle PHV licence.'),
+  ('PHV_LICENCE_EXPIRED', 'LEGAL', 'block', true, true, true, true, true, 'Replace the expired vehicle PHV licence.'),
+  ('PHV_LICENCE_WRONG_DOCUMENT', 'LEGAL', 'block', true, true, true, true, true, 'Upload the correct PHV licence document.'),
+  ('INSURANCE_MISSING', 'LEGAL', 'block', true, true, true, true, true, 'Upload an approved insurance certificate.'),
+  ('INSURANCE_EXPIRED', 'LEGAL', 'block', true, true, true, true, true, 'Replace the expired insurance certificate.'),
+  ('INSURANCE_WRONG_DOCUMENT', 'LEGAL', 'block', true, true, true, true, true, 'Upload the correct insurance document.'),
+  ('INSURANCE_HIRE_AND_REWARD_UNCONFIRMED', 'ADMIN_REVIEW', 'review', true, true, true, true, false, 'Confirm Hire and Reward cover.'),
+  ('V5C_MISSING', 'LEGAL', 'block', true, true, true, true, true, 'Upload an approved V5C logbook.'),
+  ('V5C_WRONG_DOCUMENT', 'LEGAL', 'block', true, true, true, true, true, 'Upload the correct V5C document.'),
+  ('MOT_MISSING', 'LEGAL', 'block', true, true, true, true, true, 'Upload an approved MOT certificate.'),
+  ('MOT_PENDING', 'ADMIN_REVIEW', 'review', true, true, true, true, false, 'Review the pending MOT certificate.'),
+  ('MOT_NOT_CURRENT', 'LEGAL', 'block', true, true, true, true, true, 'Replace or approve a current MOT certificate.'),
+  ('MOT_WRONG_DOCUMENT', 'LEGAL', 'block', true, true, true, true, true, 'Upload the correct MOT certificate.'),
+  ('MOT_FAILED', 'LEGAL', 'block', true, true, true, true, true, 'Replace the failed MOT with a confirmed pass.'),
+  ('MOT_RESULT_UNKNOWN', 'ADMIN_REVIEW', 'review', true, true, true, true, false, 'Confirm the MOT result as PASS.'),
+  ('MOT_NEEDS_RULE_REVIEW', 'ADMIN_REVIEW', 'review', true, true, true, true, false, 'Confirm the current PHV grant date.'),
+  ('MOT_NEEDS_DATE_CHECK', 'ADMIN_REVIEW', 'review', true, true, true, true, false, 'Confirm the first registration date.'),
+  ('MOT_OPERATOR_DUE_EXPIRED', 'LEGAL', 'block', true, true, true, true, true, 'Complete the overdue MOT.'),
+  ('AUTHORITY_MISMATCH', 'LEGAL', 'block', true, true, true, true, true, 'Align driver and vehicle licensing authorities.'),
+  ('AUTHORITY_NEEDS_CHECK', 'ADMIN_REVIEW', 'review', true, true, true, true, false, 'Verify the licensing authority evidence.'),
+  ('VEHICLE_YEAR_POLICY', 'COMMERCIAL', 'block', true, true, true, true, true, 'Use a vehicle inside the approved 2023–2027 age policy.'),
+  ('PROFILE_PHOTO_UNAPPROVED', 'COMMERCIAL', 'review', true, true, true, true, true, 'Approve the profile photograph.'),
+  ('VEHICLE_PHOTOS_UNAPPROVED', 'COMMERCIAL', 'review', true, true, true, true, true, 'Approve the four mandatory vehicle photographs.'),
+  ('CAPACITY_EXCEEDED', 'OPERATIONAL', 'block', true, true, true, true, false, 'Assign a vehicle with enough passenger capacity.'),
+  ('VEHICLE_BOOKING_MISMATCH', 'COMMERCIAL', 'block', true, true, true, true, true, 'Assign a vehicle that matches the booking model or category.'),
+  ('BOOKING_CONFLICT', 'OPERATIONAL', 'block', true, true, true, true, false, 'Resolve the overlapping booking before dispatch.'),
+  ('MOT_EXEMPT', 'INFORMATIONAL', 'info', false, false, false, false, false, 'No MOT action is required while the exemption is confirmed.'),
+  ('MOT_SLOT_IRRELEVANT', 'INFORMATIONAL', 'info', false, false, false, false, false, 'Keep the unused MOT-slot file in the audit trail.'),
+  ('ACCOUNT_INACTIVE', 'LEGAL', 'block', true, true, true, true, true, 'Restore an active approved account.'),
+  ('DRIVER_NOT_APPROVED', 'LEGAL', 'block', true, true, true, true, true, 'Approve the driver account.'),
+  ('DRIVER_SUSPENDED_OR_INACTIVE', 'LEGAL', 'block', true, true, true, true, true, 'Restore an active approved account.'),
+  ('DRIVER_ID_MISMATCH', 'LEGAL', 'block', true, true, true, true, false, 'Use the authenticated driver identity.'),
+  ('MISSING_REQUIRED_DOCUMENTS', 'LEGAL', 'block', true, true, true, true, true, 'Upload the missing required documents.'),
+  ('EXPIRED_REQUIRED_DOCUMENTS', 'LEGAL', 'block', true, true, true, true, true, 'Replace the expired required documents.'),
+  ('INSURANCE_NOT_HIRE_AND_REWARD', 'LEGAL', 'block', true, true, true, true, true, 'Provide insurance with confirmed Hire and Reward cover.'),
+  ('INSURANCE_COVER_UNVERIFIED', 'ADMIN_REVIEW', 'review', true, true, true, true, false, 'Confirm Hire and Reward cover.'),
+  ('VEHICLE_MODEL_MISMATCH', 'COMMERCIAL', 'block', true, true, true, true, true, 'Assign a vehicle that matches the booking model.'),
+  ('VEHICLE_CATEGORY_MISMATCH', 'COMMERCIAL', 'block', true, true, true, true, true, 'Assign a vehicle that matches the booking category.'),
+  ('identity_unsatisfied', 'LEGAL', 'block', true, true, true, true, true, 'Approve a UK photocard driving licence or a separate identity document.'),
+  ('profile_incomplete', 'INTERNAL', 'review', false, false, false, true, true, 'Complete the driver profile.'),
+  ('profile_photo_unapproved', 'COMMERCIAL', 'review', true, true, true, true, true, 'Approve the profile photograph.'),
+  ('assessment_incomplete', 'INTERNAL', 'review', false, false, false, false, true, 'Complete the professional assessment without treating it as job eligibility.'),
+  ('mot_certificate_missing', 'LEGAL', 'block', true, true, true, true, true, 'Upload an approved MOT certificate.'),
+  ('mot_result_unknown', 'ADMIN_REVIEW', 'review', true, true, true, true, false, 'Confirm the MOT result as PASS.'),
+  ('mot_needs_date_check', 'ADMIN_REVIEW', 'review', true, true, true, true, false, 'Confirm the first registration date.'),
+  ('mot_needs_rule_review', 'ADMIN_REVIEW', 'review', true, true, true, true, false, 'Confirm the current PHV grant date.'),
+  ('mot_overdue', 'LEGAL', 'block', true, true, true, true, true, 'Complete the overdue MOT.'),
+  ('mot_failed', 'LEGAL', 'block', true, true, true, true, true, 'Replace the failed MOT with a confirmed pass.'),
+  ('vehicle_year_policy', 'COMMERCIAL', 'block', true, true, true, true, true, 'Use a vehicle inside the approved 2023–2027 age policy.'),
+  ('authority_mismatch', 'LEGAL', 'block', true, true, true, true, true, 'Align driver and vehicle licensing authorities.'),
+  ('authority_needs_check', 'ADMIN_REVIEW', 'review', true, true, true, true, false, 'Verify the licensing authority evidence.'),
+  ('insurance_hire_and_reward_unconfirmed', 'ADMIN_REVIEW', 'review', true, true, true, true, false, 'Confirm Hire and Reward cover.'),
+  ('no_vehicle', 'LEGAL', 'block', true, true, true, true, true, 'Assign an active vehicle.'),
+  ('mot_slot_irrelevant', 'INFORMATIONAL', 'info', false, false, false, false, false, 'Keep the unused MOT-slot file in the audit trail.'),
+  ('driving_licence_missing', 'LEGAL', 'block', true, true, true, true, true, 'Upload an approved driving licence.'),
+  ('driving_licence_expired', 'LEGAL', 'block', true, true, true, true, true, 'Replace the expired driving licence.'),
+  ('driving_licence_wrong_document', 'LEGAL', 'block', true, true, true, true, true, 'Upload the correct driving licence.'),
+  ('driving_licence_not_approved', 'ADMIN_REVIEW', 'review', true, true, true, true, false, 'Review the driving licence.'),
+  ('driving_licence_not_currently_compliant', 'LEGAL', 'block', true, true, true, true, true, 'Replace or approve a current driving licence.'),
+  ('driving_licence_pending', 'ADMIN_REVIEW', 'review', true, true, true, true, false, 'Review the pending driving licence.'),
+  ('pco_licence_missing', 'LEGAL', 'block', true, true, true, true, true, 'Upload an approved PCO licence.'),
+  ('pco_licence_expired', 'LEGAL', 'block', true, true, true, true, true, 'Replace the expired PCO licence.'),
+  ('pco_licence_wrong_document', 'LEGAL', 'block', true, true, true, true, true, 'Upload the correct PCO licence.'),
+  ('pco_licence_not_approved', 'ADMIN_REVIEW', 'review', true, true, true, true, false, 'Review the PCO licence.'),
+  ('pco_licence_not_currently_compliant', 'LEGAL', 'block', true, true, true, true, true, 'Replace or approve a current PCO licence.'),
+  ('pco_licence_pending', 'ADMIN_REVIEW', 'review', true, true, true, true, false, 'Review the pending PCO licence.'),
+  ('phv_licence_missing', 'LEGAL', 'block', true, true, true, true, true, 'Upload an approved vehicle PHV licence.'),
+  ('phv_licence_expired', 'LEGAL', 'block', true, true, true, true, true, 'Replace the expired vehicle PHV licence.'),
+  ('phv_licence_wrong_document', 'LEGAL', 'block', true, true, true, true, true, 'Upload the correct vehicle PHV licence.'),
+  ('phv_licence_not_approved', 'ADMIN_REVIEW', 'review', true, true, true, true, false, 'Review the vehicle PHV licence.'),
+  ('phv_licence_not_currently_compliant', 'LEGAL', 'block', true, true, true, true, true, 'Replace or approve a current vehicle PHV licence.'),
+  ('phv_licence_pending', 'ADMIN_REVIEW', 'review', true, true, true, true, false, 'Review the pending vehicle PHV licence.'),
+  ('insurance_certificate_missing', 'LEGAL', 'block', true, true, true, true, true, 'Upload an approved insurance certificate.'),
+  ('insurance_certificate_expired', 'LEGAL', 'block', true, true, true, true, true, 'Replace the expired insurance certificate.'),
+  ('insurance_certificate_wrong_document', 'LEGAL', 'block', true, true, true, true, true, 'Upload the correct insurance certificate.'),
+  ('insurance_certificate_not_approved', 'ADMIN_REVIEW', 'review', true, true, true, true, false, 'Review the insurance certificate.'),
+  ('insurance_certificate_not_currently_compliant', 'LEGAL', 'block', true, true, true, true, true, 'Replace or approve a current insurance certificate.'),
+  ('insurance_certificate_pending', 'ADMIN_REVIEW', 'review', true, true, true, true, false, 'Review the pending insurance certificate.'),
+  ('mot_certificate_expired', 'LEGAL', 'block', true, true, true, true, true, 'Replace the expired MOT certificate.'),
+  ('mot_certificate_wrong_document', 'LEGAL', 'block', true, true, true, true, true, 'Upload the correct MOT certificate.'),
+  ('mot_certificate_not_approved', 'ADMIN_REVIEW', 'review', true, true, true, true, false, 'Review the MOT certificate.'),
+  ('mot_certificate_not_currently_compliant', 'LEGAL', 'block', true, true, true, true, true, 'Replace or approve a current MOT certificate.'),
+  ('mot_certificate_pending', 'ADMIN_REVIEW', 'review', true, true, true, true, false, 'Review the pending MOT certificate.'),
+  ('v5c_logbook_missing', 'LEGAL', 'block', true, true, true, true, true, 'Upload an approved V5C logbook.'),
+  ('v5c_logbook_wrong_document', 'LEGAL', 'block', true, true, true, true, true, 'Upload the correct V5C logbook.'),
+  ('v5c_logbook_not_approved', 'ADMIN_REVIEW', 'review', true, true, true, true, false, 'Review the V5C logbook.'),
+  ('v5c_logbook_not_currently_compliant', 'LEGAL', 'block', true, true, true, true, true, 'Replace or approve a current V5C logbook.'),
+  ('v5c_logbook_pending', 'ADMIN_REVIEW', 'review', true, true, true, true, false, 'Review the pending V5C logbook.'),
+  ('proof_of_address_missing', 'INTERNAL', 'review', false, false, false, true, true, 'Upload the proof of address.'),
+  ('proof_of_address_not_currently_compliant', 'INTERNAL', 'review', false, false, false, true, true, 'Approve a current proof of address.'),
+  ('bank_statement_missing', 'INTERNAL', 'review', false, false, false, true, true, 'Upload the bank statement.'),
+  ('bank_statement_not_currently_compliant', 'INTERNAL', 'review', false, false, false, true, true, 'Approve a current bank statement.'),
+  ('vehicle_photo_exterior_front_missing', 'COMMERCIAL', 'review', true, true, true, true, true, 'Upload the mandatory vehicle photograph.'),
+  ('vehicle_photo_exterior_front_unapproved', 'COMMERCIAL', 'review', true, true, true, true, true, 'Approve the mandatory vehicle photograph.'),
+  ('vehicle_photo_exterior_rear_missing', 'COMMERCIAL', 'review', true, true, true, true, true, 'Upload the mandatory vehicle photograph.'),
+  ('vehicle_photo_exterior_rear_unapproved', 'COMMERCIAL', 'review', true, true, true, true, true, 'Approve the mandatory vehicle photograph.'),
+  ('vehicle_photo_interior_front_missing', 'COMMERCIAL', 'review', true, true, true, true, true, 'Upload the mandatory vehicle photograph.'),
+  ('vehicle_photo_interior_front_unapproved', 'COMMERCIAL', 'review', true, true, true, true, true, 'Approve the mandatory vehicle photograph.'),
+  ('vehicle_photo_interior_rear_missing', 'COMMERCIAL', 'review', true, true, true, true, true, 'Upload the mandatory vehicle photograph.'),
+  ('vehicle_photo_interior_rear_unapproved', 'COMMERCIAL', 'review', true, true, true, true, true, 'Approve the mandatory vehicle photograph.'),
+  ('official_licence_verification_outstanding', 'INFORMATIONAL', 'info', false, false, false, false, false, 'Complete the official driving licence verification.'),
+  ('OFFICIAL_LICENCE_VERIFICATION_OUTSTANDING', 'INFORMATIONAL', 'info', false, false, false, false, false, 'Complete the official driving licence verification.'),
+  ('classification_needs_review', 'ADMIN_REVIEW', 'review', true, true, true, true, false, 'Review the document classification against the uploaded file.'),
+  ('CLASSIFICATION_NEEDS_REVIEW', 'ADMIN_REVIEW', 'review', true, true, true, true, false, 'Review the document classification against the uploaded file.'),
+  ('administrator_review_required', 'ADMIN_REVIEW', 'review', true, true, true, true, false, 'Complete the outstanding administrator review.'),
+  ('ADMINISTRATOR_REVIEW_REQUIRED', 'ADMIN_REVIEW', 'review', true, true, true, true, false, 'Complete the outstanding administrator review.')
+ON CONFLICT (code) DO UPDATE SET
+  category = EXCLUDED.category,
+  severity = EXCLUDED.severity,
+  blocks_ready = EXCLUDED.blocks_ready,
+  blocks_acceptance = EXCLUDED.blocks_acceptance,
+  blocks_pickup = EXCLUDED.blocks_pickup,
+  requires_admin_action = EXCLUDED.requires_admin_action,
+  requires_driver_action = EXCLUDED.requires_driver_action,
+  recommended_action = EXCLUDED.recommended_action;
+
+CREATE OR REPLACE FUNCTION public.job_eligibility_classify_reason(p_code text)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+AS $$
+DECLARE
+  raw text := btrim(coalesce(p_code, ''));
+  mapped public.job_eligibility_reason_catalog%ROWTYPE;
+BEGIN
+  IF raw = '' THEN
+    RETURN jsonb_build_object(
+      'code', 'UNKNOWN',
+      'category', 'ADMIN_REVIEW',
+      'severity', 'review',
+      'blocks_ready', true,
+      'blocks_acceptance', true,
+      'blocks_pickup', true,
+      'requires_admin_action', true,
+      'requires_driver_action', false,
+      'recommended_action', 'Send the unknown reason for administrator review. Do not invent a classification.'
+    );
+  END IF;
+
+  SELECT * INTO mapped
+  FROM public.job_eligibility_reason_catalog
+  WHERE code = raw;
+  IF NOT FOUND THEN
+    SELECT * INTO mapped
+    FROM public.job_eligibility_reason_catalog
+    WHERE lower(code) = lower(raw)
+    ORDER BY code
+    LIMIT 1;
+  END IF;
+  IF FOUND THEN
+    RETURN jsonb_build_object(
+      'code', raw,
+      'category', mapped.category,
+      'severity', mapped.severity,
+      'blocks_ready', mapped.blocks_ready,
+      'blocks_acceptance', mapped.blocks_acceptance,
+      'blocks_pickup', mapped.blocks_pickup,
+      'requires_admin_action', mapped.requires_admin_action,
+      'requires_driver_action', mapped.requires_driver_action,
+      'recommended_action', mapped.recommended_action
+    );
+  END IF;
+
+  RETURN jsonb_build_object(
+    'code', raw,
+    'category', 'ADMIN_REVIEW',
+    'severity', 'review',
+    'blocks_ready', true,
+    'blocks_acceptance', true,
+    'blocks_pickup', true,
+    'requires_admin_action', true,
+    'requires_driver_action', false,
+    'recommended_action', 'Send the unknown reason for administrator review. Do not invent a classification.'
+  );
+END;
+$$;
+
+
+CREATE OR REPLACE FUNCTION public.booking_leg_status_transition_allowed(p_from text, p_to text)
+RETURNS boolean
+LANGUAGE sql
+IMMUTABLE
+AS $$
+  SELECT CASE
+    WHEN upper(coalesce(p_from, '')) = upper(coalesce(p_to, '')) AND upper(coalesce(p_from, '')) <> '' THEN true
+    WHEN upper(coalesce(p_from, '')) IN ('COMPLETED', 'CANCELLED') THEN false
+    WHEN upper(p_from) IN ('ASSIGNED', 'ACCEPTED') AND upper(p_to) IN ('EN_ROUTE', 'STARTED') THEN true
+    WHEN upper(p_from) IN ('EN_ROUTE', 'STARTED') AND upper(p_to) = 'ARRIVED' THEN true
+    WHEN upper(p_from) = 'ARRIVED' AND upper(p_to) = 'ONBOARD' THEN true
+    WHEN upper(p_from) = 'ONBOARD' AND upper(p_to) IN ('IN_PROGRESS', 'COMPLETED') THEN true
+    WHEN upper(p_from) = 'IN_PROGRESS' AND upper(p_to) = 'COMPLETED' THEN true
+    ELSE false
+  END;
+$$;
 
 
 CREATE TABLE IF NOT EXISTS public.job_eligibility_incidents (
@@ -623,41 +859,62 @@ CREATE TABLE IF NOT EXISTS public.job_eligibility_incidents (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
+ALTER TABLE public.job_eligibility_incidents ADD COLUMN IF NOT EXISTS organization_id uuid;
+ALTER TABLE public.job_eligibility_incidents ADD COLUMN IF NOT EXISTS severity text;
+ALTER TABLE public.job_eligibility_incidents ADD COLUMN IF NOT EXISTS incident_reason text;
+ALTER TABLE public.job_eligibility_incidents ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'open';
+ALTER TABLE public.job_eligibility_incidents ADD COLUMN IF NOT EXISTS escalated boolean NOT NULL DEFAULT true;
+ALTER TABLE public.job_eligibility_incidents ADD COLUMN IF NOT EXISTS resolved_by uuid;
+ALTER TABLE public.job_eligibility_incidents ADD COLUMN IF NOT EXISTS resolved_by_name text;
+ALTER TABLE public.job_eligibility_incidents ADD COLUMN IF NOT EXISTS resolved_at timestamptz;
+ALTER TABLE public.job_eligibility_incidents ADD COLUMN IF NOT EXISTS current_booking_status text;
+
+CREATE UNIQUE INDEX IF NOT EXISTS job_eligibility_incidents_open_retry_uidx
+  ON public.job_eligibility_incidents (booking_leg_id, (coalesce(attempted_status, '')), trip_phase)
+  WHERE resolved_at IS NULL;
+
 ALTER TABLE public.job_eligibility_incidents ENABLE ROW LEVEL SECURITY;
 
 REVOKE ALL ON TABLE public.job_eligibility_incidents FROM PUBLIC, anon, authenticated;
-GRANT SELECT, INSERT ON TABLE public.job_eligibility_incidents TO service_role;
+GRANT SELECT, INSERT, UPDATE ON TABLE public.job_eligibility_incidents TO service_role;
+REVOKE ALL ON TABLE public.job_eligibility_reason_catalog FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON TABLE public.job_eligibility_reason_catalog TO service_role;
 
 CREATE OR REPLACE FUNCTION public.job_eligibility_has_legal_blocker(p_eligibility jsonb)
 RETURNS boolean
 LANGUAGE sql
-IMMUTABLE
+STABLE
 AS $$
   SELECT EXISTS (
     SELECT 1
     FROM jsonb_array_elements(coalesce(p_eligibility -> 'reasons', '[]'::jsonb)) reason
-    WHERE coalesce(reason ->> 'severity', '') IS DISTINCT FROM 'info'
-      AND upper(coalesce(reason ->> 'code', '')) NOT LIKE '%PHOTO%'
-      AND upper(coalesce(reason ->> 'code', '')) NOT LIKE '%ASSESSMENT%'
-      AND lower(coalesce(reason ->> 'message', '')) NOT LIKE '%photograph%'
-      AND lower(coalesce(reason ->> 'message', '')) NOT LIKE '%profile photo%'
-      AND lower(coalesce(reason ->> 'message', '')) NOT LIKE '%assessment%'
-      AND lower(coalesce(reason ->> 'message', '')) NOT LIKE '%official driving licence%'
-      AND lower(coalesce(reason ->> 'message', '')) NOT LIKE '%currently not required%'
+    WHERE public.job_eligibility_classify_reason(reason ->> 'code') ->> 'category' = 'LEGAL'
+      AND coalesce((public.job_eligibility_classify_reason(reason ->> 'code') ->> 'blocks_pickup')::boolean, true)
   );
 $$;
 
 CREATE OR REPLACE FUNCTION public.job_eligibility_has_commercial_blocker(p_eligibility jsonb)
 RETURNS boolean
 LANGUAGE sql
-IMMUTABLE
+STABLE
 AS $$
   SELECT EXISTS (
     SELECT 1
     FROM jsonb_array_elements(coalesce(p_eligibility -> 'reasons', '[]'::jsonb)) reason
-    WHERE upper(coalesce(reason ->> 'code', '')) LIKE '%PHOTO%'
-       OR lower(coalesce(reason ->> 'message', '')) LIKE '%photograph%'
-       OR lower(coalesce(reason ->> 'message', '')) LIKE '%profile photo%'
+    WHERE public.job_eligibility_classify_reason(reason ->> 'code') ->> 'category' = 'COMMERCIAL'
+      AND coalesce((public.job_eligibility_classify_reason(reason ->> 'code') ->> 'blocks_ready')::boolean, true)
+  );
+$$;
+
+CREATE OR REPLACE FUNCTION public.job_eligibility_has_pickup_blocker(p_eligibility jsonb)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+AS $$
+  SELECT EXISTS (
+    SELECT 1
+    FROM jsonb_array_elements(coalesce(p_eligibility -> 'reasons', '[]'::jsonb)) reason
+    WHERE coalesce((public.job_eligibility_classify_reason(reason ->> 'code') ->> 'blocks_pickup')::boolean, true)
   );
 $$;
 
@@ -674,10 +931,36 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path TO 'public'
 AS $function$
+DECLARE
+  existing_id uuid;
+  org_id uuid;
+  booking_status text;
+  first_reason text;
+  classified jsonb;
 BEGIN
+  SELECT i.id INTO existing_id
+  FROM public.job_eligibility_incidents i
+  WHERE i.booking_leg_id = p_leg_id
+    AND coalesce(i.attempted_status, '') = coalesce(p_status, '')
+    AND i.trip_phase = p_phase
+    AND i.resolved_at IS NULL
+  LIMIT 1;
+  IF existing_id IS NOT NULL THEN
+    RETURN;
+  END IF;
+
+  SELECT bl.organization_id, bl.status::text
+    INTO org_id, booking_status
+  FROM public.booking_legs bl
+  WHERE bl.id = p_leg_id;
+
+  first_reason := coalesce(p_eligibility -> 'reasons' -> 0 ->> 'code', 'UNKNOWN');
+  classified := public.job_eligibility_classify_reason(first_reason);
+
   INSERT INTO public.job_eligibility_incidents (
     booking_leg_id, driver_id, vehicle_id, attempted_status, trip_phase,
-    legal_blocker, commercial_blocker, reasons, resolution
+    legal_blocker, commercial_blocker, reasons, resolution,
+    organization_id, severity, incident_reason, status, escalated, current_booking_status
   ) VALUES (
     p_leg_id,
     p_driver_id,
@@ -692,8 +975,14 @@ BEGIN
         THEN 'Dispatch escalation required. Continuation is not automatically authorised.'
       WHEN public.job_eligibility_has_legal_blocker(p_eligibility)
         THEN 'Trip start blocked pending legal remediation or reassignment.'
-      ELSE 'Commercial or administrative follow-up required.'
-    END
+      ELSE 'Commercial, operational or administrative follow-up required.'
+    END,
+    org_id,
+    classified ->> 'severity',
+    first_reason,
+    'open',
+    true,
+    booking_status
   );
 
   INSERT INTO public.audit_logs (action, entity_type, entity_id, new_value)
@@ -709,6 +998,9 @@ BEGIN
       'eligibility', p_eligibility
     )
   );
+EXCEPTION
+  WHEN unique_violation THEN
+    RETURN;
 END;
 $function$;
 
@@ -771,6 +1063,11 @@ BEGIN
       'error', 'Job not available for acceptance'
     );
   END IF;
+
+  PERFORM 1
+  FROM booking_legs
+  WHERE id = p_leg_id
+  FOR UPDATE;
 
   IF NOT EXISTS (
     SELECT 1 FROM booking_legs
@@ -875,9 +1172,10 @@ BEGIN
     INTO v_already_assigned
     FROM booking_legs
     WHERE id = p_booking_leg_id
+      AND status = 'PENDING'::leg_status
     FOR UPDATE;
 
-    IF v_already_assigned IS NOT NULL THEN
+    IF NOT FOUND OR v_already_assigned IS NOT NULL THEN
         RETURN FALSE;
     END IF;
 
@@ -897,7 +1195,8 @@ BEGIN
         status = 'ACCEPTED',
         assigned_at = NOW()
     WHERE id = p_booking_leg_id
-      AND assigned_driver_id IS NULL;
+      AND assigned_driver_id IS NULL
+      AND status = 'PENDING'::leg_status;
 
     IF NOT FOUND THEN
         RETURN FALSE;
@@ -913,6 +1212,7 @@ BEGIN
     RETURN TRUE;
 END;
 $function$;
+
 
 CREATE OR REPLACE FUNCTION public.driver_update_job_status(p_leg_id uuid, p_status text)
  RETURNS jsonb
@@ -941,7 +1241,7 @@ BEGIN
     );
   END IF;
 
-  IF NOT (p_status = ANY(valid_statuses)) THEN
+  IF NOT (upper(p_status) = ANY(valid_statuses)) THEN
     RETURN jsonb_build_object(
       'success', false,
       'error', 'Invalid status: ' || p_status
@@ -952,12 +1252,43 @@ BEGIN
     INTO vehicle_id, current_status
   FROM booking_legs
   WHERE id = p_leg_id
-    AND assigned_driver_id = driver_id;
+    AND assigned_driver_id = driver_id
+    AND deleted_at IS NULL
+  FOR UPDATE;
 
   IF NOT FOUND THEN
     RETURN jsonb_build_object(
       'success', false,
       'error', 'Job not assigned to this driver'
+    );
+  END IF;
+
+  IF upper(current_status) = upper(p_status) THEN
+    SELECT jsonb_build_object(
+      'job_id', id,
+      'status', status,
+      'updated_at', updated_at
+    ) INTO job_data
+    FROM booking_legs
+    WHERE id = p_leg_id;
+    RETURN jsonb_build_object(
+      'success', true,
+      'idempotent', true,
+      'data', job_data
+    );
+  END IF;
+
+  IF current_status IN ('COMPLETED', 'CANCELLED') THEN
+    RETURN jsonb_build_object(
+      'success', false,
+      'error', 'Status ' || current_status || ' is terminal and cannot change.'
+    );
+  END IF;
+
+  IF NOT public.booking_leg_status_transition_allowed(current_status, p_status) THEN
+    RETURN jsonb_build_object(
+      'success', false,
+      'error', 'Transition from ' || current_status || ' to ' || p_status || ' is not allowed.'
     );
   END IF;
 
@@ -969,18 +1300,9 @@ BEGIN
         p_leg_id, driver_id, vehicle_id, p_status, 'passenger_onboard', eligibility
       );
     END IF;
-  ELSIF p_status IN ('EN_ROUTE', 'STARTED', 'ARRIVED', 'ONBOARD') THEN
-    IF public.job_eligibility_has_legal_blocker(eligibility) THEN
-      PERFORM public.record_job_eligibility_incident(
-        p_leg_id, driver_id, vehicle_id, p_status, 'pre_pickup', eligibility
-      );
-      RETURN jsonb_build_object(
-        'success', false,
-        'error', coalesce(eligibility -> 'reasons' -> 0 ->> 'message', 'A legal blocker prevents starting this trip'),
-        'escalate_dispatch', true
-      );
-    END IF;
-    IF coalesce((eligibility ->> 'ok')::boolean, false) IS NOT TRUE THEN
+  ELSIF upper(p_status) IN ('EN_ROUTE', 'STARTED', 'ARRIVED', 'ONBOARD') THEN
+    IF public.job_eligibility_has_pickup_blocker(eligibility)
+       OR coalesce((eligibility ->> 'ok')::boolean, false) IS NOT TRUE THEN
       PERFORM public.record_job_eligibility_incident(
         p_leg_id, driver_id, vehicle_id, p_status, 'pre_pickup', eligibility
       );
@@ -990,7 +1312,7 @@ BEGIN
         'escalate_dispatch', true
       );
     END IF;
-  ELSIF p_status = 'COMPLETED' AND coalesce((eligibility ->> 'ok')::boolean, false) IS NOT TRUE THEN
+  ELSIF upper(p_status) = 'COMPLETED' AND coalesce((eligibility ->> 'ok')::boolean, false) IS NOT TRUE THEN
     PERFORM public.record_job_eligibility_incident(
       p_leg_id, driver_id, vehicle_id, p_status, 'completed', eligibility
     );
@@ -998,29 +1320,51 @@ BEGIN
 
   UPDATE booking_legs
   SET
-    status = p_status::leg_status,
+    status = upper(p_status)::leg_status,
     updated_at = NOW(),
     started_at = CASE
-      WHEN p_status IN ('EN_ROUTE', 'STARTED') AND started_at IS NULL THEN NOW()
+      WHEN upper(p_status) IN ('EN_ROUTE', 'STARTED') AND started_at IS NULL THEN NOW()
       ELSE started_at
     END,
     arrived_at_pickup = CASE
-      WHEN p_status = 'ARRIVED' AND arrived_at_pickup IS NULL THEN NOW()
+      WHEN upper(p_status) = 'ARRIVED' AND arrived_at_pickup IS NULL THEN NOW()
       ELSE arrived_at_pickup
     END,
     waiting_started_at = CASE
-      WHEN p_status = 'ARRIVED' AND waiting_started_at IS NULL THEN NOW()
+      WHEN upper(p_status) = 'ARRIVED' AND waiting_started_at IS NULL THEN NOW()
       ELSE waiting_started_at
     END,
     passenger_onboard_at = CASE
-      WHEN p_status IN ('ONBOARD', 'IN_PROGRESS') AND passenger_onboard_at IS NULL THEN NOW()
+      WHEN upper(p_status) IN ('ONBOARD', 'IN_PROGRESS') AND passenger_onboard_at IS NULL THEN NOW()
       ELSE passenger_onboard_at
     END,
     completed_at = CASE
-      WHEN p_status = 'COMPLETED' AND completed_at IS NULL THEN NOW()
+      WHEN upper(p_status) = 'COMPLETED' AND completed_at IS NULL THEN NOW()
       ELSE completed_at
     END
-  WHERE id = p_leg_id;
+  WHERE id = p_leg_id
+    AND assigned_driver_id = driver_id
+    AND status::text = current_status;
+
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object(
+      'success', false,
+      'error', 'Booking status changed concurrently. Retry the request.'
+    );
+  END IF;
+
+  INSERT INTO public.audit_logs (action, entity_type, entity_id, new_value)
+  VALUES (
+    CASE WHEN upper(p_status) = 'COMPLETED' THEN 'booking_completed' ELSE 'booking_status_updated' END,
+    'booking_leg',
+    p_leg_id::text,
+    jsonb_build_object(
+      'driver_id', driver_id,
+      'vehicle_id', vehicle_id,
+      'from_status', current_status,
+      'to_status', upper(p_status)
+    )
+  );
 
   SELECT jsonb_build_object(
     'job_id', id,
@@ -1037,19 +1381,26 @@ BEGIN
 END;
 $function$;
 
+
 REVOKE ALL ON FUNCTION public.driver_accept_job(uuid, uuid) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.driver_accept_job(uuid, uuid, uuid) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.driver_update_job_status(uuid, text) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.driver_job_eligibility(uuid, uuid, uuid) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.job_eligibility_classify_reason(text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.booking_leg_status_transition_allowed(text, text) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.job_eligibility_has_legal_blocker(jsonb) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.job_eligibility_has_commercial_blocker(jsonb) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.job_eligibility_has_pickup_blocker(jsonb) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.record_job_eligibility_incident(uuid, uuid, uuid, text, text, jsonb) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.driver_accept_job(uuid, uuid) TO authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.driver_accept_job(uuid, uuid, uuid) TO authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.driver_update_job_status(uuid, text) TO authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.driver_job_eligibility(uuid, uuid, uuid) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.job_eligibility_classify_reason(text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.booking_leg_status_transition_allowed(text, text) TO authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.job_eligibility_has_legal_blocker(jsonb) TO service_role;
 GRANT EXECUTE ON FUNCTION public.job_eligibility_has_commercial_blocker(jsonb) TO service_role;
+GRANT EXECUTE ON FUNCTION public.job_eligibility_has_pickup_blocker(jsonb) TO service_role;
 GRANT EXECUTE ON FUNCTION public.record_job_eligibility_incident(uuid, uuid, uuid, text, text, jsonb) TO service_role;
 
 NOTIFY pgrst, 'reload schema';

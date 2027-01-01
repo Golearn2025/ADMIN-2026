@@ -308,7 +308,42 @@ test("RC SQL is local only and includes rollback", () => {
   assert.match(sql, /commercial_standards_ready/);
   assert.match(sql, /v_scheduled_at/);
   assert.doesNotMatch(sql, /&& tstzrange\(scheduled_at, scheduled_at/);
+  assert.match(sql, /booking_leg_status_transition_allowed/);
+  assert.match(sql, /FOR UPDATE/);
+  assert.match(sql, /PERFORM 1\s+FROM booking_legs\s+WHERE id = p_leg_id\s+FOR UPDATE;/);
+  assert.match(sql, /ARRIVED' AND upper\(p_to\) = 'ONBOARD'/);
+  assert.doesNotMatch(sql, /LIKE '%photo%'/);
   assert.match(rollback, /CREATE OR REPLACE FUNCTION public.driver_job_eligibility/);
+  assert.match(rollback, /v_scheduled_at/);
+  assert.doesNotMatch(rollback, /&& tstzrange\(scheduled_at, scheduled_at/);
   assert.doesNotMatch(rollback, /DROP TABLE IF EXISTS public\.job_eligibility_incidents/);
+  assert.doesNotMatch(rollback, /TO PUBLIC, anon/);
+  assert.doesNotMatch(rollback, /ELSIF p_driver_id IS NOT NULL THEN/);
+  assert.match(rollback, /Authenticated driver identity is required/);
   assert.match(rollback, /Operational incident history is preserved/);
+  assert.match(rollback, /Driver eligibility can only be read for the authenticated driver/);
+  assert.match(rollback, /booking_leg_status_transition_allowed/);
+  assert.match(rollback, /PERFORM 1\s+FROM booking_legs\s+WHERE id = p_leg_id\s+FOR UPDATE;/);
 });
+
+test("vehicle year outside policy stays legally compliant and commercially blocked", () => {
+  const input = readyInput();
+  input.vehicles[0].year = 2022;
+  const evaluated = evaluateOperationalCompliance(input);
+  assert.equal(evaluated.currentlyCompliant, true);
+  assert.equal(evaluated.reasons.some((reason) => reason.code === "vehicle_year_policy"), true);
+  const decision = decideUnifiedEligibility({
+    accountStatus: "approved",
+    isActive: true,
+    isApproved: true,
+    currentlyCompliant: evaluated.currentlyCompliant,
+    activationReady: evaluated.eligibleForActivation,
+    pendingReview: false,
+    restrictionReasons: evaluated.reasons.map((reason) => reason.message),
+    photographsReady: true,
+    commercialStandardsReady: false,
+  });
+  assert.equal(decision.complianceStatus, "Compliant");
+  assert.equal(decision.jobEligibility, "Restricted");
+});
+
