@@ -45,7 +45,9 @@ insert into public.drivers (id, organization_id) values
   ('77777777-7777-4777-8777-777777777777', '11111111-1111-4111-8111-111111111111'),
   ('88888888-8888-4888-8888-888888888881', '11111111-1111-4111-8111-111111111111'),
   ('88888888-8888-4888-8888-888888888882', '11111111-1111-4111-8111-111111111111'),
-  ('88888888-8888-4888-8888-888888888883', '11111111-1111-4111-8111-111111111111');
+  ('88888888-8888-4888-8888-888888888883', '11111111-1111-4111-8111-111111111111'),
+  ('88888888-8888-4888-8888-888888888884', '11111111-1111-4111-8111-111111111111'),
+  ('88888888-8888-4888-8888-888888888885', '11111111-1111-4111-8111-111111111111');
 
 -- 1. Valid Academy record creation
 insert into public.academy_media (id, organization_id, storage_key, kind, alt) values
@@ -738,6 +740,104 @@ select pg_temp.expect_ok(
   '13 recertification uses a new driver cycle and keeps learner history'
 );
 
+-- Direct linked_driver_id writes must follow the same conversion rules.
+insert into public.academy_learners (id, organization_id, display_name, status) values
+  ('ffffffff-ffff-4fff-8fff-fffffffffff4', '11111111-1111-4111-8111-111111111111', 'Bypass learner', 'active'),
+  ('ffffffff-ffff-4fff-8fff-fffffffffff5', '11111111-1111-4111-8111-111111111111', 'Direct link learner', 'active');
+
+insert into public.academy_enrolments (
+  id, organization_id, course_id, course_version_id, learner_id, cycle_number, status
+) values (
+  '99999999-9999-4999-8999-999999999971',
+  '11111111-1111-4111-8111-111111111111',
+  'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1',
+  'cccccccc-cccc-4ccc-8ccc-ccccccccccc1',
+  'ffffffff-ffff-4fff-8fff-fffffffffff4',
+  1, 'active'
+);
+
+select pg_temp.expect_fail(
+  $sql$
+    update public.academy_learners
+    set linked_driver_id = '33333333-3333-4333-8333-333333333333',
+        updated_at = now()
+    where id = 'ffffffff-ffff-4fff-8fff-fffffffffff4'
+  $sql$,
+  'direct linked_driver_id update cannot bypass conversion conflicts'
+);
+
+select pg_temp.expect_fail(
+  $sql$
+    insert into public.academy_learners (
+      id, organization_id, linked_driver_id, display_name, status
+    ) values (
+      'ffffffff-ffff-4fff-8fff-fffffffffff6',
+      '11111111-1111-4111-8111-111111111111',
+      '44444444-4444-4444-8444-444444444444',
+      'Cross org insert link',
+      'active'
+    )
+  $sql$,
+  'direct linked_driver_id insert cannot bypass organisation checks'
+);
+
+select pg_temp.expect_ok(
+  $sql$
+    update public.academy_learners
+    set linked_driver_id = '88888888-8888-4888-8888-888888888884',
+        updated_at = now()
+    where id = 'ffffffff-ffff-4fff-8fff-fffffffffff5'
+  $sql$,
+  'direct linked_driver_id update uses conversion integrity rules'
+);
+
+do $$
+declare
+  audit_count integer;
+begin
+  select count(*) into audit_count
+  from public.academy_audit
+  where action = 'learner.linked_to_driver'
+    and object_id = 'ffffffff-ffff-4fff-8fff-fffffffffff5';
+  if audit_count <> 1 then
+    raise exception 'FAIL direct conversion audit count=%', audit_count;
+  end if;
+  raise info 'PASS direct conversion wrote one audit event';
+end
+$$;
+
+select pg_temp.expect_fail(
+  $sql$
+    insert into public.academy_enrolments (
+      organization_id, course_id, course_version_id, learner_id, cycle_number, status, completed_at
+    ) values (
+      '11111111-1111-4111-8111-111111111111',
+      'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1',
+      'cccccccc-cccc-4ccc-8ccc-ccccccccccc1',
+      'ffffffff-ffff-4fff-8fff-fffffffffff5',
+      2, 'completed', now()
+    )
+  $sql$,
+  'new learner enrolment after conversion is rejected regardless of status'
+);
+
+select public.academy_link_learner_to_driver(
+  '11111111-1111-4111-8111-111111111111',
+  'ffffffff-ffff-4fff-8fff-fffffffffff4',
+  '88888888-8888-4888-8888-888888888885'
+);
+
+select pg_temp.expect_ok(
+  $sql$
+    update public.academy_enrolments
+    set updated_at = now()
+    where id = '99999999-9999-4999-8999-999999999971'
+      and learner_id = 'ffffffff-ffff-4fff-8fff-fffffffffff4'
+      and status = 'active'
+  $sql$,
+  'historical learner enrolment remains usable after conversion'
+);
+
 -- 14. Unauthorized database operations
 select pg_temp.expect_fail(
   $sql$
@@ -778,6 +878,15 @@ select pg_temp.expect_ok(
     )
   $sql$,
   '15 service_role conversion remains idempotent'
+);
+select pg_temp.expect_fail(
+  $sql$
+    update public.academy_learners
+    set linked_driver_id = '33333333-3333-4333-8333-333333333333',
+        updated_at = now()
+    where id = 'ffffffff-ffff-4fff-8fff-fffffffffff3'
+  $sql$,
+  '15 service_role direct linked_driver_id update cannot bypass conversion conflicts'
 );
 select pg_temp.expect_fail('truncate public.academy_audit', '15 service_role truncate');
 select pg_temp.expect_fail(

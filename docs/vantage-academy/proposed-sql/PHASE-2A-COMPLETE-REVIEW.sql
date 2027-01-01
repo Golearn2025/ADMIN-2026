@@ -1,9 +1,9 @@
--- PHASE 2A.2 COMPLETE REVIEW COPY. PROPOSED ONLY. Do not execute against VL NEW.
+-- PHASE 2A FINAL INTEGRITY REVIEW COPY. PROPOSED ONLY. Do not execute against VL NEW.
 -- Not an active migration. Phase 2A is not approved. Phase 2B is not authorised.
 
 -- ========== 001-academy-foundation.sql ==========
 -- PROPOSED ONLY. Do not execute against VL NEW or any live project.
--- Phase 2A.2 integrity foundation. Target after approval: VL NEW (ruskhucrvjvuuzwlboqn)
+-- Phase 2A.3 integrity foundation. Target after approval: VL NEW (ruskhucrvjvuuzwlboqn)
 -- Scope: smallest Academy foundation for catalog, versioning, structured lessons,
 -- optional media, learners, enrolments, progress and essential audit.
 -- Reuses organizations, organization_members and drivers.
@@ -428,6 +428,66 @@ begin
 end;
 $$;
 
+create or replace function public.academy_assert_learner_driver_link(
+  p_organization_id uuid,
+  p_learner_id uuid,
+  p_driver_id uuid
+)
+returns void
+language plpgsql
+set search_path = public, pg_temp
+as $$
+declare
+  driver_org uuid;
+  conflict_course uuid;
+  conflict_cycle integer;
+begin
+  perform public.academy_lock_enrolment_identities(p_learner_id, p_driver_id);
+
+  select organization_id into driver_org
+  from public.drivers
+  where id = p_driver_id;
+  if driver_org is distinct from p_organization_id then
+    raise exception 'Linked Academy driver must belong to the same organisation';
+  end if;
+
+  -- Read enrolments without FOR UPDATE. Enrolment UPDATE already holds the row
+  -- lock before taking advisory locks; row-locking here would invert that order.
+  select learner_enrolment.course_id, learner_enrolment.cycle_number
+    into conflict_course, conflict_cycle
+  from public.academy_enrolments learner_enrolment
+  join public.academy_enrolments driver_enrolment
+    on driver_enrolment.driver_id = p_driver_id
+   and driver_enrolment.course_id = learner_enrolment.course_id
+   and driver_enrolment.cycle_number = learner_enrolment.cycle_number
+  where learner_enrolment.learner_id = p_learner_id
+  limit 1;
+
+  if conflict_course is not null then
+    raise exception
+      'Academy conversion rejected: learner and driver already share course % cycle %. Keep both enrolments and resolve the duplicate cycle before linking.',
+      conflict_course, conflict_cycle;
+  end if;
+
+  select learner_enrolment.course_id
+    into conflict_course
+  from public.academy_enrolments learner_enrolment
+  join public.academy_enrolments driver_enrolment
+    on driver_enrolment.driver_id = p_driver_id
+   and driver_enrolment.course_id = learner_enrolment.course_id
+   and driver_enrolment.status in ('invited', 'active')
+  where learner_enrolment.learner_id = p_learner_id
+    and learner_enrolment.status in ('invited', 'active')
+  limit 1;
+
+  if conflict_course is not null then
+    raise exception
+      'Academy conversion rejected: learner and driver both have an open enrolment for course %. Keep both records and close or finish one path before linking.',
+      conflict_course;
+  end if;
+end;
+$$;
+
 create or replace function public.academy_protect_learner_identity()
 returns trigger
 language plpgsql
@@ -435,6 +495,7 @@ set search_path = public, pg_temp
 as $$
 declare
   driver_org uuid;
+  linking boolean := false;
 begin
   if tg_op = 'DELETE' then
     if exists (select 1 from public.academy_enrolments where learner_id = old.id) then
@@ -456,6 +517,9 @@ begin
        and new.linked_driver_id is distinct from old.linked_driver_id then
       raise exception 'Academy learner conversion cannot be reassigned or cleared';
     end if;
+    linking := old.linked_driver_id is null and new.linked_driver_id is not null;
+  elsif tg_op = 'INSERT' then
+    linking := new.linked_driver_id is not null;
   end if;
 
   if new.linked_driver_id is not null then
@@ -465,6 +529,48 @@ begin
     end if;
   end if;
 
+  -- Direct INSERT or UPDATE of linked_driver_id cannot bypass conversion rules.
+  if linking then
+    perform public.academy_assert_learner_driver_link(
+      new.organization_id,
+      new.id,
+      new.linked_driver_id
+    );
+  end if;
+
+  return new;
+end;
+$$;
+
+create or replace function public.academy_audit_learner_driver_link()
+returns trigger
+language plpgsql
+set search_path = public, pg_temp
+as $$
+begin
+  if tg_op = 'INSERT' and new.linked_driver_id is not null then
+    insert into public.academy_audit (
+      organization_id, action, object_type, object_id, metadata
+    ) values (
+      new.organization_id,
+      'learner.linked_to_driver',
+      'academy_learner',
+      new.id,
+      jsonb_build_object('linked_driver_id', new.linked_driver_id, 'source', 'academy_learners')
+    );
+  elsif tg_op = 'UPDATE'
+        and old.linked_driver_id is null
+        and new.linked_driver_id is not null then
+    insert into public.academy_audit (
+      organization_id, action, object_type, object_id, metadata
+    ) values (
+      new.organization_id,
+      'learner.linked_to_driver',
+      'academy_learner',
+      new.id,
+      jsonb_build_object('linked_driver_id', new.linked_driver_id, 'source', 'academy_learners')
+    );
+  end if;
   return new;
 end;
 $$;
@@ -553,11 +659,9 @@ begin
       raise exception 'Academy learner enrolment must stay inside the learner organisation';
     end if;
 
-    -- Existing invited or active learner enrolments remain usable after conversion.
-    -- Only a new learner enrolment is blocked; historical identity is not rewritten.
-    if tg_op = 'INSERT'
-       and linked_driver is not null
-       and new.status in ('invited', 'active') then
+    -- Existing historical learner enrolments remain usable after conversion.
+    -- Every new learner enrolment is blocked, regardless of the initial status.
+    if tg_op = 'INSERT' and linked_driver is not null then
       raise exception 'A converted Academy learner must enrol through drivers.id';
     end if;
 
@@ -717,60 +821,19 @@ begin
     raise exception 'Academy learner is already linked to a different driver';
   end if;
 
-  perform 1
-  from public.academy_enrolments
-  where learner_id = p_learner_id
-     or driver_id = p_driver_id
-  for update;
-
-  select learner_enrolment.course_id, learner_enrolment.cycle_number
-    into conflict_course, conflict_cycle
-  from public.academy_enrolments learner_enrolment
-  join public.academy_enrolments driver_enrolment
-    on driver_enrolment.driver_id = p_driver_id
-   and driver_enrolment.course_id = learner_enrolment.course_id
-   and driver_enrolment.cycle_number = learner_enrolment.cycle_number
-  where learner_enrolment.learner_id = p_learner_id
-  limit 1;
-
-  if conflict_course is not null then
-    raise exception
-      'Academy conversion rejected: learner and driver already share course % cycle %. Keep both enrolments and resolve the duplicate cycle before linking.',
-      conflict_course, conflict_cycle;
-  end if;
-
-  select learner_enrolment.course_id
-    into conflict_course
-  from public.academy_enrolments learner_enrolment
-  join public.academy_enrolments driver_enrolment
-    on driver_enrolment.driver_id = p_driver_id
-   and driver_enrolment.course_id = learner_enrolment.course_id
-   and driver_enrolment.status in ('invited', 'active')
-  where learner_enrolment.learner_id = p_learner_id
-    and learner_enrolment.status in ('invited', 'active')
-  limit 1;
-
-  if conflict_course is not null then
-    raise exception
-      'Academy conversion rejected: learner and driver both have an open enrolment for course %. Keep both records and close or finish one path before linking.',
-      conflict_course;
-  end if;
+  -- The learner trigger repeats the same conflict checks, locks and audit write.
+  -- Direct table writes therefore cannot bypass conversion integrity.
+  perform public.academy_assert_learner_driver_link(
+    p_organization_id,
+    p_learner_id,
+    p_driver_id
+  );
 
   update public.academy_learners
   set linked_driver_id = p_driver_id,
       updated_at = now()
   where id = p_learner_id
   returning * into learner_row;
-
-  insert into public.academy_audit (
-    organization_id, action, object_type, object_id, metadata
-  ) values (
-    p_organization_id,
-    'learner.linked_to_driver',
-    'academy_learner',
-    p_learner_id,
-    jsonb_build_object('linked_driver_id', p_driver_id)
-  );
 
   return learner_row;
 end;
@@ -827,6 +890,10 @@ create trigger academy_media_historical_immutable
 create trigger academy_learners_identity_protect
   before insert or update or delete on public.academy_learners
   for each row execute function public.academy_protect_learner_identity();
+
+create trigger academy_learners_link_audit
+  after insert or update on public.academy_learners
+  for each row execute function public.academy_audit_learner_driver_link();
 
 create trigger academy_enrolments_identity_consistency
   before insert or update on public.academy_enrolments
@@ -901,6 +968,8 @@ revoke all on function public.academy_protect_course_row() from public, anon, au
 revoke all on function public.academy_prevent_published_mutation() from public, anon, authenticated;
 revoke all on function public.academy_protect_historical_media() from public, anon, authenticated;
 revoke all on function public.academy_protect_learner_identity() from public, anon, authenticated;
+revoke all on function public.academy_assert_learner_driver_link(uuid, uuid, uuid) from public, anon, authenticated;
+revoke all on function public.academy_audit_learner_driver_link() from public, anon, authenticated;
 revoke all on function public.academy_lock_enrolment_identities(uuid, uuid) from public, anon, authenticated;
 revoke all on function public.academy_enforce_identity_consistency() from public, anon, authenticated;
 revoke all on function public.academy_protect_enrolment_history() from public, anon, authenticated;
@@ -914,6 +983,8 @@ grant execute on function public.academy_protect_course_row() to service_role;
 grant execute on function public.academy_prevent_published_mutation() to service_role;
 grant execute on function public.academy_protect_historical_media() to service_role;
 grant execute on function public.academy_protect_learner_identity() to service_role;
+grant execute on function public.academy_assert_learner_driver_link(uuid, uuid, uuid) to service_role;
+grant execute on function public.academy_audit_learner_driver_link() to service_role;
 grant execute on function public.academy_lock_enrolment_identities(uuid, uuid) to service_role;
 grant execute on function public.academy_enforce_identity_consistency() to service_role;
 grant execute on function public.academy_protect_enrolment_history() to service_role;
@@ -1084,6 +1155,7 @@ drop trigger if exists academy_audit_append_only on public.academy_audit;
 drop trigger if exists academy_progress_history_protect on public.academy_lesson_progress;
 drop trigger if exists academy_enrolments_history_protect on public.academy_enrolments;
 drop trigger if exists academy_enrolments_identity_consistency on public.academy_enrolments;
+drop trigger if exists academy_learners_link_audit on public.academy_learners;
 drop trigger if exists academy_learners_identity_protect on public.academy_learners;
 drop trigger if exists academy_media_historical_immutable on public.academy_media;
 drop trigger if exists academy_lessons_immutable on public.academy_lessons;
@@ -1117,7 +1189,9 @@ drop function if exists public.academy_protect_audit();
 drop function if exists public.academy_protect_progress_history();
 drop function if exists public.academy_protect_enrolment_history();
 drop function if exists public.academy_enforce_identity_consistency();
+drop function if exists public.academy_audit_learner_driver_link();
 drop function if exists public.academy_protect_learner_identity();
+drop function if exists public.academy_assert_learner_driver_link(uuid, uuid, uuid);
 drop function if exists public.academy_protect_historical_media();
 drop function if exists public.academy_prevent_published_mutation();
 drop function if exists public.academy_protect_course_row();

@@ -38,6 +38,7 @@ Fișiere partajate deja atinse de Academy față de `origin/main`: `lib/nav.ts`,
 | Review SQL Phase 2A | owner a confirmat `academy_learners`; defectele de izolare, identitate și imutabilitate au fost corectate local |
 | Phase 2A.1 | hardening SQL și validare locală PostgreSQL; Phase 2A rămâne neaprobată |
 | Phase 2A.2 | continuitate learner-șofer, conflicte de conversie și progres pe enrolment închis; Phase 2A rămâne neaprobată |
+| Review integritate final | `linked_driver_id` nu mai poate ocoli conversia; enrolmentul nou folosește `drivers.id` indiferent de status; Phase 2A rămâne neaprobată |
 | Migrare live | neaprobată, neexecutată |
 | Phase 2B | neautorizată |
 

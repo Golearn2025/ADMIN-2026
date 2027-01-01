@@ -26,14 +26,16 @@ Proposed only. Phase 2A is not approved. Phase 2B is not authorised.
 7. Set `linked_driver_id`. Do not update enrolments, progress, versions or media.
 8. Append one audit event `learner.linked_to_driver`.
 
-The unique index `(organization_id, linked_driver_id)` prevents two learners from claiming the same driver. Advisory locks stop conversion and enrolment creation from racing past cross-identity checks.
+The unique index `(organization_id, linked_driver_id)` prevents two learners from claiming the same driver. Advisory locks stop conversion and enrolment writes from racing past cross-identity checks.
+
+A direct `INSERT` or `UPDATE` of `academy_learners.linked_driver_id` is not a bypass. The learner trigger applies the same conflict checks, locks and audit write used by `academy_link_learner_to_driver()`. This includes `service_role`.
 
 ## After conversion
 
 - Historical enrolments keep the original `learner_id`.
 - Existing invited or active learner enrolments stay usable. The person continues and completes that same enrolment.
 - Progress stays on the original enrolment. It is not reset or copied.
-- New invited or active learner enrolments are rejected. New enrolments use `drivers.id`.
+- Every new learner enrolment is rejected, regardless of the initial status. New enrolments use `drivers.id`.
 - A new driver enrolment is rejected while the historical learner path for that course is still open.
 - The same person cannot receive a second enrolment for the same course and `cycle_number`.
 - Recertification inserts a new driver enrolment with a new `cycle_number` after the previous cycle is closed.

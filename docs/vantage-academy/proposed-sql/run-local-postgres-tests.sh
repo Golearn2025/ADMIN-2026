@@ -263,6 +263,44 @@ psql_db() {
     exit 1
   fi
 
+  echo "-- concurrent conversion and existing enrolment update"
+  psql_db "$DBNAME" -c "
+    insert into public.drivers (id, organization_id)
+    values ('88888888-8888-4888-8888-888888888886', '11111111-1111-4111-8111-111111111111');
+    insert into public.academy_learners (id, organization_id, display_name, status)
+    values ('ffffffff-ffff-4fff-8fff-ffffffffff13', '11111111-1111-4111-8111-111111111111', 'Update race learner', 'active');
+    insert into public.academy_enrolments (
+      id, organization_id, course_id, course_version_id, learner_id, cycle_number, status
+    ) values (
+      '99999999-9999-4999-8999-999999999983',
+      '11111111-1111-4111-8111-111111111111',
+      'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbc2',
+      'cccccccc-cccc-4ccc-8ccc-cccccccccc10',
+      'ffffffff-ffff-4fff-8fff-ffffffffff13',
+      1, 'active'
+    );
+  "
+  run_pair \
+    "select public.academy_link_learner_to_driver('11111111-1111-4111-8111-111111111111','ffffffff-ffff-4fff-8fff-ffffffffff13','88888888-8888-4888-8888-888888888886');" \
+    "update public.academy_enrolments set updated_at = now() where id = '99999999-9999-4999-8999-999999999983';" \
+    /tmp/academy-2a2-race-convert-update-a.txt \
+    /tmp/academy-2a2-race-convert-update-b.txt
+  if rg -q 'deadlock detected' /tmp/academy-2a2-race-convert-update-a.txt /tmp/academy-2a2-race-convert-update-b.txt; then
+    echo "FAIL conversion versus enrolment update deadlocked"
+    exit 1
+  fi
+  if [[ "$pair_a" -ne 0 || "$pair_b" -ne 0 ]]; then
+    echo "FAIL conversion versus enrolment update: a session failed"
+    exit 1
+  fi
+  linked_update="$(psql_db "$DBNAME" -Atc "select linked_driver_id from public.academy_learners where id = 'ffffffff-ffff-4fff-8fff-ffffffffff13';")"
+  learner_kept="$(psql_db "$DBNAME" -Atc "select learner_id from public.academy_enrolments where id = '99999999-9999-4999-8999-999999999983';")"
+  if [[ "$linked_update" != "88888888-8888-4888-8888-888888888886" || "$learner_kept" != "ffffffff-ffff-4fff-8fff-ffffffffff13" ]]; then
+    echo "FAIL conversion versus enrolment update changed history"
+    exit 1
+  fi
+  echo "PASS conversion versus enrolment update completed without deadlock"
+
   echo "== 16 rollback on a second empty disposable database =="
   psql_db postgres -c "drop database if exists academy_2a2_rollback;"
   psql_db postgres -c "create database academy_2a2_rollback;"
