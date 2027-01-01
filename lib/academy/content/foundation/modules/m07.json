@@ -1,0 +1,338 @@
+{
+  "number": 7,
+  "title": "Airport Transfers & Meet and Greet",
+  "summary": "Learn how to prepare for airport collections, monitor flights, welcome arriving passengers and handle changes calmly with dispatch.",
+  "lessons": [
+    {
+      "type": "IMG",
+      "title": "Understanding Airport Transfers",
+      "minutes": 4,
+      "objective": "Describe what makes an airport transfer different from a standard pickup.",
+      "statement": "A good airport transfer is prepared long before the aircraft lands.",
+      "photo": "airport",
+      "photoBrief": "A chauffeur in a dark suit waiting in a bright airport arrivals hall, with no readable passenger names or branding.",
+      "body": [
+        "Airport transfers take passengers to or from flights at airports such as Heathrow, Gatwick, London City, Luton and Stansted. Each airport and terminal works differently, so prepare for every booking individually.",
+        "For a departure, the passenger needs to reach the right terminal in good time. For an arrival, your timing depends on the flight, and the passenger may be tired after a long journey.",
+        "Picture a family landing at Gatwick after an overnight flight, travelling on to Richmond. They have several suitcases and two sleepy children. Knowing the passenger and luggage numbers in advance lets you check that the vehicle is suitable.",
+        "Read the whole booking before you travel. Check the flight number, airport, terminal, passenger name, contact details, luggage and any special instructions.",
+        "If anything is missing or unclear, ask dispatch before you set off. A wrong terminal or too little luggage space is much harder to fix once the passenger has landed."
+      ],
+      "points": [
+        ["do", "Read the full booking early", "Check flight, terminal, passenger and luggage details while there is time to resolve questions."],
+        ["do", "Plan for each airport", "Follow the instructions on the booking and confirm anything unclear with dispatch."],
+        ["avoid", "Relying on memory", "Arrangements can change, so check the details again for every transfer."]
+      ],
+      "review": [
+        {"kind": "operational", "note": "Confirm which flight, terminal and luggage details chauffeurs receive on airport bookings."}
+      ]
+    },
+    {
+      "type": "TL",
+      "title": "The 60-Minute Preparation Standard",
+      "minutes": 4,
+      "objective": "Use Vantage Lane’s 60-minute preparation standard to get ready for an airport collection.",
+      "statement": "Use the hour before collection to remove surprises.",
+      "body": [
+        "Vantage Lane’s internal standard for airport collections is a 60-minute preparation period. It gives you time to check the flight, coordinate with dispatch and be in position calmly.",
+        "This is a preparation standard. It does not mean waiting at the terminal for an hour, so follow the booking and dispatch on where and when to wait."
+      ],
+      "steps": [
+        ["Check the flight", "Look at the latest arrival time and terminal. For example, an on-time flight into Heathrow may now be running early."],
+        ["Review the booking", "Reread the passenger name, party size, luggage and meeting instructions, such as a request for a specific name on the sign."],
+        ["Confirm your plan with dispatch", "Share any concern early. If heavy traffic threatens your timing, tell dispatch now."],
+        ["Prepare the vehicle", "Make sure the cabin is clean and comfortable and the luggage space is clear for the cases expected."],
+        ["Travel and park lawfully", "Use “Slide to Start Trip” in the Driver App when you set off. Go to the waiting or parking place given in your instructions."],
+        ["Be ready to welcome", "Follow the booking for when to move to the meeting point, and have your sign ready before the passenger comes out."]
+      ],
+      "review": [
+        {"kind": "policy", "note": "Confirm the draft 60-minute airport preparation standard: whether it runs from scheduled or expected arrival, what it includes, and whether chauffeurs must be at the airport or only preparing."},
+        {"kind": "operational", "note": "Confirm when chauffeurs should use “Slide to Start Trip” and “Arrived at Pickup” on airport collections, especially when holding away from the terminal."}
+      ]
+    },
+    {
+      "type": "TXT",
+      "title": "Flight Monitoring",
+      "minutes": 4,
+      "objective": "Monitor a flight’s status and act on changes at the right time.",
+      "statement": "Track the flight, and let the latest information guide your timing.",
+      "body": [
+        "Flight times often change. Monitoring means checking the flight before you travel and again at sensible points until it lands.",
+        "Use the flight number on the booking and check that the route and date match. Similar flight numbers can be easy to confuse.",
+        "Suppose you are collecting Mr Adeyemi from Stansted for a journey to the City. Before leaving, you see that his flight is delayed. You tell dispatch and agree when to set off.",
+        "Remember that landing time is not meeting time. Passengers still need to leave the aircraft and may have to pass passport control and collect luggage.",
+        "Only check updates when you are safely and legally parked. If sources disagree or a flight shows as cancelled or diverted, contact dispatch before changing your plan."
+      ],
+      "points": [
+        ["do", "Match the flight details", "Confirm the flight number, route and date against the booking."],
+        ["do", "Share important changes", "Tell dispatch about delays, early arrivals, cancellations and diversions."],
+        ["avoid", "Checking your phone while driving", "Wait until you are safely parked before looking at flight updates."]
+      ],
+      "review": [
+        {"kind": "operational", "note": "Confirm which flight tracking source chauffeurs should use and whether dispatch or the Driver App provides flight updates."},
+        {"kind": "legal", "note": "Verify wording on mobile phone use while driving against current UK law."}
+      ]
+    },
+    {
+      "type": "CL",
+      "title": "Terminal & Parking Preparation",
+      "minutes": 4,
+      "objective": "Prepare your terminal, parking and meeting arrangements before an airport pickup.",
+      "statement": "Know where you are going, where you may wait and where you will meet.",
+      "body": [
+        "Parking and pickup arrangements differ between airports and can change. Use this checklist before each collection, and rely on the booking, dispatch and current airport signage."
+      ],
+      "checks": [
+        ["Confirm the terminal", "Check the terminal on the booking against the latest flight information."],
+        ["Plan the route", "Allow time for traffic and for finding the correct car park or waiting area."],
+        ["Check parking instructions", "Read where the booking or dispatch tells you to park or wait. Ask if this is unclear."],
+        ["Know the meeting point", "Identify exactly where you will meet the passenger and how to walk there."],
+        ["Check access needs", "Note any help the passenger may need between the meeting point and the vehicle."],
+        ["Prepare your sign", "Make sure the sign shows the agreed name or text and is easy to read."],
+        ["Charge your phone", "Keep enough battery for contact with dispatch and the passenger."],
+        ["Follow signs on site", "Obey airport signage and staff directions, and stop only where you are permitted."]
+      ],
+      "review": [
+        {"kind": "operational", "note": "Add approved parking, waiting and pickup instructions for each airport, and confirm how parking or drop-off charges are handled."},
+        {"kind": "legal", "note": "Verify any airport-specific stopping and waiting restrictions before adding them."}
+      ]
+    },
+    {
+      "type": "IMG",
+      "title": "Meet and Greet Signage",
+      "minutes": 3,
+      "objective": "Display a meet and greet sign clearly and discreetly.",
+      "statement": "Your sign should be easy for your passenger to find and reveal nothing more than agreed.",
+      "photo": "airport",
+      "photoBrief": "A chauffeur holding a clean, neutral meet and greet sign with a fictional surname in an arrivals hall.",
+      "body": [
+        "In a busy arrivals hall, your sign is often the first thing the passenger looks for. It should be clean, simple and readable from a distance.",
+        "Use exactly the name or wording agreed on the booking. Some clients prefer a company name, a reference or an alternative name for privacy.",
+        "For example, you are meeting a guest at Heathrow who is staying in Mayfair, and the booking asks for a code word on the sign. Use the code word, even if you know the guest’s real name.",
+        "Stand where you have been instructed to meet, hold the sign steady and keep it uncovered. Put it away once you have met, so that other people do not keep reading it.",
+        "Before you leave the meeting point, discreetly confirm that you have the right person. Ask them to tell you their name or destination, without reading out private details."
+      ],
+      "points": [
+        ["do", "Use the agreed wording", "Follow the booking exactly, including any alternative name."],
+        ["do", "Confirm identity discreetly", "Let the passenger give you a detail that matches the booking."],
+        ["avoid", "Adding extra information", "Never add a destination, hotel or other details that were not requested."]
+      ],
+      "review": [
+        {"kind": "operational", "note": "Confirm the sign format chauffeurs should use (tablet or printed board), default wording and the approved identity check."},
+        {"kind": "legal", "note": "Check that displaying passenger names on signs is consistent with data protection obligations."}
+      ]
+    },
+    {
+      "type": "CON",
+      "title": "Passenger Communication",
+      "minutes": 3,
+      "objective": "Give an arriving passenger clear, reassuring directions to the meeting point.",
+      "statement": "Clear and calm directions make a tired traveller feel looked after.",
+      "body": [
+        "Keep messages and calls short and polite. Say who you are, explain where you will be and check that the passenger has understood."
+      ],
+      "setting": "A phone call from a passenger who has just landed at Luton for a transfer to Kensington.",
+      "turns": [
+        ["Passenger", "Hello, is that my driver? I’ve just landed and I’m not sure where to go."],
+        ["Chauffeur", "Good afternoon, Ms Novak. Welcome to London. I’m your chauffeur from Vantage Lane."],
+        ["Passenger", "Thank you. It’s very busy and I still have to collect my bags."],
+        ["Passenger", "Where exactly will I find you?"]
+      ],
+      "choice": {
+        "prompt": "What do you say?",
+        "correct": "“There’s no rush. I’ll meet you in arrivals with your sign. Let me explain exactly where.”",
+        "why": "You reassure her, give a clear location and offer more help. Then describe the exact meeting point given on the booking.",
+        "wrong": [
+          ["“I’m parked somewhere outside. Just call me again when you come out of the terminal.”", "This is vague and leaves her searching. Give a clear meeting point before she reaches it."],
+          ["“Please try to be quick, as the traffic into Kensington is already getting quite heavy.”", "Rushing a passenger who is waiting for bags adds stress and sounds unwelcoming."],
+          ["“Everything should be in your booking confirmation, so have a look at that when you can.”", "Sending her away to find the information herself is unhelpful when you can simply tell her."]
+        ]
+      },
+      "approvedReply": "Welcome to London. There’s no rush. I’ll be waiting for you in arrivals with your sign, and you can call me if you need any help.",
+      "review": [
+        {"kind": "operational", "note": "Confirm whether chauffeurs should message passengers on landing, by which channel, and whether a standard message exists."}
+      ]
+    },
+    {
+      "type": "SC",
+      "title": "Delayed and Early Arrivals",
+      "minutes": 3,
+      "objective": "Respond correctly when a flight arrives well before or after the expected time.",
+      "statement": "When the flight time changes, agree the new plan with dispatch.",
+      "body": [
+        "Early and late flights can affect your other bookings and the passenger’s plans. Dispatch needs to know so that they can manage the whole picture.",
+        "You are due to collect Mr Brennan from London City and drive him to Canary Wharf. While preparing, you see that his flight is now expected to land much earlier than scheduled."
+      ],
+      "choice": {
+        "prompt": "What should you do?",
+        "correct": "Tell dispatch now and confirm whether you can adjust your timing.",
+        "why": "Dispatch can check the change, support you and update others if needed. Acting early gives the best chance of a smooth welcome.",
+        "wrong": [
+          ["Keep to the original time, as passengers expect some waiting.", "Ignoring an early arrival may leave the passenger waiting without news. Share the change so a plan can be agreed."],
+          ["Rush to the airport and update dispatch once you have arrived.", "Hurrying puts safety at risk, and dispatch remains unaware. Agree the plan first and drive safely."],
+          ["Call the client and offer to rebook the job for another time.", "Changes to the booking are for dispatch to manage. Contact dispatch before making any commitments."]
+        ]
+      },
+      "review": [
+        {"kind": "operational", "note": "Confirm how early and delayed arrivals change pickup times, how long chauffeurs wait, and when dispatch reassigns a job."}
+      ]
+    },
+    {
+      "type": "TL",
+      "title": "Missing Passengers",
+      "minutes": 4,
+      "objective": "Follow a calm, ordered process when a passenger does not appear.",
+      "statement": "Stay visible, stay in contact and let dispatch decide the next step.",
+      "body": [
+        "A passenger who has not appeared may be held up at passport control or baggage reclaim, or may have gone to a different exit. Work through these steps and follow dispatch’s instructions on timing."
+      ],
+      "steps": [
+        ["Check the facts", "Confirm the flight has landed and that you are at the right terminal and meeting point with the sign visible."],
+        ["Contact the passenger", "Call or message politely. For example, “I’m waiting in arrivals with your sign. Please let me know when you’re through.”"],
+        ["Inform dispatch", "Explain what you have checked and when you tried to make contact. Dispatch may be able to reach the person who booked."],
+        ["Stay available", "Remain at the agreed point unless dispatch advises otherwise, so the passenger can still find you."],
+        ["Keep a record", "Note the times of calls, messages and updates in case they are needed later."],
+        ["Wait for authorisation", "Do not leave or treat the booking as a no-show until dispatch has confirmed what to do."]
+      ],
+      "review": [
+        {"kind": "operational", "note": "Confirm the missing passenger procedure, contact attempts, airport waiting period, evidence required and who authorises use of “Customer No-Show” in the Driver App. Align with M10."}
+      ]
+    },
+    {
+      "type": "IMG",
+      "title": "Private Aviation & FBO Services",
+      "minutes": 4,
+      "objective": "Prepare for a private aviation booking by following the FBO briefing.",
+      "statement": "In private aviation, the briefing for that specific job is your guide.",
+      "photo": "aviation",
+      "photoBrief": "A chauffeur standing beside a dark luxury car near a private jet, with no visible registration or operator branding.",
+      "body": [
+        "Private flights are often handled by an FBO, or fixed-base operator. This is a private terminal that looks after the aircraft and its passengers on the ground.",
+        "Arrangements vary between locations and between flights. Vantage Lane’s standard is to prepare according to the FBO briefing for each booking.",
+        "Imagine you are collecting two guests arriving on a private flight and taking them to Belgravia. Check the briefing for the exact location, arrival time, contact person and where you should meet.",
+        "Private flight schedules can change at short notice, and the usual public flight information may not be available. Keep in close contact with dispatch and follow the agreed contact route.",
+        "Go only where you are authorised to go and follow staff instructions on site. Be especially discreet, and never take photographs of aircraft, passengers or the surroundings."
+      ],
+      "points": [
+        ["do", "Study the briefing", "Confirm the location, timing, contact and meeting arrangements before setting off."],
+        ["do", "Ask when unsure", "If the briefing is missing or unclear, contact dispatch before you travel."],
+        ["avoid", "Assuming access", "Enter an area or approach an aircraft only when authorised and directed."]
+      ],
+      "review": [
+        {"kind": "policy", "note": "Confirm the draft standard that private aviation preparation follows the FBO briefing, and who supplies that briefing."},
+        {"kind": "operational", "note": "Confirm how chauffeurs receive schedule changes and FBO contact details for private flights."},
+        {"kind": "legal", "note": "Verify any airside access, security or escort requirements before adding detail."}
+      ]
+    }
+  ],
+  "questions": [
+    {
+      "lesson": 1,
+      "q": "The evening before a Gatwick collection, you see the booking has no flight number. What should you do?",
+      "correct": "Ask dispatch to confirm the flight details.",
+      "wrong": ["Wait at the airport and ask the passenger later.", "Look for any flight arriving around that time.", "Assume the passenger will call you when they land."],
+      "why": "Resolving missing details early gives you time to monitor the right flight and prepare properly.",
+      "difficulty": "easy",
+      "critical": false
+    },
+    {
+      "lesson": 3,
+      "q": "While driving to Heathrow, you want to check whether the flight is delayed. What is the right approach?",
+      "correct": "Check once you are safely parked.",
+      "wrong": ["Take a quick look at the next red light.", "Check briefly on a quiet stretch of road.", "Hold the phone low and glance at it."],
+      "why": "Flight checks should only be made when you are safely and legally parked.",
+      "difficulty": "easy",
+      "critical": false
+    },
+    {
+      "lesson": 5,
+      "q": "The booking asks for a company code on your sign, but you recognise the passenger’s famous name. What do you display?",
+      "correct": "Only the company code on the booking.",
+      "wrong": ["The passenger’s surname, as it is easier to spot.", "Both the code and the passenger’s surname.", "The code together with the destination hotel."],
+      "why": "The agreed wording may have been chosen for privacy. Display exactly what the booking asks for.",
+      "difficulty": "medium",
+      "critical": false
+    },
+    {
+      "lesson": 7,
+      "q": "Your passenger’s flight into Stansted is now showing a long delay. What is the best course of action?",
+      "correct": "Update dispatch and agree a revised plan.",
+      "wrong": ["Decide yourself to arrive later and say nothing.", "Cancel the pickup and tell the passenger to rebook.", "Carry on as planned and wait without telling anyone."],
+      "why": "Dispatch can consider the effect on the passenger and other bookings, and confirm what you should do.",
+      "difficulty": "medium",
+      "critical": false
+    },
+    {
+      "lesson": 8,
+      "q": "You have waited in arrivals and cannot reach the passenger. When may you leave?",
+      "correct": "After dispatch confirms that you may go.",
+      "wrong": ["As soon as two calls have gone unanswered.", "Once most passengers from the flight have left.", "When you judge that you have waited long enough."],
+      "why": "Dispatch may have other ways to reach the client and must authorise the next step.",
+      "difficulty": "medium",
+      "critical": false
+    },
+    {
+      "lesson": 2,
+      "q": "What is the main purpose of preparing well ahead of an airport collection?",
+      "correct": "To check details and resolve problems in good time.",
+      "wrong": ["To secure the same parking space on every visit.", "To avoid the need to speak to dispatch later on.", "To be waiting at the arrivals exit for a full hour."],
+      "why": "Preparation time lets you check the flight, the booking and your plan before problems affect the passenger.",
+      "difficulty": "easy",
+      "critical": false
+    },
+    {
+      "lesson": 4,
+      "q": "You arrive at an airport and the booking does not say where to wait. What should you do?",
+      "correct": "Ask dispatch and use a permitted place meanwhile.",
+      "wrong": ["Stop outside the terminal until the passenger appears.", "Wait wherever other drivers happen to have stopped.", "Use the area you used at a different airport last week."],
+      "why": "Arrangements differ by airport. Confirm with dispatch and only stop where it is permitted.",
+      "difficulty": "medium",
+      "critical": false
+    },
+    {
+      "lesson": 6,
+      "q": "A passenger who has just landed calls, worried about finding you. Which reply is most helpful?",
+      "correct": "“Welcome. I’ll be in arrivals with your sign. Let me explain where.”",
+      "wrong": ["“Just follow the crowd out and you should see my car somewhere nearby.”", "“I’m in the usual place that most of our passengers come out to find us.”", "“Call me back when you’re outside, and we’ll work something out then.”"],
+      "why": "A warm greeting and specific directions reassure the passenger and prevent confusion.",
+      "difficulty": "easy",
+      "critical": false
+    },
+    {
+      "lesson": 9,
+      "q": "How should you prepare for a collection from a private aviation terminal?",
+      "correct": "Follow the briefing given for that booking.",
+      "wrong": ["Use the same routine as at a main terminal.", "Arrive unannounced and ask staff at the gate.", "Rely on the arrangements from your last private job."],
+      "why": "Private aviation arrangements vary, so the briefing for each job is the guide.",
+      "difficulty": "medium",
+      "critical": false
+    },
+    {
+      "lesson": 3,
+      "q": "The flight has just landed. Why might the passenger not reach you for some time?",
+      "correct": "They may need to clear arrivals formalities and collect bags.",
+      "wrong": ["The flight’s landing time normally includes time spent at baggage reclaim.", "Arriving passengers usually wait for dispatch to confirm the vehicle.", "Airlines hold all passengers until their ground transport is confirmed."],
+      "why": "Landing is only the first step. Leaving the aircraft, passport control and baggage reclaim all take time.",
+      "difficulty": "easy",
+      "critical": false
+    },
+    {
+      "lesson": 5,
+      "q": "Someone approaches your sign in arrivals and says, “That’s me.” What is the best way to check?",
+      "correct": "Ask them for a detail you can match to the booking.",
+      "wrong": ["Read out the full name and address and ask them to agree.", "Accept their word, since they recognised the sign.", "Ask to take a photograph of their passport for dispatch."],
+      "why": "Letting the passenger supply the detail confirms you have the right person without giving private information away.",
+      "difficulty": "hard",
+      "critical": false
+    },
+    {
+      "lesson": 9,
+      "q": "At a private terminal, a guest suggests you walk out to the aircraft to help, but staff have told you to wait inside. What do you do?",
+      "correct": "Stay inside and ask staff how the luggage will reach you.",
+      "wrong": ["Go with the guest, since they know the aircraft.", "Walk out quickly and return before anyone objects.", "Drive closer to the aircraft so the guest walks less far."],
+      "why": "Only enter areas where you are authorised. Staff can help arrange for luggage to be brought to you.",
+      "difficulty": "hard",
+      "critical": false
+    }
+  ]
+}

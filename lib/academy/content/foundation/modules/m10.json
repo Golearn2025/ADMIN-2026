@@ -1,0 +1,161 @@
+{
+  "number": 10,
+  "title": "Waiting Time, Cancellations & No-Show",
+  "summary": "Learn how to handle waiting, cancellations and missing passengers calmly, with accurate times and clear coordination with dispatch.",
+  "lessons": [
+    {
+      "type": "TXT",
+      "title": "Understanding Waiting Time",
+      "minutes": 4,
+      "objective": "Explain how to manage waiting time professionally and who decides how it applies.",
+      "statement": "You keep the facts accurate, and dispatch handles the terms.",
+      "body": [
+        "Passengers are sometimes delayed by meetings, luggage or a change of plan. Waiting is a normal part of chauffeur work, and the way you handle it shows your professionalism.",
+        "Waiting arrangements can differ between bookings. Read the instructions on the booking before you set off, and ask dispatch if anything is unclear.",
+        "Imagine you are collecting Mr Hale from an office in Canary Wharf. His meeting overruns, and his assistant asks whether the wait will cost extra. You reassure her that you are ready and offer to pass the question to dispatch.",
+        "Record your arrival in the Driver App at the moment it happens, and keep dispatch informed as the wait continues. Accurate times help dispatch understand what happened and answer the client fairly.",
+        "When the passenger arrives, greet them warmly and help them settle in. A guess about charges or a comment about the delay can upset the passenger and create confusion for the client."
+      ],
+      "points": [
+        ["do", "Check the booking", "Read the waiting instructions and ask dispatch about anything unclear."],
+        ["do", "Keep accurate times", "Record your arrival when it happens and note any updates from the passenger."],
+        ["avoid", "Guessing at charges", "Pass questions about waiting terms and costs to dispatch."],
+        ["avoid", "Showing frustration", "Welcome a delayed passenger with the same courtesy as any other."]
+      ],
+      "review": [
+        {"kind": "policy", "note": "No confirmed waiting allowances or waiting charges were available. Confirm the policy by booking type and whether chauffeurs may discuss waiting terms with passengers."},
+        {"kind": "operational", "note": "Confirm how waiting time is calculated and whether it starts from the booked time or the recorded arrival."}
+      ]
+    },
+    {
+      "type": "TL",
+      "title": "Standard Collection Procedures",
+      "minutes": 4,
+      "objective": "Follow the main stages of a standard collection, from preparation to departure.",
+      "statement": "A well-prepared collection keeps the passenger and dispatch informed.",
+      "body": [
+        "These stages show a typical collection, using the example of a pickup at a residence in Belgravia. Always follow any specific instructions on the booking."
+      ],
+      "steps": [
+        ["Review the booking", "Check the time, address, contact details and notes. For example, the notes may ask you to call the house manager on arrival."],
+        ["Set off in good time", "Use “Slide to Start Trip” in the Driver App when you set off. If heavy traffic near Hyde Park Corner may delay you, tell dispatch early."],
+        ["Choose a suitable place to wait", "Stop where it is safe and permitted, as close as practical to the agreed meeting point. If the street is closed, agree an alternative with dispatch."],
+        ["Record your arrival", "Use “Arrived at Pickup” when you reach the pickup point. This gives dispatch an accurate time."],
+        ["Make contact", "Contact the passenger or their representative as the booking instructs. For example, call the house manager and say where you are waiting."],
+        ["Welcome the passenger", "Confirm discreetly that you have the right passenger, then help with luggage. Use “Passenger Onboard” once they are with you."]
+      ],
+      "review": [
+        {"kind": "operational", "note": "Confirm the standard collection sequence, the approved method for contacting passengers on arrival, and the exact moment to use “Passenger Onboard”."},
+        {"kind": "legal", "note": "Verify the general guidance on safe and permitted waiting locations against current UK rules and any internal parking guidance."}
+      ]
+    },
+    {
+      "type": "TL",
+      "title": "Airport Waiting Time",
+      "minutes": 4,
+      "objective": "Manage waiting at an airport in coordination with dispatch.",
+      "statement": "At the airport, good information matters as much as patience.",
+      "body": [
+        "Flight times change, and passengers can take longer than expected to reach arrivals. Follow the booking and the instructions from dispatch for each airport collection."
+      ],
+      "steps": [
+        ["Prepare early", "Vantage Lane has an internal 60-minute preparation standard for airport collections. Use this time to check the flight, terminal and parking instructions for a Heathrow pickup."],
+        ["Monitor the flight", "Check the latest flight information before and during your approach. If a flight into Gatwick is delayed, confirm the plan with dispatch."],
+        ["Follow parking instructions", "Wait only where your instructions allow. For example, check the agreed car park before you arrive at London City."],
+        ["Record your arrival", "Use “Arrived at Pickup” in the Driver App at the right moment. If you are unsure when that is for an airport job, ask dispatch beforehand."],
+        ["Keep in touch", "Stay reachable and update dispatch if the passenger is taking a long time. A message from the passenger about missing baggage is useful information to share."],
+        ["Confirm before leaving", "If you cannot find the passenger, follow the instructions on the booking and wait for direction from dispatch before you leave the airport."]
+      ],
+      "review": [
+        {"kind": "policy", "note": "Confirm the draft 60-minute airport preparation standard and how it is measured."},
+        {"kind": "operational", "note": "Confirm airport waiting allowances, when they start, parking instructions by airport, and when chauffeurs should use “Arrived at Pickup” at airports."}
+      ]
+    },
+    {
+      "type": "SC",
+      "title": "Passenger Cancellation",
+      "minutes": 3,
+      "objective": "Respond correctly when a passenger tells you they want to cancel.",
+      "statement": "A cancellation is settled once dispatch has confirmed it.",
+      "body": [
+        "You are waiting outside a hotel in Marylebone for Ms Okafor. The booking was made by her company’s travel team.",
+        "A man who introduces himself as her colleague calls you from the number on the booking."
+      ],
+      "choice": {
+        "quote": "She has decided to take the train. You can cancel and head off. Will we be charged?",
+        "prompt": "What do you do?",
+        "correct": "Thank him, say dispatch will confirm the cancellation and any charges, and contact dispatch before leaving.",
+        "why": "Dispatch can check the request with the client and answer questions about charges. Waiting for confirmation protects the passenger if the message was wrong.",
+        "wrong": [
+          ["Thank him, cancel the job yourself in the Driver App and leave, as the call came from the booked number.", "The client who made the booking may not know about this request. Confirm with dispatch before you end the job."],
+          ["Tell him the cancellation is free because you have not started the journey, then let dispatch know later.", "You cannot promise anything about charges. An incorrect promise can damage trust with the client."],
+          ["Explain that only Ms Okafor can cancel, end the call and continue waiting without telling dispatch.", "Refusing without passing the message on leaves everyone uninformed. Dispatch needs to know about the request promptly."]
+        ]
+      },
+      "review": [
+        {"kind": "policy", "note": "Confirm the cancellation policy, who may cancel a booking, and whether chauffeurs must always obtain dispatch confirmation before leaving."}
+      ]
+    },
+    {
+      "type": "TL",
+      "title": "No-Show Procedures",
+      "minutes": 4,
+      "objective": "Describe the steps to take when a passenger does not arrive.",
+      "statement": "Check carefully, keep trying and leave only when dispatch agrees.",
+      "body": [
+        "A missing passenger may be at another entrance, delayed or without a working phone. These steps help you find them and give dispatch the facts it needs."
+      ],
+      "steps": [
+        ["Check the details", "Reread the booking to confirm the time and meeting point. A hotel in Kensington, for example, may have more than one entrance."],
+        ["Contact the passenger", "Try the contact method given on the booking. If there is no answer, leave a brief, polite message where appropriate."],
+        ["Inform dispatch", "Tell dispatch when you arrived, where you are and how you have tried to reach the passenger. Dispatch may be able to contact the client directly."],
+        ["Continue to wait", "Stay available and keep trying as instructed. Note the time of each attempt, such as a second unanswered call."],
+        ["Wait for authorisation", "Follow the instructions on the booking and get confirmation from dispatch before treating the job as a no-show."],
+        ["Close the job accurately", "Once authorised, follow dispatch’s direction. The Driver App includes “Customer No-Show” as a cancellation reason."]
+      ],
+      "review": [
+        {"kind": "policy", "note": "Confirm no-show conditions, including how long chauffeurs must wait, how many contact attempts are required and who authorises a no-show."},
+        {"kind": "operational", "note": "Confirm when and how chauffeurs should use the “Customer No-Show” cancellation reason in the Driver App."}
+      ]
+    },
+    {
+      "type": "CL",
+      "title": "Evidence & Dispatch Authorisation",
+      "minutes": 3,
+      "objective": "Gather the facts dispatch needs before it decides on a delayed or cancelled job.",
+      "statement": "Clear facts and a confirmed decision protect everyone involved.",
+      "body": [
+        "Use this checklist when a long wait, a cancellation request or a missing passenger needs a decision. Share these details only with dispatch."
+      ],
+      "checks": [
+        ["Confirm the booking", "Give dispatch the booking reference or the details that identify the job."],
+        ["Check your arrival time", "Make sure you recorded your arrival in the Driver App when it happened."],
+        ["Describe your location", "Say exactly where you are waiting, including the entrance or meeting point."],
+        ["List contact attempts", "Note when and how you tried to reach the passenger and whether anyone replied."],
+        ["Report what was said", "Pass on any message about a delay or cancellation, including who gave it and when."],
+        ["Protect privacy", "Share only what is relevant. Do not photograph passengers or share journey details with anyone else."],
+        ["Get a clear decision", "Ask dispatch to confirm whether you should wait, move or end the job."],
+        ["Close the job correctly", "Update the Driver App as dispatch instructs, using the reason that matches what happened."]
+      ],
+      "review": [
+        {"kind": "operational", "note": "Confirm what evidence dispatch requires for waiting, cancellation and no-show decisions, and how authorisation is recorded."},
+        {"kind": "policy", "note": "Confirm the draft confidentiality standards applied here to evidence gathering."},
+        {"kind": "legal", "note": "Verify that collecting and sharing this evidence is consistent with UK data protection requirements and company retention rules."}
+      ]
+    }
+  ],
+  "questions": [
+    {"lesson": 1, "q": "While you wait outside an office in the City, an assistant asks how much extra the delay will cost. What is the best response?", "correct": "Offer to pass the question to dispatch.", "wrong": ["Give an estimate based on a similar job last week.", "Say there is no charge, to keep the assistant calm.", "Tell her that waiting costs are not your concern."], "why": "Dispatch handles questions about waiting terms and charges. Passing the question on is helpful and avoids giving wrong information.", "difficulty": "easy", "critical": false},
+    {"lesson": 2, "q": "You reach a pickup in Chelsea and find the street closed. What should you do?", "correct": "Stop somewhere safe and agree an alternative with dispatch.", "wrong": ["Wait at the nearest junction and assume the passenger will look for you.", "Drive around the area until the road reopens.", "Choose a new meeting point and tell dispatch after the journey."], "why": "A safe place to wait and an agreed alternative keep the passenger and dispatch informed.", "difficulty": "medium", "critical": false},
+    {"lesson": 3, "q": "Before you leave for a collection at Gatwick, you see that the flight is delayed. What should you do?", "correct": "Confirm the plan with dispatch.", "wrong": ["Set off later without telling anyone.", "Cancel the job and wait for a new booking.", "Ignore the update and follow the original time."], "why": "Dispatch can confirm whether the plan for the collection needs to change.", "difficulty": "easy", "critical": false},
+    {"lesson": 4, "q": "A colleague of the passenger calls to say the journey is no longer needed. What should you do before leaving?", "correct": "Ask dispatch to confirm the cancellation.", "wrong": ["Ask the colleague to repeat the request by text.", "Mark the job as complete in the Driver App.", "Wait a few more minutes in case plans change again."], "why": "Dispatch can check the request with the client and confirm what should happen to the job.", "difficulty": "medium", "critical": false},
+    {"lesson": 5, "q": "Your passenger has not appeared at a hotel in Knightsbridge. What is the best first step?", "correct": "Recheck the time and meeting point on the booking.", "wrong": ["Ask other guests in the lobby whether they know the passenger.", "Record the job as a no-show so dispatch is alerted.", "Drive to another entrance and wait there without telling anyone."], "why": "Checking the booking first can quickly reveal a simple mistake about the time or meeting point.", "difficulty": "easy", "critical": false},
+    {"lesson": 6, "q": "Which update gives dispatch the most useful facts about a missing passenger?", "correct": "Your arrival time, location and contact attempts.", "wrong": ["Your opinion that the passenger has probably forgotten the booking.", "A photo of the people waiting near the entrance.", "A short message saying only that nobody has arrived."], "why": "Accurate times, a precise location and a record of contact attempts help dispatch make a fair decision.", "difficulty": "medium", "critical": false},
+    {"lesson": 1, "q": "A passenger in Richmond arrives late and apologises several times. How should you respond?", "correct": "Reassure them warmly and help them settle in.", "wrong": ["Explain how the delay has affected your schedule.", "Mention that the client may receive an extra charge.", "Say nothing and start driving straight away."], "why": "A warm welcome keeps the experience pleasant. Any questions about waiting are for dispatch.", "difficulty": "easy", "critical": false},
+    {"lesson": 2, "q": "The booking notes ask you to call the house manager when you arrive. What should you do on arrival?", "correct": "Call the house manager as instructed.", "wrong": ["Ring the doorbell, as this is usually quicker.", "Call the passenger directly to save a step.", "Wait in the car until someone comes out to find you."], "why": "The instructions on the booking tell you how the client wants the collection handled.", "difficulty": "easy", "critical": false},
+    {"lesson": 3, "q": "A passenger at Heathrow messages to say their bag is missing and they will be delayed. What is the best action?", "correct": "Reply politely and update dispatch.", "wrong": ["Tell them you can wait only a short time longer.", "Leave the airport, as the delay has no clear end.", "Keep the message to yourself until they come out."], "why": "Keeping dispatch informed allows it to manage the booking and advise you.", "difficulty": "medium", "critical": false},
+    {"lesson": 4, "q": "A passenger cancels by phone and insists on knowing the charge. Dispatch has not yet replied. What do you say?", "correct": "“Dispatch will confirm the details. I have passed on your request.”", "wrong": ["“I expect there will be a small charge, but I cannot be certain.”", "“There should be nothing to pay, as we have not travelled anywhere.”", "“You will need to sort that out yourself. I only drive the car.”"], "why": "This reply is courteous and accurate. It avoids promising or guessing anything about charges.", "difficulty": "hard", "critical": false},
+    {"lesson": 5, "q": "You have waited a long time in St James’s and your next job is approaching. The passenger is not answering. What should you do?", "correct": "Tell dispatch about both jobs and follow its decision.", "wrong": ["Leave for the next job and report the no-show on the way.", "Record a no-show now, since you have already tried calling.", "Stay where you are and say nothing about the next job."], "why": "Dispatch needs the full picture to decide what happens with this booking and to manage your next one.", "difficulty": "hard", "critical": false},
+    {"lesson": 6, "q": "Dispatch asks what happened during a disputed wait. A friend offers to help by looking at your messages with the passenger. What is right?", "correct": "Share the relevant facts with dispatch only.", "wrong": ["Show your friend the messages but hide the passenger’s name.", "Post a general account online without naming the client.", "Forward the whole conversation to other chauffeurs for advice."], "why": "Journey details are confidential. Give dispatch the relevant facts and keep them private from everyone else.", "difficulty": "medium", "critical": false}
+  ]
+}

@@ -1,0 +1,504 @@
+{
+ "number": 9,
+ "title": "Passenger Safety & Luggage Handling",
+ "summary": "Learn to keep passengers safe at every stage of the journey, handle luggage with care, offer respectful assistance and respond calmly in an emergency.",
+ "lessons": [
+  {
+   "type": "POL",
+   "title": "Passenger Safety Responsibilities",
+   "minutes": 4,
+   "objective": "Recognise your responsibilities for passenger safety before and during every journey.",
+   "statement": "Every passenger’s safety is in your care from pickup to drop-off.",
+   "body": [
+    "Luxury means little if a passenger feels unsafe. These Vantage Lane standards apply on every journey, however short or urgent."
+   ],
+   "rules": [
+    [
+     "Drive only when fit",
+     "Be rested, alert and free from the effects of alcohol, drugs or any medicine that could affect your driving."
+    ],
+    [
+     "Check your vehicle",
+     "Before work, look for warning lights, damage and problems with tyres, lights, doors and seat belts. Do not carry passengers in a vehicle you believe is unsafe."
+    ],
+    [
+     "Drive smoothly",
+     "Accelerate, brake and steer gently, and leave plenty of space. A smooth drive is safer and more comfortable."
+    ],
+    [
+     "Keep your full attention on the road",
+     "Set up navigation before you move off. Never hold and use a phone while driving, and keep conversation brief when the road is demanding."
+    ],
+    [
+     "Respect the vehicle’s limits",
+     "Carry only as many passengers and bags as the vehicle can take safely."
+    ],
+    [
+     "Put safety before the schedule",
+     "If a passenger or anyone else presses you to take a risk, stay polite and refuse."
+    ],
+    [
+     "Report safety concerns",
+     "Tell dispatch promptly about any vehicle fault or safety concern that affects a booking."
+    ]
+   ],
+   "closing": "If you are in doubt about safety, stop and choose the safer option.",
+   "review": [
+    {
+     "kind": "policy",
+     "note": "Confirm these draft passenger safety standards and whether a formal vehicle check is required."
+    },
+    {
+     "kind": "legal",
+     "note": "Verify statements on fitness to drive, medication, vehicle condition and phone use against current authoritative UK sources (Highway Code, DVSA, TfL)."
+    }
+   ]
+  },
+  {
+   "type": "DD",
+   "title": "Safe Boarding & Exiting",
+   "minutes": 3,
+   "objective": "Help passengers get in and out of the vehicle safely.",
+   "statement": "A safe stop protects the passenger before the door even opens.",
+   "body": [
+    "Getting in and out is a moment of real risk, especially on busy streets in Knightsbridge or the City. Take a few seconds to check the surroundings every time."
+   ],
+   "do": [
+    [
+     "Choose a safe stopping place",
+     "Stop where it is safe and permitted, with room for passengers to step out onto the pavement where possible."
+    ],
+    [
+     "Secure the vehicle",
+     "Come to a complete stop and make sure the vehicle is secure before anyone gets in or out."
+    ],
+    [
+     "Check before opening doors",
+     "Look for cyclists, motorcyclists, pedestrians and passing traffic, and warn the passenger if needed."
+    ],
+    [
+     "Give passengers time",
+     "Let them move at their own pace and check that hands, feet and clothing are clear before closing the door."
+    ]
+   ],
+   "dont": [
+    [
+     "Stop in a hazardous position",
+     "Avoid bends, junctions and places where passengers must step into moving traffic."
+    ],
+    [
+     "Move off too early",
+     "Never start moving while a passenger is still getting in, getting out or reaching for a bag."
+    ],
+    [
+     "Let passengers step out unawares",
+     "If you see a cyclist approaching, do not stay silent and assume the passenger has seen them."
+    ],
+    [
+     "Rush or force the door",
+     "Do not hurry passengers or push a door shut against resistance."
+    ]
+   ],
+   "review": [
+    {
+     "kind": "legal",
+     "note": "Verify guidance on stopping places, door opening and setting down passengers against the current Highway Code and local restrictions."
+    }
+   ]
+  },
+  {
+   "type": "POL",
+   "title": "Seat Belts & Child Passengers",
+   "minutes": 5,
+   "objective": "Encourage seat belt use and prepare properly when children are travelling.",
+   "statement": "Check that everyone is safely settled before you move off.",
+   "body": [
+    "Seat belts and the right arrangements for children protect lives. The rules below are Vantage Lane’s working standards for safe practice.",
+    "Legal requirements for seat belts and child seats depend on the situation. Learn the current official guidance and ask dispatch before the journey if you are unsure."
+   ],
+   "rules": [
+    [
+     "Invite everyone to belt up",
+     "Before moving off, politely invite all passengers to fasten their seat belts, even on a short trip."
+    ],
+    [
+     "Keep belts in working order",
+     "Check that belts and buckles are clean, undamaged and easy to reach."
+    ],
+    [
+     "Check child arrangements in advance",
+     "When a booking includes children, confirm their number and ages and what child seats are needed and who will provide them."
+    ],
+    [
+     "Use suitable, correctly fitted seats",
+     "Where a child seat is used, make sure it suits the child and is fitted according to the manufacturer’s instructions."
+    ],
+    [
+     "Pause when something is wrong",
+     "If a child arrives unexpectedly or the right seat is missing, do not guess. Stay parked and contact dispatch."
+    ],
+    [
+     "Take care with unaccompanied children",
+     "If you are asked to carry a child without an adult and this was not arranged, contact dispatch before going any further."
+    ],
+    [
+     "Raise concerns about a child’s welfare",
+     "If a child appears to be at risk, put their safety first. Call 999 in an emergency and inform dispatch."
+    ]
+   ],
+   "closing": "A few moments spent checking before departure can protect a life.",
+   "review": [
+    {
+     "kind": "legal",
+     "note": "Verify all seat belt and child seat guidance against current UK law (GOV.UK, Highway Code) and TfL private hire rules, including driver responsibilities, exemptions and rules for taxis and private hire vehicles. Add the confirmed requirements before publishing."
+    },
+    {
+     "kind": "legal",
+     "note": "Verify safeguarding guidance and the procedure for unaccompanied children against current TfL and UK safeguarding guidance."
+    },
+    {
+     "kind": "policy",
+     "note": "Confirm Vantage Lane policy on providing child seats, what to do if an adult refuses a seat belt, and whether unaccompanied minors are accepted."
+    }
+   ]
+  },
+  {
+   "type": "TXT",
+   "title": "Luggage Capacity by Vehicle Class",
+   "minutes": 4,
+   "objective": "Judge whether passengers and luggage can travel safely in your vehicle.",
+   "statement": "If the luggage does not fit safely, it does not travel in that vehicle.",
+   "body": [
+    "Vantage Lane’s current vehicle classes have these maximums. Executive, Luxury and SUV take up to 4 passengers and 4 luggage items, and MPV takes up to 7 passengers and 7 luggage items.",
+    "These figures are maximums. The real limit depends on the individual vehicle and the size of the bags, so the booking and dispatch are your authority.",
+    "Imagine you collect a family in Kensington for a flight. The booking lists a few suitcases, but they also bring a pushchair, golf clubs and several large bags.",
+    "Stay courteous and look at what will fit safely in the luggage space. If it will not, explain the concern politely and contact dispatch to find a solution.",
+    "Forcing in extra bags can block your view, damage belongings or allow items to move in a sudden stop. Raising the issue early protects the passengers and their luggage."
+   ],
+   "points": [
+    [
+     "do",
+     "Check luggage details early",
+     "Ask dispatch before the journey if the booking suggests more or larger bags than usual."
+    ],
+    [
+     "do",
+     "Keep your view clear",
+     "Load luggage so that it is secure and does not block the windows or mirrors you need."
+    ],
+    [
+     "avoid",
+     "Overloading to be helpful",
+     "Do not wedge bags onto laps or seats in a way that makes the journey unsafe."
+    ],
+    [
+     "avoid",
+     "Carrying extra passengers",
+     "Never carry more people than there are suitable seats and belts."
+    ]
+   ],
+   "review": [
+    {
+     "kind": "operational",
+     "note": "Confirm the maximum passenger and luggage figures for Executive, Luxury, SUV and MPV, and how oversized items such as pushchairs and golf clubs are counted."
+    },
+    {
+     "kind": "legal",
+     "note": "Verify guidance on load security, visibility and passenger limits against the current Highway Code and vehicle licensing rules."
+    }
+   ]
+  },
+  {
+   "type": "IMG",
+   "title": "Safe Luggage Handling",
+   "minutes": 4,
+   "objective": "Lift, load and unload luggage without injury or damage.",
+   "statement": "Handle every bag as carefully as if it held something precious.",
+   "photo": "neutral",
+   "photoBrief": "A chauffeur in a dark suit carefully lifting a hard-shell suitcase into the clean boot of a black luxury car outside a London hotel.",
+   "body": [
+    "Careful luggage handling protects you, the passenger and their belongings. Offer help first, and respect the wishes of anyone who prefers to carry a bag themselves.",
+    "Test the weight before you lift. Stand close to the bag with a stable stance, bend your knees, keep the load near your body and avoid twisting.",
+    "At a hotel in Marylebone, a guest has two heavy cases and a soft leather bag. Place the heavy, hard cases at the bottom and the soft or fragile items on top, where they will not be crushed.",
+    "Ask before placing anything delicate, and keep bags off wet ground where you can. Count the items when loading and again when unloading.",
+    "Careless handling can cause injury, damage or a lost bag. If an item is too heavy or awkward to lift safely, ask for help instead of taking the risk."
+   ],
+   "points": [
+    [
+     "do",
+     "Lift with care",
+     "Keep the bag close, use a stable stance and turn with your feet."
+    ],
+    [
+     "do",
+     "Load heavy items first",
+     "Put heavy, solid cases low down and lighter or fragile bags above them."
+    ],
+    [
+     "do",
+     "Count bags in and out",
+     "Check with the passenger that every item has been returned."
+    ],
+    [
+     "avoid",
+     "Dragging or dropping bags",
+     "Lift bags over the edge of the boot and set them down gently."
+    ]
+   ],
+   "review": [
+    {
+     "kind": "legal",
+     "note": "Verify manual handling advice against current HSE guidance."
+    }
+   ]
+  },
+  {
+   "type": "SC",
+   "title": "Passengers Requiring Assistance",
+   "minutes": 4,
+   "objective": "Offer respectful, practical help to a passenger who may need assistance.",
+   "statement": "Ask what help is welcome, then follow the passenger’s lead.",
+   "body": [
+    "Some passengers need more time or support because of age, injury, disability or pregnancy. Needs are not always visible, so ask rather than assume.",
+    "You arrive at a home in Richmond to collect Mrs Bennett. She walks slowly towards the car using a walking stick."
+   ],
+   "choice": {
+    "prompt": "What is the best way to help?",
+    "correct": "Ask whether she would like help and follow what she says.",
+    "why": "Asking shows respect and lets her explain what works for her. You can then give her the time and support she wants.",
+    "wrong": [
+     [
+      "Take her arm straight away and guide her to the car to save time.",
+      "Touching or moving someone without asking can unbalance them and takes away their control."
+     ],
+     [
+      "Wait in the car so that she does not feel embarrassed by an offer.",
+      "Ignoring an obvious opportunity to help can leave her to manage alone and feel unwelcome."
+     ],
+     [
+      "Take her walking stick and put it in the boot before she sits down.",
+      "She may need the stick to stay steady. Only take a mobility aid when she is ready and agrees."
+     ]
+    ]
+   },
+   "review": [
+    {
+     "kind": "legal",
+     "note": "Verify accessibility guidance against the Equality Act 2010 and current TfL requirements, and add confirmed duties on disabled passengers, wheelchairs and assistance dogs."
+    }
+   ]
+  },
+  {
+   "type": "TL",
+   "title": "Emergency Situations",
+   "minutes": 5,
+   "objective": "Follow a calm, safe order of actions in a breakdown, collision or medical emergency.",
+   "statement": "In an emergency, protect life first and deal with everything else afterwards.",
+   "body": [
+    "Emergencies are rare, but a clear order of actions helps you stay calm. Every situation is different, so use your judgement and always follow instructions from the emergency services."
+   ],
+   "steps": [
+    [
+     "Stop safely",
+     "Stop as safely as you can, away from moving traffic if possible. For example, pull into a safe side road if a warning light shows a serious fault."
+    ],
+    [
+     "Warn others",
+     "Switch on your hazard lights where appropriate so that other road users can see you."
+    ],
+    [
+     "Check on everyone",
+     "Ask whether anyone is hurt or unwell. For example, speak calmly to each passenger and look for signs of injury."
+    ],
+    [
+     "Call 999 when needed",
+     "Call 999 if anyone is seriously hurt or ill, or if there is danger. Give your location clearly and follow the call handler’s advice."
+    ],
+    [
+     "Move to safety if appropriate",
+     "Guide passengers away from traffic when it is safer to leave the vehicle. Do not move an injured person unless they are in immediate danger or you are told to."
+    ],
+    [
+     "Inform dispatch",
+     "Once everyone is safe, tell dispatch what happened and where you are, so they can support the passengers and arrange next steps."
+    ],
+    [
+     "Reassure and record",
+     "Keep passengers informed in a calm voice. Note the facts as soon as you can, such as the time, place and what you saw."
+    ]
+   ],
+   "review": [
+    {
+     "kind": "legal",
+     "note": "Verify the emergency sequence against the current Highway Code (breakdowns, motorways, incidents) and NHS or recognised first aid guidance."
+    },
+    {
+     "kind": "legal",
+     "note": "Confirm legal duties after a collision, including stopping, exchanging details and reporting to police, TfL and insurers, and add them if required."
+    },
+    {
+     "kind": "operational",
+     "note": "Confirm the Vantage Lane incident reporting and replacement vehicle process. Keep consistent with M11."
+    }
+   ]
+  }
+ ],
+ "questions": [
+  {
+   "lesson": 1,
+   "q": "Before leaving for a pickup, you notice a serious brake warning light. What should you do?",
+   "correct": "Do not carry passengers in the car and tell dispatch.",
+   "wrong": [
+    "Drive gently to the pickup and check the light afterwards.",
+    "Restart the car and carry on if the journey is short.",
+    "Complete the job and book a repair for the next day."
+   ],
+   "why": "A vehicle you believe is unsafe must not be used to carry passengers. Tell dispatch promptly.",
+   "difficulty": "easy",
+   "critical": true
+  },
+  {
+   "lesson": 2,
+   "q": "You stop in the City and a cyclist is approaching as your passenger reaches for the door. What should you do?",
+   "correct": "Warn the passenger and ask them to wait until it is clear.",
+   "wrong": [
+    "Sound the horn so the cyclist moves around the door.",
+    "Open your own door first to block the cyclist’s path.",
+    "Let the passenger out quickly before the cyclist arrives."
+   ],
+   "why": "Checking for cyclists and warning passengers prevents collisions when doors open.",
+   "difficulty": "easy",
+   "critical": false
+  },
+  {
+   "lesson": 3,
+   "q": "A family arrives at your car with a young child who was not on the booking, and no child seat is available. What should you do?",
+   "correct": "Stay parked and contact dispatch before going further.",
+   "wrong": [
+    "Let a parent hold the child, as the trip is short.",
+    "Seat the child in the back and drive more slowly than usual.",
+    "Ask the parents to accept responsibility and then set off."
+   ],
+   "why": "Do not guess when a child’s safety is involved. Pause and resolve the situation with dispatch.",
+   "difficulty": "medium",
+   "critical": true
+  },
+  {
+   "lesson": 6,
+   "q": "A passenger with a visual impairment is travelling with you. How should you offer help?",
+   "correct": "Ask what help they would like and follow their guidance.",
+   "wrong": [
+    "Take their arm and lead them, as this is quickest.",
+    "Speak for them to the hotel staff when you arrive.",
+    "Avoid offering help unless they ask you for it first."
+   ],
+   "why": "The passenger knows best what support is useful. Ask first and respect their answer.",
+   "difficulty": "easy",
+   "critical": false
+  },
+  {
+   "lesson": 7,
+   "q": "Your passenger collapses and appears seriously ill. After stopping safely and checking on them, what should you do?",
+   "correct": "Call 999 and follow the call handler’s advice.",
+   "wrong": [
+    "Call dispatch first and wait for their instructions.",
+    "Drive on quickly to find the nearest hospital yourself.",
+    "Finish the trip and ask someone at the destination to help."
+   ],
+   "why": "When life may be at risk, contact the emergency services first. Inform dispatch once help is on the way.",
+   "difficulty": "medium",
+   "critical": true
+  },
+  {
+   "lesson": 4,
+   "q": "What decides how much luggage you can actually carry on a booking?",
+   "correct": "The vehicle, the bag sizes and guidance from dispatch.",
+   "wrong": [
+    "The class maximum, whatever the size of the bags.",
+    "The number of bags the passenger says they usually bring.",
+    "Whatever fits once bags are placed on passengers’ laps."
+   ],
+   "why": "Class figures are maximums. The real limit depends on the vehicle and the bags, and the booking and dispatch are authoritative.",
+   "difficulty": "medium",
+   "critical": false
+  },
+  {
+   "lesson": 4,
+   "q": "A group’s luggage will not fit safely in your vehicle. What is the best response?",
+   "correct": "Explain politely and ask dispatch for a solution.",
+   "wrong": [
+    "Fit in what you can and leave the rest on the pavement.",
+    "Pack the bags on the seats so the group is not delayed.",
+    "Tell the group they booked the wrong car and drive away."
+   ],
+   "why": "Stay courteous, protect safety and involve dispatch to find another arrangement.",
+   "difficulty": "easy",
+   "critical": false
+  },
+  {
+   "lesson": 5,
+   "q": "You are loading two heavy hard cases and one soft leather bag. How should you arrange them?",
+   "correct": "Heavy cases at the bottom and the soft bag on top.",
+   "wrong": [
+    "The soft bag at the bottom to cushion the heavy cases.",
+    "In the order they are handed to you, to save time.",
+    "All items on their sides, with the soft bag by the opening."
+   ],
+   "why": "Heavy items low down are more stable, and lighter items on top are less likely to be crushed.",
+   "difficulty": "easy",
+   "critical": false
+  },
+  {
+   "lesson": 5,
+   "q": "A suitcase is much heavier than you expected and awkward to grip. What should you do?",
+   "correct": "Ask for help rather than risk lifting it alone.",
+   "wrong": [
+    "Lift it quickly in one movement to reduce the strain.",
+    "Twist round with it so you spend less time holding it.",
+    "Drag it by any loose strap into the back of the car."
+   ],
+   "why": "Getting help with a heavy or awkward load prevents injury and damage.",
+   "difficulty": "medium",
+   "critical": false
+  },
+  {
+   "lesson": 2,
+   "q": "Your passenger asks to be dropped on a busy bend in Belgravia. What should you do?",
+   "correct": "Explain and stop at a safer place as close as you can.",
+   "wrong": [
+    "Stop on the bend briefly with your hazard lights on.",
+    "Slow down on the bend and let them step out quickly.",
+    "Stop on the bend, since the passenger chose the spot."
+   ],
+   "why": "Choose a stopping place where the passenger can leave the vehicle safely, even if it is a little further on.",
+   "difficulty": "hard",
+   "critical": false
+  },
+  {
+   "lesson": 3,
+   "q": "Tomorrow’s booking includes two young children but says nothing about child seats. What should you do?",
+   "correct": "Confirm the child seat arrangements with dispatch today.",
+   "wrong": [
+    "Assume the parents will bring suitable seats with them.",
+    "Wait until pickup and see whether the children need them.",
+    "Bring any spare child seat you have, whatever their ages."
+   ],
+   "why": "Checking arrangements in advance avoids an unsafe situation or a failed pickup.",
+   "difficulty": "medium",
+   "critical": false
+  },
+  {
+   "lesson": 7,
+   "q": "After a collision, a passenger is injured but in no immediate danger where they are. What should you do?",
+   "correct": "Call 999 and avoid moving them unless advised to.",
+   "wrong": [
+    "Help them out of the car at once to check their injuries.",
+    "Move them to the pavement so the road can be cleared.",
+    "Drive them to a quieter street before calling for help."
+   ],
+   "why": "Moving an injured person can make injuries worse. Get expert help and move them only if there is immediate danger or you are told to.",
+   "difficulty": "hard",
+   "critical": true
+  }
+ ]
+}

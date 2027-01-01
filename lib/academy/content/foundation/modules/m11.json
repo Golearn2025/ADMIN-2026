@@ -1,0 +1,185 @@
+{
+  "number": 11,
+  "title": "Communication & Incident Management",
+  "summary": "Learn how to keep dispatch informed, handle complaints and lost property, and respond calmly to incidents.",
+  "lessons": [
+    {
+      "type": "CON",
+      "title": "Communication with Dispatch",
+      "minutes": 3,
+      "objective": "Give dispatch a clear, factual update that helps it act quickly.",
+      "statement": "Give dispatch the facts early, and say what you need.",
+      "body": [
+        "A useful update says which job you are on, what has happened and what help you need. Contact dispatch only when it is safe to do so."
+      ],
+      "setting": "You have stopped safely on the way to collect a family in Richmond. A warning light has appeared on the dashboard, and you call dispatch.",
+      "turns": [
+        ["Dispatch", "Good morning, dispatch speaking. How can I help?"],
+        ["Chauffeur", "Good morning. I am on my way to the 10:30 collection in Richmond."],
+        ["Dispatch", "Thank you. Is everything all right?"]
+      ],
+      "choice": {
+        "prompt": "What do you say next?",
+        "correct": "“A warning light came on, so I have stopped safely near Kew. I may be late. How would you like me to proceed?”",
+        "why": "You explain the problem, your location and the likely effect on the booking, then ask for direction. Dispatch can act straight away.",
+        "wrong": [
+          ["“The car is playing up again and this morning has been very difficult. I am not sure what is going on with it.”", "This gives no clear facts about the problem, your location or the effect on the pickup."],
+          ["“There is a small issue with the car, but please do not worry. I will sort it out myself and call you later.”", "Holding back the details stops dispatch from planning for a possible delay or arranging help."],
+          ["“A warning light is on. I have told the family to book another car, so you can take this job off my list.”", "Decisions about replacing a vehicle or changing a booking should be agreed with dispatch."]
+        ]
+      },
+      "approvedReply": "I am on the 10:30 collection. Here is what has happened, where I am and what I need from you."
+    },
+    {
+      "type": "TXT",
+      "title": "Using the Vantage Lane Driver App",
+      "minutes": 4,
+      "objective": "Use the Driver App carefully and accurately throughout each job.",
+      "statement": "What you record in the Driver App should match what is really happening.",
+      "body": [
+        "The Driver App is where you follow your jobs and record their progress. Dispatch relies on these updates to understand where each journey stands.",
+        "Before you set off, read the booking carefully. Check the time, the pickup point and any instructions, and note whether it is a one way, return, hourly, daily or fleet booking.",
+        "For example, you are booked for an hourly job in Mayfair. Reading the details in advance helps you prepare for several stops and ask dispatch about anything unclear.",
+        "Keep your phone charged and secure, and use the app only when it is safe. The information in it is confidential, so keep the screen private and do not share screenshots.",
+        "If the app does not work as expected or a detail looks wrong, contact dispatch. Guessing or leaving an update out can lead to confusion for dispatch and the client."
+      ],
+      "points": [
+        ["do", "Read before you drive", "Check the booking details and instructions before setting off."],
+        ["do", "Report problems", "Tell dispatch if the app is not working or the details look wrong."],
+        ["avoid", "Using the app while driving", "Deal with updates when the vehicle is safely stopped."],
+        ["avoid", "Sharing what is on screen", "Keep booking information private."]
+      ],
+      "review": [
+        {"kind": "operational", "note": "Confirm that booking details and instructions are shown to chauffeurs in the Driver App, how dispatch uses status updates, and the fallback process if the app fails."},
+        {"kind": "policy", "note": "Confirm the draft confidentiality standard on unauthorised screenshots."},
+        {"kind": "legal", "note": "Verify guidance on mobile phone use while driving and on handling personal data in the app."}
+      ]
+    },
+    {
+      "type": "TL",
+      "title": "Booking Status Updates",
+      "minutes": 3,
+      "objective": "Record each job status in the right order and at the right time.",
+      "statement": "Update each stage when it happens.",
+      "body": [
+        "The Driver App has four main job actions. Follow them in order on a journey from Chelsea to the City."
+      ],
+      "steps": [
+        ["Slide to Start Trip", "Use this when you set off to the pickup. For example, you leave for Chelsea with enough time to arrive early."],
+        ["Arrived at Pickup", "Use this when you reach the pickup point. Record it on arrival, even if the passenger is not yet outside."],
+        ["Passenger Onboard", "Use this once the passenger is with you. Make sure they are safely settled before you move off."],
+        ["Complete Job", "Use this when the journey has ended. For example, the passenger has arrived at their office in the City and has their belongings."]
+      ],
+      "review": [
+        {"kind": "operational", "note": "Confirm the exact moment chauffeurs should use each status action, especially “Passenger Onboard” and “Complete Job”, and how to correct a mistaken update."}
+      ]
+    },
+    {
+      "type": "SC",
+      "title": "Passenger Complaints",
+      "minutes": 3,
+      "objective": "Respond to a complaint calmly and pass it to dispatch.",
+      "statement": "Listen first, put right what you can and pass on the rest.",
+      "body": [
+        "You collect Mr Bennett in Knightsbridge. Heavy traffic delayed you, and he is clearly annoyed as he gets into the car."
+      ],
+      "choice": {
+        "quote": "This is unacceptable. I expect a refund for today.",
+        "prompt": "How do you respond?",
+        "correct": "Apologise for the delay, listen, and offer to pass his concerns to dispatch.",
+        "why": "A calm apology and careful listening show respect. Dispatch can look into the complaint and discuss any refund with the client.",
+        "wrong": [
+          ["Explain in detail how bad the traffic was so that he sees it was not your fault.", "A long defence can sound like an excuse and increase his frustration."],
+          ["Promise him a full refund so that he calms down before the journey begins.", "You are not in a position to promise a refund. Dispatch should handle that request."],
+          ["Apologise briefly and say nothing to dispatch, hoping he forgets about it.", "Dispatch needs to know about the complaint so that it can follow up properly."]
+        ]
+      },
+      "review": [
+        {"kind": "policy", "note": "Confirm the complaints process and that refunds and compensation are handled only by dispatch or the office."}
+      ]
+    },
+    {
+      "type": "TL",
+      "title": "Lost Property",
+      "minutes": 4,
+      "objective": "Handle an item left in your vehicle safely and discreetly.",
+      "statement": "Keep found items safe, private and reported.",
+      "body": [
+        "Checking the cabin after every journey helps you find forgotten items quickly. If you find something, follow these steps and any instructions from dispatch."
+      ],
+      "steps": [
+        ["Check the cabin", "Look over the seats, door pockets and luggage area after each drop-off. You might find a phone between the seats after a journey to Belgravia."],
+        ["Consider safety", "If an item looks suspicious or dangerous, do not touch it. Move away and call the emergency services, then tell dispatch."],
+        ["Keep the item secure", "Store an ordinary item somewhere safe and out of sight. Do not look through wallets, bags or documents."],
+        ["Report it to dispatch", "Describe the item and say when and where you found it. For example, report a black scarf found after the 14:00 drop-off."],
+        ["Follow return instructions", "Let dispatch arrange the next step. Return the item only as instructed, even if you remember the passenger’s address."]
+      ],
+      "review": [
+        {"kind": "legal", "note": "Verify lost property handling, storage and reporting against current TfL and UK requirements, and confirm the suspicious item guidance."},
+        {"kind": "operational", "note": "Confirm the internal lost property process, including whether chauffeurs may ever return items directly."}
+      ]
+    },
+    {
+      "type": "SC",
+      "title": "Accidents & Vehicle Breakdowns",
+      "minutes": 4,
+      "objective": "Put safety first after an accident or breakdown.",
+      "statement": "People come first, then dispatch, then the schedule.",
+      "body": [
+        "You are driving a passenger through Kensington when another car hits the rear of your vehicle at low speed. Both cars have stopped, and your passenger says their neck hurts."
+      ],
+      "choice": {
+        "prompt": "What do you do first?",
+        "correct": "Make the scene as safe as you can, check on the passenger and call the emergency services.",
+        "why": "Safety and medical help come first when someone may be hurt. Tell dispatch as soon as it is safe, so it can support you and the client.",
+        "wrong": [
+          ["Call dispatch and wait for its advice before deciding whether the passenger needs help.", "Dispatch should be told quickly, but a possible injury needs emergency help without delay."],
+          ["Offer to drive the passenger on to their meeting, as the damage to the car looks minor.", "Continuing the journey ignores a possible injury and leaves the accident undealt with."],
+          ["Go and speak to the other driver about who caused the collision before anything else.", "Checking on people’s safety comes before any discussion. Avoid arguing about blame."]
+        ]
+      },
+      "review": [
+        {"kind": "legal", "note": "Verify accident and breakdown guidance against current UK law, Highway Code, TfL and insurer requirements, including exchanging details and reporting duties."},
+        {"kind": "operational", "note": "Confirm the internal accident and breakdown procedure, including replacement vehicles and breakdown cover."}
+      ]
+    },
+    {
+      "type": "CL",
+      "title": "Incident Reporting & Escalation",
+      "minutes": 3,
+      "objective": "Report an incident clearly and know when to escalate it.",
+      "statement": "Report early, stick to the facts and escalate when safety is at risk.",
+      "body": [
+        "An incident can be an accident, a safety concern, a serious complaint or anything else that affects a passenger or a journey. Use this checklist to report it well."
+      ],
+      "checks": [
+        ["Deal with danger first", "Call the emergency services if anyone is injured or in danger."],
+        ["Tell dispatch promptly", "Make contact as soon as it is safe, even if you do not yet have every detail."],
+        ["Give the time and place", "Say when and where the incident happened and which booking it involved."],
+        ["Stick to the facts", "Describe what you saw and heard. Keep guesses and opinions out of your report."],
+        ["Say what you have done", "Explain any action already taken and whether anyone needs help now."],
+        ["Raise safeguarding concerns", "If you are worried about the safety or welfare of a child or vulnerable adult, report it promptly."],
+        ["Keep it confidential", "Share details only with those who need them for an official or lawful reason."],
+        ["Follow up", "Provide any further details dispatch asks for and check what you should do next."]
+      ],
+      "review": [
+        {"kind": "legal", "note": "Verify incident reporting, safeguarding escalation and data protection guidance against current UK and TfL requirements."},
+        {"kind": "operational", "note": "Confirm the internal incident reporting channel, required records and escalation contacts."}
+      ]
+    }
+  ],
+  "questions": [
+    {"lesson": 1, "q": "Which message to dispatch is the most useful?", "correct": "“Road closed near my 9:00 pickup. Please advise on a meeting point.”", "wrong": ["“There are problems everywhere today and I really need some help soon.”", "“Something has come up with my next pickup. Call me when you can.”", "“The traffic is terrible again. I will update you if it gets worse.”"], "why": "A good update identifies the job, states the problem and says what help is needed.", "difficulty": "easy", "critical": false},
+    {"lesson": 3, "q": "When should you use “Slide to Start Trip” in the Driver App?", "correct": "When you set off to the pickup.", "wrong": ["When the passenger gets into the vehicle.", "When you arrive at the pickup point.", "When you first look at the booking the day before."], "why": "“Slide to Start Trip” shows that you are on your way to the pickup.", "difficulty": "easy", "critical": false},
+    {"lesson": 4, "q": "A passenger complains angrily about the route you took. What is the best first response?", "correct": "Listen calmly and acknowledge their concern.", "wrong": ["Interrupt to explain why your route was best.", "Offer a discount on the journey to settle the matter.", "Suggest that they raise it with someone else later."], "why": "Listening calmly shows respect and helps settle the situation before you pass the complaint on.", "difficulty": "easy", "critical": false},
+    {"lesson": 5, "q": "You find a wallet in the back of your car after dropping off a passenger. What should you do?", "correct": "Keep it secure and report it to dispatch.", "wrong": ["Look through it for a card and call the owner’s office.", "Leave it on the seat in case the owner comes back.", "Drive to the passenger’s home and post it through the door."], "why": "Keeping the item secure and reporting it protects the owner’s property and privacy.", "difficulty": "medium", "critical": false},
+    {"lesson": 6, "q": "After a collision, your passenger appears to be injured. What is your priority?", "correct": "Make things safe and call the emergency services.", "wrong": ["Take photos of the damage to both vehicles.", "Arrange another car to finish the journey.", "Ask the other driver to accept responsibility first."], "why": "The safety of the people involved comes first. Other tasks follow once help is on the way.", "difficulty": "medium", "critical": true},
+    {"lesson": 2, "q": "The Driver App stops responding just before a pickup. What should you do?", "correct": "Contact dispatch and follow its instructions.", "wrong": ["Carry on and mention it at the end of the week.", "Ask the passenger to update the client for you.", "Assume the job is cancelled and go home."], "why": "Dispatch can tell you how to proceed and keep track of the job while the problem is sorted out.", "difficulty": "easy", "critical": false},
+    {"lesson": 7, "q": "Which note is best for an incident report?", "correct": "“At 18:10 the passenger said the door had hit their bag.”", "wrong": ["“The passenger was probably trying to get money out of us again.”", "“It was the usual sort of problem that happens on busy evenings.”", "“I think someone else must have damaged the bag earlier in the day.”"], "why": "A good report records times and what was actually seen or said, without speculation.", "difficulty": "medium", "critical": false},
+    {"lesson": 1, "q": "You are driving and realise you need to give dispatch a detailed update. What should you do?", "correct": "Stop in a safe place before dealing with it.", "wrong": ["Type the message quickly at the next red light.", "Ask your passenger to read out the booking for you.", "Hold the phone low and send a short voice message."], "why": "Your attention must stay on the road. Deal with detailed communication when safely stopped.", "difficulty": "medium", "critical": false},
+    {"lesson": 3, "q": "Which order of job actions is correct in the Driver App?", "correct": "Slide to Start Trip, Arrived at Pickup, Passenger Onboard, Complete Job", "wrong": ["Arrived at Pickup, Slide to Start Trip, Passenger Onboard, Complete Job", "Slide to Start Trip, Passenger Onboard, Arrived at Pickup, Complete Job", "Arrived at Pickup, Passenger Onboard, Slide to Start Trip, Complete Job"], "why": "The journey record begins when you set off, followed by arrival, the passenger boarding and completion.", "difficulty": "easy", "critical": false},
+    {"lesson": 4, "q": "A regular client asks you to promise a refund after a late arrival. What do you say?", "correct": "“I am sorry about the delay. I will ask dispatch to look into this for you.”", "wrong": ["“As you travel with us often, I am sure a full refund will be fine.”", "“Refunds are never given for delays, so I am afraid I cannot help.”", "“I can take something off the price if you pay me directly today.”"], "why": "You acknowledge the problem and pass the request to dispatch without making promises.", "difficulty": "hard", "critical": false},
+    {"lesson": 2, "q": "A friend asks to see the Driver App to find out who you drove today. What do you do?", "correct": "Politely refuse and keep the screen private.", "wrong": ["Show them one booking without the passenger’s surname.", "Let them look briefly, as long as they take no photo.", "Share the pickup area and time of the journey only."], "why": "Booking and journey information is confidential and must not be shared.", "difficulty": "easy", "critical": false},
+    {"lesson": 7, "q": "During a journey you become worried about a vulnerable passenger’s welfare, but you are not completely sure. What should you do?", "correct": "Report your concern promptly through the proper channel.", "wrong": ["Wait until you have proof before telling anyone.", "Mention it only if the same thing happens on another journey.", "Discuss it with other chauffeurs to see what they think."], "why": "You do not need proof to raise a welfare concern. If anyone is in immediate danger, call the emergency services.", "difficulty": "hard", "critical": false}
+  ]
+}

@@ -1,0 +1,306 @@
+{
+  "number": 6,
+  "title": "Commercial Integrity & No Direct Bookings",
+  "summary": "Learn how to protect Vantage Lane’s client relationships and respond politely to requests for private bookings, personal contact details and direct payments.",
+  "lessons": [
+    {
+      "type": "TXT",
+      "title": "Protecting the Vantage Lane Relationship",
+      "minutes": 4,
+      "objective": "Explain why client relationships and future bookings stay with Vantage Lane.",
+      "statement": "The client trusts Vantage Lane, and you represent that trust on every journey.",
+      "body": [
+        "When you collect a passenger, you are there because the client booked with Vantage Lane. The client may be the passenger, a family member, an assistant or a company. Either way, the booking relationship belongs with Vantage Lane.",
+        "Commercial integrity means keeping that relationship where it belongs. Under Vantage Lane’s internal standards, you do not seek or accept private bookings from clients you meet through your work.",
+        "Imagine you drive Mr Ellery from Belgravia to an office in the City. He enjoys the journey and asks how he can travel with you again. That is a compliment, and the right response is to thank him and direct him to Vantage Lane.",
+        "Keeping bookings with Vantage Lane protects everyone involved. The journey is recorded, dispatch can support the client if plans change, and a replacement chauffeur can be arranged if you are unavailable.",
+        "A private arrangement removes that support. If something goes wrong, dispatch knows nothing about the journey, and the client’s trust in the service is damaged.",
+        "You can still be warm and helpful. Thank the passenger, make the official route sound easy, and let dispatch know about any enquiry that needs follow-up."
+      ],
+      "points": [
+        ["do", "Welcome the compliment", "Thank the passenger sincerely before you explain how to book."],
+        ["do", "Direct enquiries to Vantage Lane", "Invite the client to book through Vantage Lane and offer to pass the enquiry to dispatch."],
+        ["avoid", "Offering private journeys", "Never suggest that a client can book you outside Vantage Lane."]
+      ],
+      "review": [
+        {"kind": "policy", "note": "Confirm the draft commercial integrity standards introduced here: no direct private bookings, no personal contact details or business cards, no unauthorised direct payment or fare negotiation, no unauthorised subcontracting, no requesting tips, and all enquiries directed to Vantage Lane."},
+        {"kind": "operational", "note": "Confirm the official booking channel chauffeurs should give clients and whether chauffeurs should pass enquiries to dispatch."},
+        {"kind": "legal", "note": "Check that restrictions on direct bookings are consistent with chauffeur contracts and applicable UK law."}
+      ]
+    },
+    {
+      "type": "SC",
+      "title": "Private Booking Requests",
+      "minutes": 3,
+      "objective": "Decline a generous offer for a private booking without offending the passenger.",
+      "statement": "A larger offer does not change the answer, and a polite refusal keeps the client.",
+      "body": [
+        "You have just brought Ms Hartwell from an event to her home in Richmond. She is pleased with your service and wants you for a full day next Saturday.",
+        "She suggests arranging it between the two of you, without involving Vantage Lane."
+      ],
+      "choice": {
+        "quote": "I’ll pay you £500 directly for Saturday. Let’s keep this between us.",
+        "prompt": "What is the best way to respond?",
+        "correct": "Thank her and invite her to book Saturday through Vantage Lane.",
+        "why": "You recognise her appreciation and keep the booking with Vantage Lane. You can also offer to pass her request to dispatch so that booking is easy for her.",
+        "wrong": [
+          ["Accept the offer, as long as you have no other jobs that day.", "A free diary does not make a private booking acceptable. The client came to you through Vantage Lane, so the booking should go through Vantage Lane."],
+          ["Tell her firmly that her offer is against the rules and leave.", "A blunt refusal can embarrass the passenger and make her less likely to book again. Decline warmly and give her the correct way to book."],
+          ["Say you will think about it and let her know later in the week.", "Leaving the offer open suggests that a private booking is possible. Give a clear and courteous answer straight away."]
+        ]
+      }
+    },
+    {
+      "type": "CON",
+      "title": "Personal Telephone Numbers",
+      "minutes": 3,
+      "objective": "Respond courteously when a passenger asks for your personal number for future bookings.",
+      "statement": "Give the client a reliable way to book, and keep your personal number private.",
+      "body": [
+        "Passengers often ask for a number simply because they want convenience. Show them that Vantage Lane can look after them just as easily."
+      ],
+      "setting": "Outside a restaurant in Chelsea, at the end of an evening journey.",
+      "turns": [
+        ["Passenger", "That was a lovely drive. Thank you for being so patient with the traffic."],
+        ["Chauffeur", "It’s my pleasure, Mr Okafor. I’m glad you enjoyed the journey."],
+        ["Passenger", "Could I have your mobile number? I’d like to call you directly next time."],
+        ["Chauffeur", "That’s very kind of you to say."],
+        ["Passenger", "It would be so much easier than going through the office."]
+      ],
+      "choice": {
+        "prompt": "What do you say next?",
+        "correct": "“Vantage Lane handles all my bookings. May I ask the team to contact you?”",
+        "why": "This reply is friendly, clear and helpful. It protects the client relationship and gives the passenger an easy next step.",
+        "wrong": [
+          ["“Here it is, but please only use it if the office can’t help you.”", "Giving your number as a backup still opens the door to private bookings. Keep all future bookings with Vantage Lane."],
+          ["“No, I’m not allowed to do that. You’ll have to sort it out yourself.”", "This sounds cold and leaves the passenger without help. Explain the right route and offer to assist."],
+          ["“Let me take your number instead, and I’ll call you about next time.”", "Collecting the passenger’s number for future bookings has the same effect as giving out your own. Booking details are for the current journey only."]
+        ]
+      },
+      "approvedReply": "Thank you, that’s very kind. All bookings go through Vantage Lane, and I’d be happy to ask the team to contact you.",
+      "review": [
+        {"kind": "operational", "note": "Confirm how chauffeurs contact passengers during an active job and whether personal numbers are masked."},
+        {"kind": "legal", "note": "Verify data protection guidance on using passenger contact details from bookings."}
+      ]
+    },
+    {
+      "type": "DD",
+      "title": "Business Cards & Personal Advertising",
+      "minutes": 3,
+      "objective": "Keep personal promotion out of the vehicle and refer requests for other drivers to Vantage Lane.",
+      "statement": "On a Vantage Lane journey, the only service you promote is Vantage Lane.",
+      "body": [
+        "Personal business cards, stickers and social media handles in the vehicle invite clients to book outside Vantage Lane. The same applies when you recommend another driver privately.",
+        "For example, a passenger in Marylebone may ask whether you know another driver for her colleague. Refer that request to Vantage Lane too."
+      ],
+      "do": [
+        ["Keep the cabin free of promotion", "Check door pockets and seat backs so that no personal cards or flyers are left behind."],
+        ["Refer requests for another driver", "Say, “Vantage Lane would be delighted to arrange a chauffeur for your colleague.”"],
+        ["Pass on the details", "With the passenger’s agreement, tell dispatch what is needed so the team can follow up."],
+        ["Use only approved materials", "Hand out company information only when Vantage Lane has provided or approved it."]
+      ],
+      "dont": [
+        ["Hand out personal business cards", "Even one card left with a passenger encourages a private booking."],
+        ["Recommend a friend or colleague", "Passing work privately to another driver takes it away from Vantage Lane and leaves the client unsupported."],
+        ["Share your own website or social media", "Mentioning a personal business page is another form of private advertising."],
+        ["Pass a job to someone else yourself", "If you cannot complete a booking, tell dispatch. Never subcontract it on your own."]
+      ],
+      "review": [
+        {"kind": "policy", "note": "Confirm whether any Vantage Lane business cards or approved materials exist for chauffeurs to hand out, and the rule on subcontracting."}
+      ]
+    },
+    {
+      "type": "SC",
+      "title": "Cash, Tips & Additional Payments",
+      "minutes": 4,
+      "objective": "Handle an offer of cash for an extra journey and understand the standard on tips.",
+      "statement": "Changes to a journey go through dispatch, and payment is never agreed privately.",
+      "body": [
+        "Under Vantage Lane’s standards, you do not negotiate fares, take unauthorised payments or ask for tips. If a passenger offers a tip, follow Vantage Lane’s guidance and check with dispatch if you are unsure.",
+        "You have dropped Mr Lindqvist at a gallery in St James’s, which completes his one-way booking. He now wants you to wait and take him on to Canary Wharf."
+      ],
+      "choice": {
+        "quote": "Wait here for half an hour and take me to Canary Wharf. I’ll give you cash for it.",
+        "prompt": "What should you do?",
+        "correct": "Offer to contact dispatch so they can arrange the extra journey.",
+        "why": "Dispatch can confirm availability and arrange the booking and payment properly. The passenger gets help, and the journey is recorded.",
+        "wrong": [
+          ["Accept the cash and agree a fair price with him yourself.", "Agreeing a private fare and taking unauthorised cash breaks Vantage Lane’s commercial standards. The extra journey would also be unknown to dispatch."],
+          ["Drive him now and tell dispatch about it later that evening.", "Starting an unconfirmed journey can clash with other bookings and leaves payment unclear. Confirm with dispatch before you commit."],
+          ["Explain that the booking has ended and drive away.", "Refusing without offering help wastes a chance to serve the client well. Dispatch may be able to arrange the journey quickly."]
+        ]
+      },
+      "review": [
+        {"kind": "policy", "note": "Confirm whether chauffeurs may accept unsolicited tips, how tips are recorded, and whether any authorised cash collection exists."},
+        {"kind": "operational", "note": "Confirm the process for extending a journey or adding an extra journey at the passenger’s request."},
+        {"kind": "legal", "note": "Verify private hire licensing requirements for additional journeys agreed directly with a passenger."}
+      ]
+    },
+    {
+      "type": "CON",
+      "title": "Corporate Clients & Executive Assistants",
+      "minutes": 4,
+      "objective": "Reassure an executive assistant who wants your personal number while keeping bookings with Vantage Lane.",
+      "statement": "Corporate clients rely on one managed account, so every booking should go through it.",
+      "body": [
+        "Companies often need a clear record of who travelled, when and at what cost. A private arrangement can cause problems for the assistant, the passenger and their finance team."
+      ],
+      "setting": "A phone call while you are parked in the City, after dropping off a company director.",
+      "turns": [
+        ["Executive Assistant", "Hello, it’s Priya, Mr Castellano’s assistant. He was very impressed this morning."],
+        ["Chauffeur", "Thank you, Priya. I’m very pleased to hear that."],
+        ["Executive Assistant", "His diary changes constantly. Can you give me your personal number so I can book you directly?"],
+        ["Chauffeur", "I understand. Flexibility is clearly important for him."],
+        ["Executive Assistant", "Exactly. I just need to know someone reliable will be there."]
+      ],
+      "choice": {
+        "prompt": "How do you reply?",
+        "correct": "“Our dispatch team manages every change. I can ask them to call you today.”",
+        "why": "You address her real concern, which is reliability. Dispatch can support her even when you are unavailable, and the company keeps a proper record.",
+        "wrong": [
+          ["“Of course. As it’s for a company account, my personal number is fine.”", "The standard applies to corporate and private clients alike. Direct arrangements can also bypass the company’s own booking records."],
+          ["“I can give it to you for changes on the day and for future bookings.”", "Offering your number for future bookings creates a private channel. Changes and new bookings should go through dispatch."],
+          ["“That’s against company policy, so I really can’t help you with it.”", "This dismisses her concern. Show her how Vantage Lane will support her instead."]
+        ]
+      },
+      "approvedReply": "I’d be glad to drive Mr Castellano again. Please book through Vantage Lane so the team can support you with any changes, and I’ll let them know you called.",
+      "review": [
+        {"kind": "operational", "note": "Confirm whether clients may request a preferred chauffeur and how dispatch handles same-day changes from executive assistants."}
+      ]
+    },
+    {
+      "type": "POL",
+      "title": "Breaches, Reporting & Consequences",
+      "minutes": 4,
+      "objective": "Recognise breaches of commercial integrity and know when to tell dispatch.",
+      "statement": "If an offer or arrangement feels unclear, speak to dispatch before you act.",
+      "body": [
+        "These are Vantage Lane’s internal standards for commercial integrity. Breaking them can harm client trust, leave journeys without support and damage your working relationship with Vantage Lane."
+      ],
+      "rules": [
+        ["No private bookings", "Do not ask for or accept direct bookings from clients you meet through Vantage Lane."],
+        ["No personal contact channels", "Do not give out your personal number, cards or online details for future bookings."],
+        ["No private fares or payments", "Do not negotiate prices or accept payments that Vantage Lane has not authorised."],
+        ["No unauthorised subcontracting", "Never pass a Vantage Lane job to another driver yourself."],
+        ["No requesting tips", "Never ask a passenger for a tip or suggest that one is expected."],
+        ["Report concerns to dispatch", "Tell dispatch about persistent private offers, payment problems or anything you are unsure about. Stick to the facts."],
+        ["Be honest about mistakes", "If you think you have handled a situation wrongly, tell dispatch promptly so it can be put right."]
+      ],
+      "closing": "Honest, open conduct protects the client, Vantage Lane and your own reputation.",
+      "review": [
+        {"kind": "policy", "note": "Confirm which approaches chauffeurs must report, the reporting channel, and any consequences of a breach. No sanctions have been stated."},
+        {"kind": "legal", "note": "Have any consequences or restrictions reviewed against chauffeur contracts before adding them."}
+      ]
+    }
+  ],
+  "questions": [
+    {
+      "lesson": 1,
+      "q": "After a journey to Kensington, a passenger asks how she can ride with you again. What is the best response?",
+      "correct": "Thank her and suggest booking through Vantage Lane.",
+      "wrong": ["Give her your number in case the office is busy.", "Tell her which days you are usually free for private hire.", "Explain that chauffeurs cannot discuss future travel at all."],
+      "why": "Thanking the passenger and directing her to Vantage Lane is courteous and protects the client relationship.",
+      "difficulty": "easy",
+      "critical": false
+    },
+    {
+      "lesson": 2,
+      "q": "A regular passenger offers you £500 to drive him privately on your day off. What should you do?",
+      "correct": "Politely decline and direct him to Vantage Lane.",
+      "wrong": ["Accept, because the work falls on your day off.", "Accept only if he agrees to pay in advance.", "Decline and suggest a lower price through a friend."],
+      "why": "Clients you meet through Vantage Lane should always book through Vantage Lane, whatever the amount or the day.",
+      "difficulty": "easy",
+      "critical": false
+    },
+    {
+      "lesson": 4,
+      "q": "A passenger asks if you can recommend another driver for her business partner. What do you do?",
+      "correct": "Refer her to Vantage Lane for the extra booking.",
+      "wrong": ["Share the number of a driver you trust.", "Offer to arrange a colleague and pass on the details.", "Tell her you are unable to help with other drivers."],
+      "why": "Requests for additional drivers are enquiries for Vantage Lane, which can arrange and support the journey.",
+      "difficulty": "medium",
+      "critical": false
+    },
+    {
+      "lesson": 5,
+      "q": "At the end of a one-way trip, the passenger offers cash for a further journey across London. What is your first step?",
+      "correct": "Contact dispatch to arrange the extra journey.",
+      "wrong": ["Agree a price and collect the cash on arrival.", "Make the journey and report it at the end of your shift.", "Take the cash and ask dispatch to record it later."],
+      "why": "Dispatch should confirm any extra journey before it starts, so that the booking and payment are handled properly.",
+      "difficulty": "medium",
+      "critical": false
+    },
+    {
+      "lesson": 6,
+      "q": "An executive assistant wants your personal number because her director’s schedule changes often. Which reply is best?",
+      "correct": "Explain that dispatch handles changes and offer to have them call.",
+      "wrong": ["Give your number, but ask her to use it only for urgent changes.", "Ask her to message you directly and copy in dispatch when she can.", "Tell her that schedule changes are not something you deal with."],
+      "why": "Directing her to dispatch meets her need for flexibility and keeps the corporate account properly managed.",
+      "difficulty": "medium",
+      "critical": false
+    },
+    {
+      "lesson": 3,
+      "q": "A passenger in Mayfair asks for your mobile number for future bookings. Which response keeps to Vantage Lane standards?",
+      "correct": "“All my bookings go through Vantage Lane. Shall I ask them to call you?”",
+      "wrong": ["“I’ll give you my number, but please keep it for occasional trips only.”", "“Let me have your number instead, and I’ll be in touch about next week.”", "“I’m afraid I can’t discuss that. You’ll need to find another way to book.”"],
+      "why": "A good reply is warm, keeps your number private and makes the official booking route easy.",
+      "difficulty": "easy",
+      "critical": false
+    },
+    {
+      "lesson": 7,
+      "q": "You realise you may have dealt with a client’s booking request in the wrong way. What should you do?",
+      "correct": "Tell dispatch promptly and explain what happened.",
+      "wrong": ["Wait to see whether the client raises it.", "Contact the client privately to settle the matter.", "Mention it only if a similar request happens again."],
+      "why": "Reporting a possible mistake early gives Vantage Lane the chance to put it right.",
+      "difficulty": "medium",
+      "critical": false
+    },
+    {
+      "lesson": 1,
+      "q": "Why does keeping every booking with Vantage Lane benefit the client?",
+      "correct": "The journey is recorded and backed by dispatch.",
+      "wrong": ["The client is guaranteed the same chauffeur each time.", "The client avoids having to confirm any journey details.", "The chauffeur can adjust the fare to suit the client."],
+      "why": "An official booking gives the client a record of the journey and support from dispatch if plans change.",
+      "difficulty": "medium",
+      "critical": false
+    },
+    {
+      "lesson": 2,
+      "q": "You have declined a private booking, but the passenger insists and raises the offer. What is the most professional reply?",
+      "correct": "“I appreciate it, but I can only drive you through Vantage Lane.”",
+      "wrong": ["“Leave it with me and I’ll see how I feel nearer the time.”", "“I’ve already said no, so please don’t ask me about it again.”", "“Perhaps we could discuss it once this journey is out of the way.”"],
+      "why": "Stay gracious and consistent. A clear answer with the official alternative respects the passenger and the standard.",
+      "difficulty": "hard",
+      "critical": false
+    },
+    {
+      "lesson": 4,
+      "q": "Before a Vantage Lane job, you notice your old private-hire cards in a rear door pocket. What should you do?",
+      "correct": "Remove them from the vehicle before the pickup.",
+      "wrong": ["Leave them, provided you don’t hand them out.", "Move them to the front so passengers must ask.", "Keep one in case a passenger asks for your details."],
+      "why": "Personal advertising should not be available to passengers on a Vantage Lane journey.",
+      "difficulty": "easy",
+      "critical": false
+    },
+    {
+      "lesson": 5,
+      "q": "Which approach to tips matches Vantage Lane’s standards?",
+      "correct": "Never ask for a tip or imply that one is expected.",
+      "wrong": ["Mention tips only at the end of longer journeys.", "Suggest a tip when you have helped with heavy luggage.", "Ask for a tip only if the client booked personally."],
+      "why": "Requesting tips puts pressure on the passenger and is against Vantage Lane’s standards.",
+      "difficulty": "easy",
+      "critical": false
+    },
+    {
+      "lesson": 7,
+      "q": "You can no longer cover a booking you accepted, and another driver offers to take it for you. What should you do?",
+      "correct": "Tell dispatch so they can reassign it.",
+      "wrong": ["Pass the job on and tell the passenger who is coming.", "Let the other driver go and update dispatch afterwards.", "Check with the client and then hand it over yourself."],
+      "why": "Only Vantage Lane should reassign its bookings. Passing on a job yourself is unauthorised subcontracting.",
+      "difficulty": "hard",
+      "critical": false
+    }
+  ]
+}

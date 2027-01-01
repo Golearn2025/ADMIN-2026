@@ -1,0 +1,235 @@
+{
+  "number": 3,
+  "title": "Vehicle Presentation & Preparation",
+  "summary": "Prepare a clean, comfortable and well-stocked vehicle that is ready for every journey.",
+  "lessons": [
+    {
+      "type": "IMG",
+      "title": "The Vantage Lane Vehicle Standard",
+      "minutes": 3,
+      "objective": "Describe the condition expected of every vehicle before a Vantage Lane journey.",
+      "statement": "Every passenger should feel like the first person to use the car that day.",
+      "body": [
+        "The vehicle is where the passenger spends most of their time with you. Its condition tells them how much care has gone into their journey.",
+        "The Vantage Lane vehicle standard applies to every class, from Executive and Luxury to SUV and MPV. The car should be clean inside and out, with a neutral, welcoming cabin.",
+        "Preparation also covers what the passenger may not see at first. Think of a clean luggage compartment, working amenities and enough fuel or charge.",
+        "Imagine collecting a client in Belgravia after an earlier airport run. A quick check finds a wrapper in the door pocket, and you remove it before the client arrives.",
+        "Left behind, that wrapper suggests the car was prepared in a hurry. A consistent check before each job prevents this."
+      ],
+      "photo": "welcome",
+      "photoBrief": "A chauffeur standing beside an immaculate black luxury car on a quiet London street in daylight.",
+      "points": [
+        ["do", "Reset the car after every job", "Check seats, door pockets and floor before the next passenger arrives."],
+        ["do", "Look from the passenger’s seat", "Sit in the rear now and then to see what the passenger sees."],
+        ["avoid", "Relying on a morning clean alone", "The car can lose its finish during a busy day."]
+      ],
+      "review": [
+        { "kind": "policy", "note": "Confirm the draft vehicle presentation standards: clean exterior, wheels and windows, spotless interior, no visible personal belongings, neutral cabin, clean luggage compartment and appropriate fuel or battery reserve." }
+      ]
+    },
+    {
+      "type": "DD",
+      "title": "Exterior Presentation",
+      "minutes": 3,
+      "objective": "Keep the outside of the vehicle presentable throughout the working day.",
+      "statement": "A clean exterior is the first sign of a well-kept vehicle.",
+      "body": [
+        "London rain and road dirt can quickly dull a clean car. Walk around the vehicle before each collection and pay attention to the areas passengers touch and see."
+      ],
+      "do": [
+        ["Walk around the whole car", "Check the paintwork, bumpers, wheels and windows on every side."],
+        ["Clean handles and door sills", "Passengers touch and step past these areas as they get in."],
+        ["Keep the glass clear", "Clean windows and mirrors give everyone a clear view."],
+        ["Plan washes around your work", "Allow time to clean the car properly before a busy day."]
+      ],
+      "dont": [
+        ["Check only the driver’s side", "The passenger may enter from the other side of the car."],
+        ["Ignore dirty wheels", "Brake dust and mud spoil the look of an otherwise clean car."],
+        ["Rub dry dirt with a dry cloth", "This can scratch the paint, so use a suitable cleaning method."],
+        ["Leave cleaning to the pickup point", "Washing the car as the passenger arrives looks unprepared."]
+      ]
+    },
+    {
+      "type": "IMG",
+      "title": "Interior Presentation",
+      "minutes": 3,
+      "objective": "Prepare a spotless, neutral cabin that is free of personal items.",
+      "statement": "The cabin belongs to the passenger for the length of the journey.",
+      "body": [
+        "Inside the car, passengers notice small details. Seats, carpets, screens and door pockets should all be clean and free of dust or crumbs.",
+        "Keep personal belongings out of sight. Coats, food, receipts and your own drinks make the cabin feel like someone else’s space.",
+        "Smoking and vaping are not permitted in the vehicle. The smell can linger long after and is difficult to remove.",
+        "Before a collection in Marylebone, you sit briefly in the rear seat. From there you spot fingerprints on the window and a cable tangled on the floor.",
+        "Fixing these takes a minute and gives the passenger a calm, ordered space. An untidy cabin can make even a premium car feel ordinary."
+      ],
+      "photo": "cabin",
+      "photoBrief": "A spotless rear cabin with clean leather seats, clear carpets and an open rear door, with no personal items visible.",
+      "points": [
+        ["do", "Check hidden spots", "Look in door pockets, seat gaps and under the front seats."],
+        ["do", "Store your belongings discreetly", "Keep personal items secured and out of the passenger’s view."],
+        ["avoid", "Eating in the vehicle", "Crumbs and food smells can remain in the cabin."]
+      ],
+      "review": [
+        { "kind": "policy", "note": "Confirm that the smoking and vaping ban covers chauffeurs and passengers at all times, including outside bookings." },
+        { "kind": "legal", "note": "Verify the no-smoking wording against current UK rules for workplace and private hire vehicles." }
+      ]
+    },
+    {
+      "type": "IMG",
+      "title": "Official Water & Refreshment Standards",
+      "minutes": 4,
+      "objective": "Stock the cabin with the correct type, quantity and quality of water.",
+      "statement": "Fresh, sealed water should be ready for every passenger.",
+      "body": [
+        "Vantage Lane specifies FIJI Water and Cano Water. Offer still water as standard, in its sealed original container of 330 to 500 ml.",
+        "Provide at least one for each booked passenger and never fewer than two per journey. Carry extra for long journeys.",
+        "Water is included at no extra charge. Replace any opened or used container after the journey, and never offer an opened one again.",
+        "Check each container before placing it. Remove damaged packaging and keep your stock away from excessive heat.",
+        "For example, three passengers are booked from Canary Wharf, so you prepare at least three. If only one is opened, you replace that one and check the others before the next job."
+      ],
+      "photo": "neutral",
+      "photoBrief": "Sealed FIJI Water and Cano Water containers neatly placed in the rear cabin of a luxury car.",
+      "points": [
+        ["do", "Count against the booking", "Check the number of passengers and allow extra for a long journey."],
+        ["do", "Keep spare stock cool", "Store replacements away from direct sun and heat."],
+        ["avoid", "Substituting other brands", "Plan your stock ahead and ask dispatch if you cannot obtain the specified water."]
+      ],
+      "review": [
+        { "kind": "policy", "note": "Confirm the draft water standard: FIJI Water and Cano Water only, still as standard, 330–500 ml, one per booked passenger, minimum two per journey, extra for long journeys, no extra charge. Confirm who supplies and pays for water, what counts as a long journey, whether sparkling water or other refreshments are ever offered, and what to do if stock is unavailable." }
+      ]
+    },
+    {
+      "type": "CL",
+      "title": "Charging Cables & Passenger Amenities",
+      "minutes": 3,
+      "objective": "Check that the expected passenger amenities are present, clean and working.",
+      "statement": "An amenity only counts when it works.",
+      "body": [
+        "Passengers often rely on small comforts during the journey. Test and restock them before you need them."
+      ],
+      "checks": [
+        ["Test the USB-C cable", "Connect a device and confirm that it charges."],
+        ["Test the Lightning cable", "Check that the cable works and is undamaged."],
+        ["Arrange cables neatly", "Place them where the passenger can reach them easily."],
+        ["Stock premium tissues", "Make sure they are clean, plentiful and easy to find."],
+        ["Pack a black umbrella", "Keep it dry and within quick reach for arrivals in the rain."],
+        ["Provide hand sanitiser", "Keep it clean and discreetly placed."],
+        ["Check wireless charging, if fitted", "This is recommended, so test it if your vehicle has it."],
+        ["Check Wi-Fi or tablets, if provided", "These are optional, so make sure any you offer are working."]
+      ],
+      "review": [
+        { "kind": "policy", "note": "Confirm the amenities list: USB-C and Lightning cables, premium tissues, black umbrella and hand sanitiser as standard; wireless charging recommended; Wi-Fi and tablets optional." }
+      ]
+    },
+    {
+      "type": "SC",
+      "title": "Temperature, Music & Fragrance",
+      "minutes": 3,
+      "objective": "Set a neutral cabin environment and adapt it to the passenger’s wishes.",
+      "statement": "Start with a neutral cabin and let the passenger set the tone.",
+      "body": [
+        "Under the Vantage Lane standard, start with the cabin at about 20–22 °C and the music off. Avoid strong air fresheners.",
+        "You are about to collect a passenger in Richmond on a cold morning. You have been listening to the radio on the way."
+      ],
+      "choice": {
+        "prompt": "How should you prepare the cabin before the passenger gets in?",
+        "correct": "Set about 20–22 °C, turn the radio off and adjust later if asked.",
+        "why": "A comfortable temperature and a quiet cabin suit most passengers. You can then adapt to their preference.",
+        "wrong": [
+          ["Set the heating to maximum and keep the radio playing quietly.", "Very high heat can be uncomfortable, and music should be off unless requested or agreed."],
+          ["Set about 20–22 °C and choose calm jazz in case they enjoy it.", "The temperature is right, but the choice of music belongs to the passenger."],
+          ["Turn the radio off and add a strong air freshener for a fresh feel.", "Strong air fresheners can be unpleasant and should be avoided."]
+        ]
+      },
+      "review": [
+        { "kind": "policy", "note": "Confirm the initial cabin temperature of about 20–22 °C, music off by default and no strong air fresheners." }
+      ]
+    },
+    {
+      "type": "DD",
+      "title": "Luggage Compartment Preparation",
+      "minutes": 3,
+      "objective": "Keep the luggage compartment clean, clear and ready for the booked luggage.",
+      "statement": "The passenger’s luggage deserves the same care as the passenger.",
+      "body": [
+        "Passengers often watch as their bags are loaded. A clean, empty compartment shows that you are ready for them.",
+        "Capacity depends on the vehicle and the size of the bags. If the luggage on the booking may not fit, contact dispatch before the journey."
+      ],
+      "do": [
+        ["Vacuum the compartment", "Remove dirt, leaves and grit that could mark luggage."],
+        ["Clear the space", "Keep your own equipment minimal, secured and tidy."],
+        ["Check for damp", "Dry any wet patches before you load the passenger’s bags."],
+        ["Review the booked luggage", "Read the booking so you know what to expect."]
+      ],
+      "dont": [
+        ["Store loose personal bags there", "They take up space and can get mixed with the passenger’s items."],
+        ["Leave muddy equipment inside", "Dirt can transfer to suitcases and clothing."],
+        ["Assume everything will fit", "Large or unusual items may need checking in advance."],
+        ["Overload the space", "Forcing bags in can damage them or stop the boot closing safely."]
+      ],
+      "review": [
+        { "kind": "operational", "note": "Confirm where chauffeurs should keep personal items and cleaning equipment, and the process when booked luggage may not fit." }
+      ]
+    },
+    {
+      "type": "TXT",
+      "title": "Vehicle Range & Journey Preparation",
+      "minutes": 4,
+      "objective": "Plan enough fuel or charge and prepare the vehicle for the booked journey.",
+      "statement": "The passenger’s journey should not include a stop for your fuel.",
+      "body": [
+        "Before each job, read the booking carefully. Note the pickup, destination, passenger numbers, luggage and any special instructions.",
+        "Make sure you have a comfortable reserve of fuel or battery charge. Allow for traffic, weather, waiting time and possible changes of plan.",
+        "Hourly and daily bookings need extra care because the route may change. If anything is unclear, confirm it with dispatch before you start.",
+        "Suppose you have an hourly booking in Knightsbridge followed by a trip to Richmond. Charging or refuelling beforehand means you can accept an extra stop without worry.",
+        "Running low during a journey causes delay and anxiety for the passenger. Warning lights or faults should also be dealt with before you travel and raised with dispatch if they affect the booking."
+      ],
+      "points": [
+        ["do", "Plan a generous reserve", "Include the return or onward trip and any waiting time."],
+        ["do", "Act on warning lights early", "Check any fault before setting off and tell dispatch if the job is affected."],
+        ["avoid", "Cutting it fine", "An unplanned fuel or charging stop disrupts the passenger’s schedule."]
+      ],
+      "review": [
+        { "kind": "operational", "note": "Confirm whether Vantage Lane sets a minimum fuel or charge level, and the procedure for vehicle faults before a job." },
+        { "kind": "legal", "note": "Verify any guidance on vehicle roadworthiness and warning lights." }
+      ]
+    },
+    {
+      "type": "CL",
+      "title": "Interactive Pre-Journey Checklist",
+      "minutes": 5,
+      "objective": "Work through a complete preparation check in a realistic order.",
+      "statement": "A steady routine catches the details that memory misses.",
+      "body": [
+        "Use this practice checklist for an imaginary booking: two passengers travelling from Chelsea to an evening event. Go through each step as if you were standing beside your car.",
+        "This exercise is for learning only. On a real job, follow the booking and any instructions from dispatch."
+      ],
+      "checks": [
+        ["Read the booking", "Confirm the time, addresses, two passengers, luggage and instructions."],
+        ["Check fuel or charge", "Make sure you have a comfortable reserve for the whole job."],
+        ["Look for warning lights", "Start the vehicle and check that nothing needs attention."],
+        ["Inspect the exterior", "Walk around and check paintwork, wheels, glass and handles."],
+        ["Reset the cabin", "Clean all surfaces and remove personal items from view."],
+        ["Clear the luggage space", "Make sure it is clean, dry and empty enough for the bags."],
+        ["Place the water", "Set out at least two sealed containers of the specified water."],
+        ["Test the amenities", "Check cables, tissues, umbrella and hand sanitiser."],
+        ["Set the cabin climate", "Aim for about 20–22 °C and switch the music off."],
+        ["Check yourself", "Take a final look at your suit, shoes and grooming."]
+      ]
+    }
+  ],
+  "questions": [
+    { "lesson": 1, "q": "You have just dropped off one passenger and have another pickup soon. How should you prepare the cabin?", "correct": "Check the rear seats, pockets and floor for anything left.", "wrong": ["Assume it is fine because the last journey was short.", "Leave the check until the end of your working day.", "Tidy only the side where the last passenger was sitting."], "why": "A quick reset after every job keeps the car ready for the next passenger.", "difficulty": "easy", "critical": false },
+    { "lesson": 4, "q": "One passenger is booked on a short journey. What is the minimum number of waters to have ready?", "correct": "Two", "wrong": ["One", "None, unless requested", "One between every two passengers"], "why": "The standard is at least one per booked passenger and at least two per journey.", "difficulty": "medium", "critical": false },
+    { "lesson": 6, "q": "How should music be set before the passenger gets in?", "correct": "Off, unless it has been requested or agreed.", "wrong": ["Playing quietly on a classical station.", "Set to whatever is popular that week.", "On at low volume with the news channel."], "why": "Music stays off by default so the passenger can choose.", "difficulty": "easy", "critical": false },
+    { "lesson": 8, "q": "Your battery is lower than you would like before an hourly booking. What is the best decision?", "correct": "Charge beforehand and allow a comfortable reserve.", "wrong": ["Start the job and charge while the passenger waits.", "Rely on the first part of the booking being short.", "Ask the passenger to keep the journey shorter."], "why": "Hourly bookings can change, so start with enough range in reserve.", "difficulty": "easy", "critical": false },
+    { "lesson": 3, "q": "Where should your coat and lunch be before a collection?", "correct": "Stored securely out of sight.", "wrong": ["Placed neatly on the front seat.", "Left in the rear footwell.", "Kept in a rear door pocket."], "why": "Personal belongings should not be visible in the cabin.", "difficulty": "easy", "critical": false },
+    { "lesson": 2, "q": "Which areas deserve particular attention because passengers touch or step past them?", "correct": "Door handles and sills.", "wrong": ["The roof and the aerial.", "The boot floor and parcel shelf.", "The number plates and the grille."], "why": "Clean handles and sills keep the passenger’s hands and clothes clean.", "difficulty": "easy", "critical": false },
+    { "lesson": 5, "q": "Which pair of charging cables should you have ready?", "correct": "USB-C and Lightning.", "wrong": ["USB-C and Micro-USB.", "Lightning and Mini-USB.", "Micro-USB and Mini-USB."], "why": "The standard amenities include both USB-C and Lightning cables.", "difficulty": "easy", "critical": false },
+    { "lesson": 7, "q": "The booking lists several large cases and you doubt they will fit. What should you do?", "correct": "Contact dispatch before the journey.", "wrong": ["Wait and try to fit them at pickup.", "Plan to put the extra cases on a seat.", "Tell the passenger at pickup to repack."], "why": "Raising the concern early gives dispatch time to find a solution.", "difficulty": "medium", "critical": false },
+    { "lesson": 4, "q": "After a journey, one water container is half full. What do you do with it?", "correct": "Remove it and replace it with a sealed one.", "wrong": ["Close it tightly and keep it for later.", "Keep it as a spare for a later passenger.", "Put it back in its place for the next journey."], "why": "Opened or used water is always replaced and never reused.", "difficulty": "medium", "critical": false },
+    { "lesson": 6, "q": "During the journey the passenger says they feel cold. What is the best response?", "correct": "Adjust the temperature to suit them.", "wrong": ["Explain that the setting is the company standard.", "Keep it unchanged because the trip is nearly over.", "Turn the heat to maximum without checking again."], "why": "The starting temperature is a guide and should be adjusted to the passenger’s preference.", "difficulty": "medium", "critical": false },
+    { "lesson": 9, "q": "While doing your pre-journey check, you find that a charging cable no longer works. What next?", "correct": "Replace it with a working cable before the pickup.", "wrong": ["Leave it in place, as few passengers use cables.", "Mention it only if the passenger tries to use it.", "Coil it neatly so that it looks ready for use."], "why": "Amenities should be tested and working before they are offered.", "difficulty": "medium", "critical": false },
+    { "lesson": 8, "q": "A warning light appears as you prepare to leave for a pickup. What is the most responsible action?", "correct": "Check it before travelling and tell dispatch if the job is affected.", "wrong": ["Carry on and look at it once the passenger has been dropped off.", "Set off now and check the meaning of the light at the pickup point.", "Complete the pickup first so that the passenger is not kept waiting."], "why": "Dealing with faults early protects safety and gives dispatch time to respond.", "difficulty": "hard", "critical": false }
+  ]
+}

@@ -1,0 +1,182 @@
+{
+  "number": 2,
+  "title": "Professional Appearance & Grooming",
+  "summary": "Learn the Vantage Lane dress code, grooming standards and body language that create a confident first impression.",
+  "lessons": [
+    {
+      "type": "IMG",
+      "title": "The Importance of First Impressions",
+      "minutes": 3,
+      "objective": "Explain why your appearance affects a passenger’s confidence before the journey begins.",
+      "statement": "The passenger meets your appearance before they hear your voice.",
+      "body": [
+        "Passengers often form a view of you within moments. Before you speak, your clothing, grooming and posture suggest how carefully you will look after them.",
+        "A smart, consistent appearance also helps the passenger recognise you as their chauffeur. This matters in busy places such as hotel entrances and arrival halls.",
+        "Imagine a guest stepping out of a restaurant in Knightsbridge on a busy evening. A chauffeur in a pressed suit, standing calmly by the car, is easy to identify and approach.",
+        "A creased shirt or a distracted posture can make the same guest hesitate. They may wonder whether the rest of the service will be equally careless.",
+        "Check your appearance before every collection, including the last one of the day. Small adjustments take seconds and protect that first impression."
+      ],
+      "photo": "arrival",
+      "photoBrief": "A smartly dressed chauffeur standing upright beside a black car outside a London hotel entrance, ready to greet a passenger.",
+      "points": [
+        ["do", "Check before each collection", "Look over your jacket, collar and shoes while you wait."],
+        ["do", "Be easy to recognise", "Stand calmly where the passenger can see you."],
+        ["avoid", "Getting ready in front of the passenger", "Finish adjusting your clothing before the passenger arrives."]
+      ]
+    },
+    {
+      "type": "POL",
+      "title": "The Official Vantage Lane Dress Code",
+      "minutes": 4,
+      "objective": "Identify the main elements of the Vantage Lane dress code.",
+      "statement": "One shared dress code gives every passenger a familiar welcome.",
+      "body": [
+        "The dress code is an internal Vantage Lane standard. It helps every chauffeur look professional and recognisable.",
+        "The same standard of formality applies to all chauffeurs, with equivalent options for women."
+      ],
+      "rules": [
+        ["Tailored business suit", "Wear a well-fitted business suit in black, dark navy or charcoal."],
+        ["White shirt", "Wear a clean, pressed white shirt."],
+        ["Champagne-gold tie", "Wear a champagne-gold tie as the signature detail of the dress code."],
+        ["Formal shoes and belt", "Wear polished black formal shoes, with a matching formal belt where appropriate."],
+        ["Grooming and accessories", "Keep your grooming neat, your accessories discreet and your fragrance minimal."],
+        ["Sunglasses", "Remove your sunglasses when you greet the passenger."],
+        ["Equivalent standards", "Female chauffeurs follow an equivalent standard of colour, formality and presentation."]
+      ],
+      "closing": "If you are unsure whether an item meets the dress code, check with dispatch before your next booking.",
+      "review": [
+        { "kind": "policy", "note": "Confirm the draft appearance standards: suit colours, white shirt, champagne-gold tie, black shoes, matching belt, grooming, accessories, fragrance and sunglasses. Confirm who supplies the tie and who answers dress code questions." },
+        { "kind": "policy", "note": "Define the equivalent dress code for female chauffeurs, including suit styles, blouse or shirt, and whether a tie or an alternative such as a scarf applies." },
+        { "kind": "legal", "note": "Check the dress code for equality considerations, including religious dress, disability adjustments and gender-neutral options." }
+      ]
+    },
+    {
+      "type": "IMG",
+      "title": "Suit, Shirt & Champagne-Gold Tie",
+      "minutes": 3,
+      "objective": "Prepare your suit, shirt and tie so they look sharp throughout the day.",
+      "statement": "Fit, cleanliness and care matter more than the label.",
+      "body": [
+        "Your suit should fit well and let you move comfortably. You need to drive, open doors and lift luggage without straining the fabric.",
+        "Start each day in a fresh white shirt. Check the collar and cuffs, because marks show there first.",
+        "The champagne-gold tie is the detail that links you to Vantage Lane. Tie a neat knot, keep it centred and make sure the tie is clean and flat.",
+        "Suppose you spill coffee on your cuff between jobs in the City. A spare shirt kept in a garment bag lets you change in private and arrive looking fresh.",
+        "If you carry on with a visible stain, the passenger may notice it as you open the door. Looking after your clothing shows the same care you bring to the journey."
+      ],
+      "photo": "appearance",
+      "photoBrief": "A full-length portrait of a chauffeur in a tailored dark suit, pressed white shirt and neatly knotted champagne-gold tie.",
+      "points": [
+        ["do", "Brush and press your suit", "Remove lint and creases before you start work."],
+        ["do", "Carry a spare shirt", "Keep it clean and out of sight in a garment bag."],
+        ["avoid", "Overfilled pockets", "Bulky items in your jacket pockets spoil the line of the suit."]
+      ],
+      "review": [
+        { "kind": "policy", "note": "Confirm whether the tie guidance needs an equivalent for female chauffeurs and whether carrying a spare shirt is recommended or required." }
+      ]
+    },
+    {
+      "type": "DD",
+      "title": "Shoes, Accessories & Personal Presentation",
+      "minutes": 3,
+      "objective": "Choose footwear and accessories that support a polished, understated appearance.",
+      "statement": "The finishing details should be noticed only for their neatness.",
+      "body": [
+        "Shoes and accessories complete your appearance. Keep them simple, clean and practical for a full working day."
+      ],
+      "do": [
+        ["Polish your black formal shoes", "Keep a cloth in the car to remove dust or rain marks."],
+        ["Match your belt to your shoes", "Where you wear a belt, choose a plain formal one in black."],
+        ["Keep accessories discreet", "A simple watch or understated jewellery suits the dress code."],
+        ["Remove sunglasses to greet", "Eye contact makes your welcome feel open and personal."]
+      ],
+      "dont": [
+        ["Wear casual footwear", "Trainers and worn casual shoes do not suit a business suit."],
+        ["Choose a bold buckle", "Large logos and bright buckles draw attention away from the overall look."],
+        ["Wear distracting accessories", "Noisy bracelets or oversized items can interfere with your work."],
+        ["Greet from behind dark glasses", "Keeping sunglasses on can make you seem distant."]
+      ],
+      "review": [
+        { "kind": "policy", "note": "Confirm guidance on footwear styles, jewellery and outerwear such as overcoats." }
+      ]
+    },
+    {
+      "type": "TXT",
+      "title": "Hair, Grooming & Personal Hygiene",
+      "minutes": 3,
+      "objective": "Maintain grooming and hygiene that keep a shared cabin comfortable.",
+      "statement": "Good grooming is quiet, fresh and never overpowering.",
+      "body": [
+        "You share a small, enclosed space with the passenger. Freshness and neat grooming help them feel at ease.",
+        "Keep your hair clean and tidy, and keep any facial hair well maintained. Clean hands and nails matter too, as passengers see them when you open doors and handle luggage.",
+        "Use fragrance sparingly or not at all. A strong scent can be unpleasant on a long journey, especially for someone who is sensitive to it.",
+        "On a warm day of hourly hire in Kensington, you have a break between stops. Use it to freshen up, wash your hands and check your hair in a mirror.",
+        "Strong-smelling food, smoke or heavy aftershave can stay in the cabin. Preparing a small personal kit helps you avoid this and keeps every passenger comfortable."
+      ],
+      "points": [
+        ["do", "Pack a small grooming kit", "Include items such as a comb, deodorant and breath mints, stored out of sight."],
+        ["do", "Keep your hands clean", "Wash or clean your hands after eating and before meeting the passenger."],
+        ["avoid", "Using fragrance to cover odours", "Freshen up properly, as extra scent only adds to the problem."]
+      ],
+      "review": [
+        { "kind": "legal", "note": "Check that hair and grooming guidance is inclusive of different hair types, religious practices and medical needs." }
+      ]
+    },
+    {
+      "type": "DD",
+      "title": "Body Language & Professional Posture",
+      "minutes": 3,
+      "objective": "Use posture and gestures that appear calm, attentive and respectful.",
+      "statement": "Calm posture tells the passenger that everything is under control.",
+      "body": [
+        "How you stand and move is part of your presentation. Aim to look alert and relaxed at the same time."
+      ],
+      "do": [
+        ["Stand tall and relaxed", "Keep your shoulders easy and your hands resting naturally."],
+        ["Watch for the passenger", "Face the direction they will come from so you notice them promptly."],
+        ["Offer natural eye contact", "A brief, friendly look and a slight smile create a warm welcome."],
+        ["Move with care", "Walk at a measured pace and handle doors and bags gently."]
+      ],
+      "dont": [
+        ["Lean against the vehicle", "Leaning on the car looks careless while you wait."],
+        ["Scroll on your phone", "Looking down at your screen can make you miss the passenger."],
+        ["Fold your arms", "Crossed arms can appear impatient or unwelcoming."],
+        ["Crowd the passenger", "Standing too close or staring can make people uncomfortable."]
+      ]
+    },
+    {
+      "type": "SC",
+      "title": "Correct vs Incorrect Appearance",
+      "minutes": 3,
+      "objective": "Recognise and correct appearance problems before meeting the passenger.",
+      "statement": "Use the minutes before collection to put the details right.",
+      "body": [
+        "You have parked safely near an office in St James’s, well before a corporate collection on a bright afternoon.",
+        "In the mirror you notice that your tie is loose and your collar is creased. There is dust on your shoes, and you are wearing sunglasses."
+      ],
+      "choice": {
+        "prompt": "What should you do before the passenger comes out?",
+        "correct": "Fix your tie, collar and shoes now, and remove your sunglasses before greeting.",
+        "why": "Preparing early means you can give the passenger your full attention when they arrive.",
+        "wrong": [
+          ["Wait by the entrance now and fix your tie and collar when you see the passenger.", "Adjusting your clothes as the passenger approaches looks unprepared."],
+          ["Button your jacket over the loose tie and keep your sunglasses on in the bright sun.", "A loose tie is still visible, and sunglasses should come off when you greet the passenger."],
+          ["Fix your tie and collar now, and leave your shoes until the passenger is in the car.", "Dusty shoes affect the first impression, and you have time to deal with them now."]
+        ]
+      }
+    }
+  ],
+  "questions": [
+    { "lesson": 1, "q": "Why does a smart, consistent appearance help at a busy hotel entrance?", "correct": "It helps the passenger identify you and feel confident.", "wrong": ["It means you no longer need to confirm who the passenger is.", "It allows the hotel staff to handle the welcome for you.", "It guarantees that the passenger will want to talk on the way."], "why": "A professional appearance makes you recognisable and builds early confidence.", "difficulty": "easy", "critical": false },
+    { "lesson": 2, "q": "Which suit colour fits the Vantage Lane dress code?", "correct": "Charcoal", "wrong": ["Light grey", "Mid brown", "Royal blue"], "why": "The dress code specifies black, dark navy or charcoal.", "difficulty": "easy", "critical": false },
+    { "lesson": 4, "q": "You are wearing sunglasses on a sunny day in Chelsea. When should you remove them?", "correct": "Before you greet the passenger.", "wrong": ["Only if the passenger asks you to.", "Once you have set off on the journey.", "Only when you step inside a building."], "why": "Removing sunglasses when greeting allows eye contact and a more personal welcome.", "difficulty": "easy", "critical": false },
+    { "lesson": 5, "q": "How should you approach fragrance before a long journey?", "correct": "Use very little or none at all.", "wrong": ["Apply extra so it lasts the whole trip.", "Choose a strong scent to seem fresh.", "Apply it in the car just before pickup."], "why": "Minimal fragrance keeps the shared cabin comfortable for every passenger.", "difficulty": "easy", "critical": false },
+    { "lesson": 6, "q": "Which posture is best while you wait for a passenger outside an office?", "correct": "Standing upright and relaxed, facing the entrance.", "wrong": ["Leaning lightly on the car with your arms folded.", "Standing by the car checking messages on your phone.", "Waiting in the driver’s seat with the window down."], "why": "An upright, relaxed posture looks attentive and helps you notice the passenger.", "difficulty": "easy", "critical": false },
+    { "lesson": 3, "q": "You notice a mark on your shirt cuff an hour before your next job. What is the best action?", "correct": "Change into a clean spare shirt in a private place.", "wrong": ["Keep your jacket on and hope the cuff stays hidden.", "Pull your sleeves up slightly so the mark is less visible.", "Mention the mark to the passenger when you greet them."], "why": "A spare shirt lets you restore a fresh appearance before the passenger sees you.", "difficulty": "medium", "critical": false },
+    { "lesson": 3, "q": "What should you check when choosing a suit for work?", "correct": "That it fits well and lets you move comfortably.", "wrong": ["That it carries a recognisable designer label.", "That it is tight fitting for a sharper outline.", "That it has a noticeable pattern and texture."], "why": "A good fit looks professional and lets you drive and handle luggage with ease.", "difficulty": "medium", "critical": false },
+    { "lesson": 4, "q": "Rain has left marks on your black shoes between jobs. What should you do?", "correct": "Wipe them clean before the next collection.", "wrong": ["Leave them, as rain marks are expected in London.", "Change into dark trainers for the rest of the day.", "Stand behind the car door so they are less visible."], "why": "Keeping a cloth in the car lets you deal with marks quickly.", "difficulty": "medium", "critical": false },
+    { "lesson": 7, "q": "You arrive early and see that your jacket is creased and covered in lint. When should you deal with it?", "correct": "Straight away, before the passenger appears.", "wrong": ["While the passenger is saying goodbye to colleagues.", "At the first set of traffic lights on the journey.", "After the drop-off, ready for the following job."], "why": "Dealing with it early protects the first impression.", "difficulty": "medium", "critical": false },
+    { "lesson": 2, "q": "You are unsure whether a new item of clothing meets the dress code. What is the wisest step?", "correct": "Check with dispatch before wearing it for a booking.", "wrong": ["Wear it once and see whether any passenger comments.", "Ask another chauffeur what they would usually do.", "Wear it only on shorter or late-evening journeys."], "why": "Checking first avoids an inconsistent appearance in front of the passenger.", "difficulty": "medium", "critical": false },
+    { "lesson": 6, "q": "A passenger seems reserved when you greet them in Marylebone. Which approach is most respectful?", "correct": "Give a brief, friendly look and keep a comfortable distance.", "wrong": ["Hold steady eye contact until they begin to speak to you.", "Step closer so that they can hear you more easily.", "Look away completely throughout the whole greeting."], "why": "Natural eye contact and respectful space feel welcoming without pressure.", "difficulty": "hard", "critical": false },
+    { "lesson": 5, "q": "After a long, warm afternoon of driving, you have a short break before your next pickup. What is the best use of a few minutes?", "correct": "Freshen up, clean your hands and check your appearance.", "wrong": ["Add more aftershave to cover any sign of a long day.", "Eat a quick, hot meal in the car to save time later.", "Stay in the car and rest, as your suit still looks fine."], "why": "A short refresh keeps you and the cabin pleasant for the next passenger.", "difficulty": "hard", "critical": false }
+  ]
+}

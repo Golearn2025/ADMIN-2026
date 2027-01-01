@@ -1,0 +1,110 @@
+{
+  "number": 1,
+  "title": "Welcome to Vantage Lane",
+  "summary": "Discover the values, standards and professional conduct expected of every Vantage Lane chauffeur.",
+  "lessons": [
+    {
+      "type": "TXT",
+      "title": "Our Vision & Values",
+      "minutes": 3,
+      "objective": "Explain how integrity, reliability, respect and continuous improvement support the five core principles.",
+      "statement": "Trust is built one journey at a time.",
+      "body": [
+        "Our ambition is that every passenger feels confident choosing Vantage Lane again. Professionalism, Punctuality, Discretion, Safety and Hospitality show you how to achieve this.",
+        "Four values support those principles. Integrity and reliability give them strength, while respect and continuous improvement shape how you apply them.",
+        "Integrity means being honest, even when nobody is watching. Reliability means doing what you agreed, so the passenger and dispatch can depend on you.",
+        "Respect means treating every passenger and colleague with the same courtesy. Continuous improvement means learning from each journey and using feedback well.",
+        "Imagine you are held up on the way to a collection in Canary Wharf. You tell dispatch the truth early and give an accurate arrival time, so the client can adjust their plans.",
+        "If you hide the delay, the passenger waits without information and loses confidence. Honest, dependable conduct protects the relationship, even on a difficult day."
+      ],
+      "points": [
+        ["do", "Act with integrity", "Give dispatch accurate information about delays, mistakes and problems."],
+        ["do", "Be reliable", "Keep the commitments you make to the passenger and to dispatch."],
+        ["do", "Show equal respect", "Offer the same courtesy on every journey, whatever the length of the booking."],
+        ["do", "Keep improving", "Reflect on feedback and choose one thing to do better next time."]
+      ],
+      "review": [
+        { "kind": "policy", "note": "Confirm that integrity, reliability, respect and continuous improvement may be presented as Vantage Lane values supporting the five core principles, and that the vision wording is acceptable." }
+      ]
+    },
+    {
+      "type": "IMG",
+      "title": "The Vantage Lane Chauffeur Standard",
+      "minutes": 3,
+      "objective": "Describe the standard a passenger should experience on every Vantage Lane journey.",
+      "statement": "A different chauffeur should never mean a different standard.",
+      "body": [
+        "The Vantage Lane standard is the level of care a passenger can expect on every journey. It covers your preparation, appearance, vehicle, communication and conduct.",
+        "For the passenger, you are Vantage Lane. The client may never meet dispatch, so your work shapes their view of the whole company.",
+        "Consider an executive assistant who books cars for a visiting team in the City. One guest travels in the morning and another in the evening, each with a different chauffeur.",
+        "Both guests should find a well-presented chauffeur, a clean vehicle and a calm, courteous welcome. This consistency gives the assistant confidence to book again.",
+        "When one chauffeur cuts corners, the client questions every booking. Keep the standard steady on short trips, late evenings and busy days."
+      ],
+      "photo": "team",
+      "photoBrief": "A diverse team of Vantage Lane chauffeurs, men and women, standing together in matching dark suits outside a London building.",
+      "points": [
+        ["do", "Prepare before you set off", "Read the booking and check that you and your vehicle are ready."],
+        ["do", "Keep the same standard", "Give a short evening journey the same care as a full-day booking."],
+        ["avoid", "Lowering your effort", "A quiet or routine journey is still part of the client’s experience."]
+      ]
+    },
+    {
+      "type": "DD",
+      "title": "Driver vs Professional Chauffeur",
+      "minutes": 3,
+      "objective": "Distinguish basic driving from the attentive service of a professional chauffeur.",
+      "statement": "A professional chauffeur looks after the whole journey.",
+      "body": [
+        "Skilled driving is only the starting point. As a professional chauffeur, you also think about how the passenger feels before, during and after the drive.",
+        "Picture a family leaving a residence in Belgravia with several bags. Small choices in how you meet and assist them make the difference."
+      ],
+      "do": [
+        ["Be ready and visible", "Arrive ahead of time and wait where the passenger can find you easily."],
+        ["Offer help", "Greet the passenger and offer to assist with doors and luggage."],
+        ["Drive smoothly", "Brake and accelerate gently so the passenger can relax or work."],
+        ["Follow the passenger’s lead", "Talk when they welcome conversation and stay quiet when they prefer silence."]
+      ],
+      "dont": [
+        ["Wait out of sight", "Staying in the car around the corner leaves the passenger searching for you."],
+        ["Leave bags to the passenger", "Opening the boot from your seat and waiting feels impersonal."],
+        ["Rush between traffic lights", "Harsh braking and sudden lane changes make the journey uncomfortable."],
+        ["Fill every silence", "Starting conversations the passenger has not invited can feel intrusive."]
+      ]
+    },
+    {
+      "type": "SC",
+      "title": "Your First Passenger Experience",
+      "minutes": 3,
+      "objective": "Welcome a passenger discreetly when they are busy on a phone call.",
+      "statement": "A thoughtful welcome can be almost silent.",
+      "body": [
+        "You are waiting outside a hotel in Mayfair for your first collection. The hotel doorman points you out to the passenger, Mr Ellery.",
+        "Mr Ellery walks towards you with a small suitcase. He is on a phone call and gives you a brief nod."
+      ],
+      "choice": {
+        "prompt": "What is the best way to welcome Mr Ellery?",
+        "correct": "Acknowledge him quietly, offer help by gesture and confirm details at the first suitable pause.",
+        "why": "You show that you are ready without interrupting. Checking the details at a suitable moment keeps the journey accurate and respectful.",
+        "wrong": [
+          ["Introduce yourself clearly and ask him to confirm his name and destination before he gets in.", "Speaking over the call interrupts the passenger. A brief pause or the end of the call is a better moment."],
+          ["Take his suitcase straight from his hand, load it and open the door so he can keep talking.", "Taking luggage without an offer or agreement can surprise the passenger. Offer first and wait for a sign."],
+          ["Return to the driver’s seat and wait there so that you give him complete privacy for his call.", "Going back to your seat can look as if you have not noticed him. Stay available and attentive."]
+        ]
+      }
+    }
+  ],
+  "questions": [
+    { "lesson": 1, "q": "Which of these is one of the five core principles of Vantage Lane?", "correct": "Hospitality", "wrong": ["Efficiency", "Exclusivity", "Flexibility"], "why": "The five core principles are Professionalism, Punctuality, Discretion, Safety and Hospitality.", "difficulty": "easy", "critical": false },
+    { "lesson": 2, "q": "You realise you will be late for a collection in Chelsea. What shows integrity?", "correct": "Tell dispatch promptly and give an accurate arrival time.", "wrong": ["Wait a few minutes in case the traffic clears before saying anything.", "Give dispatch an optimistic time so the client stays calm.", "Mention the delay to the passenger only when you arrive."], "why": "Early and honest information lets dispatch and the client plan around the delay.", "difficulty": "easy", "critical": false },
+    { "lesson": 3, "q": "An assistant books several chauffeurs for a visiting team. What should each guest experience?", "correct": "The same standard of preparation and courtesy.", "wrong": ["A level of service chosen by each chauffeur on the day.", "Extra care only for the most senior guest in the group.", "A simpler service on the shorter journeys between meetings."], "why": "Consistency across chauffeurs builds the client’s confidence in Vantage Lane.", "difficulty": "easy", "critical": false },
+    { "lesson": 4, "q": "Your passenger is reading documents on the way to St James’s. Which driving style suits a professional chauffeur?", "correct": "Smooth braking and gentle acceleration.", "wrong": ["Quick moves between lanes to save a few minutes.", "Brisk acceleration followed by firm braking at lights.", "A faster pace on open roads and a slower one elsewhere."], "why": "Smooth driving helps the passenger relax or work comfortably.", "difficulty": "easy", "critical": false },
+    { "lesson": 5, "q": "A passenger approaches you in Kensington while on a video call. How should you greet them?", "correct": "With a quiet acknowledgement and an offer of help by gesture.", "wrong": ["With your full introduction so they know you are their chauffeur.", "By asking them to pause the call while you check the booking.", "By staying seated in the vehicle until their call has finished."], "why": "A discreet welcome shows attention without interrupting the call.", "difficulty": "medium", "critical": false },
+    { "lesson": 1, "q": "What does the principle of Hospitality ask of you?", "correct": "Anticipate individual needs without being intrusive.", "wrong": ["Keep the conversation going throughout the whole journey.", "Offer every passenger exactly the same extras in the same way.", "Ask the passenger regularly whether they need anything else."], "why": "Hospitality means noticing what the passenger needs and helping without intruding.", "difficulty": "medium", "critical": false },
+    { "lesson": 2, "q": "You receive feedback that your greeting felt rushed. Which response shows continuous improvement?", "correct": "Consider the feedback and adjust your next greeting.", "wrong": ["Set it aside because most passengers have not complained.", "Explain that the pickup point was unusually busy that day.", "Wait to see whether the same comment comes up again."], "why": "Using feedback to improve is a sign of a professional attitude.", "difficulty": "medium", "critical": false },
+    { "lesson": 2, "q": "You have agreed with dispatch to cover an early collection in Richmond. What best shows reliability?", "correct": "Prepare the night before so you can keep that commitment.", "wrong": ["Check in the morning whether the journey still suits you.", "Assume dispatch will remind you if anything changes overnight.", "Plan to leave at the last possible moment to get more rest."], "why": "Reliability means preparing properly and doing what you agreed.", "difficulty": "medium", "critical": false },
+    { "lesson": 3, "q": "It is your last job of a long day, a ten-minute trip in Marylebone. How should you approach it?", "correct": "Give it the same care as your first job of the day.", "wrong": ["Skip the preparation because the trip is very short.", "Focus on finishing quickly so the passenger gets home sooner.", "Keep the service basic, as the passenger will hardly notice."], "why": "Every journey represents Vantage Lane, however short or late it is.", "difficulty": "medium", "critical": false },
+    { "lesson": 4, "q": "A family arrives at your car in Belgravia with several bags. What would a professional chauffeur do?", "correct": "Greet them and offer to help with the bags.", "wrong": ["Open the boot from inside and let them load up.", "Load every bag at once without speaking to them.", "Wait until someone in the family asks for your help."], "why": "Offering help is attentive and lets the passengers decide what they would like.", "difficulty": "easy", "critical": false },
+    { "lesson": 5, "q": "A passenger you collected during a call ends the call before you set off. What should you do?", "correct": "Briefly introduce yourself and confirm the destination.", "wrong": ["Set off at once, as the booking already has the address.", "Ask whether the call went well to put them at ease.", "Remain silent for the whole journey in case they call again."], "why": "The end of the call is a suitable moment for a short introduction and a check of the details.", "difficulty": "hard", "critical": false },
+    { "lesson": 4, "q": "Your passenger gives short answers and looks out of the window. What is the best response?", "correct": "Let them travel in peace and remain available.", "wrong": ["Try a new topic that might interest them more.", "Point out landmarks along the route to be helpful.", "Ask directly whether something is bothering them."], "why": "Short answers often signal a preference for quiet. Respect that and stay attentive.", "difficulty": "hard", "critical": false }
+  ]
+}

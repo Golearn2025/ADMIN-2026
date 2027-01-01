@@ -1,0 +1,291 @@
+{
+  "number": 4,
+  "title": "Chauffeur Etiquette & Passenger Experience",
+  "summary": "Learn the manners, phrases and judgement that make every passenger feel welcome, comfortable and respected from greeting to farewell.",
+  "lessons": [
+    {
+      "type": "IMG",
+      "title": "The Art of Professional Hospitality",
+      "minutes": 3,
+      "objective": "Describe how attentive, discreet service shapes the passenger’s experience.",
+      "statement": "Good hospitality notices what the passenger needs and offers it calmly.",
+      "photo": "welcome",
+      "photoBrief": "A chauffeur in a dark suit greeting a passenger with a warm, restrained smile beside a clean black car outside a London hotel.",
+      "body": [
+        "Hospitality is one of the five core principles of Vantage Lane. It means making the passenger feel expected, welcome and at ease.",
+        "The best service is attentive and quiet. You watch for small signals, offer help once and accept the answer.",
+        "Imagine a rainy evening outside a hotel in Mayfair. The passenger steps out holding a coat and a phone, and you are ready with an umbrella: “Good evening. Allow me to keep you dry.”",
+        "Use courteous, natural English. “Certainly”, “Of course” and “Would you like some help?” sound warm without being stiff.",
+        "When you read the moment well, the passenger relaxes and remembers the journey fondly. When you ignore their needs or insist too much, even a short trip feels uncomfortable."
+      ],
+      "points": [
+        ["do", "Observe before you act", "Look at the weather, the bags and the passenger’s mood to judge what would help."],
+        ["do", "Offer, then respect the answer", "If the passenger says “No, thank you”, reply “Of course” and move on."],
+        ["avoid", "Overdoing the service", "Repeated offers and long explanations make the passenger feel watched."]
+      ]
+    },
+    {
+      "type": "TL",
+      "title": "Meeting the Passenger",
+      "minutes": 4,
+      "objective": "Follow a calm, orderly sequence when meeting a passenger.",
+      "statement": "A smooth meeting begins before the passenger arrives.",
+      "body": [
+        "The first minute sets the tone for the whole journey. A clear sequence helps you stay composed, even at a busy entrance in Knightsbridge."
+      ],
+      "steps": [
+        ["Prepare", "Read the booking and check the meeting point and any notes. For example, confirm whether the passenger will come out of the main entrance or a side door."],
+        ["Be visible", "Wait where the passenger can find you easily, following the booking instructions. Stand upright with your attention on the entrance."],
+        ["Greet", "Remove your sunglasses and greet the passenger with a smile. “Good morning. Welcome.” is a simple, confident start."],
+        ["Confirm discreetly", "Check that you have the right passenger without announcing details to others. You might ask quietly, “May I confirm your name, please?”"],
+        ["Offer help", "Offer to take the luggage before you move. “May I help you with your bags?”"],
+        ["Lead the way", "Show the passenger to the car and match their pace. “This way, please. The car is just outside.”"]
+      ],
+      "review": [
+        {"kind": "operational", "note": "Confirm the preferred way for chauffeurs to verify a passenger’s identity at pickup and whether chauffeurs should wait inside or beside the car."}
+      ]
+    },
+    {
+      "type": "CON",
+      "title": "Introducing Yourself",
+      "minutes": 3,
+      "objective": "Introduce yourself briefly and confirm the journey with confidence.",
+      "statement": "A good introduction is short, clear and courteous.",
+      "body": [
+        "Give a greeting, your name and the company you represent. Then confirm the destination quietly and offer help.",
+        "Use the form of address on the booking. If you are unsure, “Sir” or “Madam” is a safe and polite choice."
+      ],
+      "setting": "A hotel lobby in Belgravia on a weekday morning. You are collecting Ms Hale for a journey to Canary Wharf.",
+      "turns": [
+        ["Chauffeur", "Good morning. Are you expecting a car from Vantage Lane?"],
+        ["Passenger", "Yes, I am. I’m Eleanor Hale."],
+        ["Passenger", "Are you my driver?"]
+      ],
+      "choice": {
+        "prompt": "How do you introduce yourself?",
+        "correct": "Good morning, Ms Hale. I’m Daniel, your chauffeur from Vantage Lane. May I take your bag?",
+        "why": "You greet her by name, say who you are and offer help in a few natural words.",
+        "wrong": [
+          ["Hello, Eleanor. I’m Daniel. We’re off to Canary Wharf this morning, aren’t we? Let’s go.", "Using her first name uninvited is too familiar, and announcing the destination in a lobby is indiscreet."],
+          ["Yes, that’s me. The car is parked just round the corner, so please follow me this way.", "This skips your introduction and gives her no chance to accept help with her bag."],
+          ["Good morning, Ms Hale. I’m Daniel. I’ve driven in London for years. Is this your first visit?", "Talking about yourself and asking a personal question makes the introduction about you."]
+        ]
+      },
+      "approvedReply": "Good morning. My name is Daniel, and I’ll be your chauffeur today.",
+      "review": [
+        {"kind": "policy", "note": "Confirm whether chauffeurs should introduce themselves by first name and whether “Sir” and “Madam” are the preferred default forms of address."}
+      ]
+    },
+    {
+      "type": "IMG",
+      "title": "Opening and Closing Doors",
+      "minutes": 4,
+      "objective": "Open and close the passenger door safely and gracefully.",
+      "statement": "Hold the door with care and close it only when the passenger is settled.",
+      "photo": "cabin",
+      "photoBrief": "A chauffeur holding open the rear kerbside door of a black car while a passenger steps in from the pavement.",
+      "body": [
+        "Opening the door is a small gesture that shows care. Safety comes first, so stop where the passenger can get in and out safely and use the pavement side whenever you can.",
+        "Check for pedestrians, cyclists and traffic before you open the door. Hold it steady and stand clear so the passenger has room.",
+        "On a narrow street in Chelsea, the passenger is wearing a long coat. You wait until the coat, hands and feet are fully inside, then close the door gently but firmly.",
+        "Some passengers prefer to open their own door. Step aside with a polite “Of course” and let them do so.",
+        "A rushed door can trap a hand or a coat and spoil the passenger’s trust. A patient one makes the arrival feel effortless."
+      ],
+      "points": [
+        ["do", "Check the surroundings", "Look for cyclists, pedestrians and passing vehicles before opening any door."],
+        ["do", "Wait for the passenger to settle", "Make sure hands, feet, clothing and bags are clear before closing."],
+        ["avoid", "Slamming the door", "Close it with controlled, even pressure and check that it has shut properly."]
+      ],
+      "review": [
+        {"kind": "legal", "note": "Verify door-opening and stopping guidance against current UK road safety guidance, and confirm the preferred door etiquette."}
+      ]
+    },
+    {
+      "type": "DD",
+      "title": "Luggage Assistance",
+      "minutes": 3,
+      "objective": "Handle the passenger’s luggage with permission and care.",
+      "statement": "Every bag deserves the care its owner would give it.",
+      "body": [
+        "Luggage often holds valuables, gifts or important papers. Ask before you touch anything and handle each item carefully."
+      ],
+      "do": [
+        ["Ask first", "Say “May I take your luggage?” and wait for an answer."],
+        ["Check for fragile items", "Ask “Is there anything fragile I should take extra care with?”"],
+        ["Count the bags", "Note how many items you load so you can return them all."],
+        ["Hand bags back carefully", "Place each case upright on the pavement, within easy reach of the passenger."]
+      ],
+      "dont": [
+        ["Take personal items unasked", "Many passengers prefer to keep handbags, briefcases and laptop bags with them."],
+        ["Force bags into the boot", "Squeezing luggage in can damage it. If it will not fit safely, contact dispatch."],
+        ["Leave luggage unattended", "Keep the bags in sight while you help the passenger."],
+        ["Drag or drop cases", "Lift bags properly and set them down gently."]
+      ],
+      "review": [
+        {"kind": "operational", "note": "Confirm the procedure when luggage does not fit safely in the vehicle."}
+      ]
+    },
+    {
+      "type": "SC",
+      "title": "Passenger Seating Preferences",
+      "minutes": 3,
+      "objective": "Accommodate a passenger’s seating choice when it is safe to do so.",
+      "statement": "Let the passenger choose their seat whenever safety allows.",
+      "body": [
+        "Passengers have their own habits. Some like the seat behind you, others prefer more legroom or a particular side.",
+        "You have collected Mr Okafor in Kensington and opened the rear door on the pavement side. He pauses and looks towards the front passenger seat."
+      ],
+      "choice": {
+        "quote": "Would you mind if I sat in the front today? I feel a bit queasy in the back.",
+        "prompt": "The front seat is free and safe to use. What do you do?",
+        "correct": "Agree, make space for him and help him to the front seat safely.",
+        "why": "You respect his preference and look after his comfort while keeping boarding safe.",
+        "wrong": [
+          ["Explain that the rear seat is more comfortable and guide him in.", "This overrides a reasonable request and ignores that he feels unwell in the back."],
+          ["Agree, but suggest he tries the rear seat for the first part.", "This only half accepts his request and makes him insist."],
+          ["Call dispatch to ask for permission before you give him an answer.", "A simple, safe seating choice does not need to delay the journey."]
+        ]
+      },
+      "review": [
+        {"kind": "policy", "note": "Confirm whether adult passengers may choose the front seat and which rear seat chauffeurs should offer by default."}
+      ]
+    },
+    {
+      "type": "CON",
+      "title": "Professional Conversation",
+      "minutes": 4,
+      "objective": "Hold a polite conversation that follows the passenger’s lead.",
+      "statement": "Let the passenger lead the conversation.",
+      "body": [
+        "When a passenger wants to talk, be friendly and brief. Keep to light topics such as the weather, landmarks or the journey.",
+        "Avoid politics, religion, money and personal questions. Keep your attention on the road."
+      ],
+      "setting": "An afternoon journey from Richmond into central London. The passenger is visiting for a few days.",
+      "turns": [
+        ["Passenger", "It’s a lovely day. Is the weather always this changeable here?"],
+        ["Chauffeur", "It can be, Madam. We’ve been lucky this afternoon."],
+        ["Passenger", "Do you have a favourite part of London?"]
+      ],
+      "choice": {
+        "prompt": "What is the best reply?",
+        "correct": "I enjoy Richmond, especially the riverside. Have you had a chance to see much of the city?",
+        "why": "Your answer is warm and short, and it hands the conversation back to the passenger.",
+        "wrong": [
+          ["Richmond is pleasant, but the traffic and the council here make driving very difficult.", "Complaining about local issues brings a negative tone into a light conversation."],
+          ["I have many favourites. What brings you to London, and who are you staying with?", "Asking who she is staying with is too personal for a first conversation."],
+          ["I couldn’t really say, Madam. I prefer to concentrate on the driving.", "This sounds cold and closes down a friendly question that deserved a brief answer."]
+        ]
+      },
+      "approvedReply": "That’s very kind of you to ask. I hope you enjoy your stay."
+    },
+    {
+      "type": "SC",
+      "title": "Understanding When to Remain Silent",
+      "minutes": 3,
+      "objective": "Recognise when a passenger wants quiet and respond discreetly.",
+      "statement": "Silence is often the most considerate service you can offer.",
+      "body": [
+        "Short answers, a phone call, an open laptop or closed eyes usually mean the passenger wants quiet.",
+        "You are driving Ms Laurent from St James’s to the City. She is reading a document and gives one-word answers, but heavy traffic ahead may add time to the journey."
+      ],
+      "choice": {
+        "prompt": "What is the most appropriate way to handle this?",
+        "correct": "Mention the delay once, briefly, then leave her in peace.",
+        "why": "A single clear update gives her useful information and respects her wish to concentrate.",
+        "wrong": [
+          ["Say nothing at all, so that you do not disturb her reading.", "Respecting quiet does not mean withholding news that affects her plans."],
+          ["Explain the cause of the traffic and each alternative route.", "A long explanation interrupts her work more than she needs."],
+          ["Keep her updated every few minutes until the traffic clears.", "Frequent updates become a distraction. Speak again only if something important changes."]
+        ]
+      }
+    },
+    {
+      "type": "TXT",
+      "title": "Corporate & Executive Passengers",
+      "minutes": 4,
+      "objective": "Provide efficient, discreet service for business travellers.",
+      "statement": "For a business traveller, the car is often a private office.",
+      "body": [
+        "Corporate passengers often use the journey to prepare, rest or take calls. They value efficiency, calm and privacy.",
+        "The client who made the booking may be an assistant or a company. Follow the instructions on the booking and check any changes with dispatch.",
+        "At an office in Canary Wharf, two executives get in and continue a meeting. You confirm the destination once, keep the cabin quiet and drive smoothly so they can work.",
+        "Useful phrases include “Would you like the temperature adjusted?” and “We should arrive in about twenty minutes.” Give honest estimates and never promise an arrival time you cannot be sure of.",
+        "Reliable, discreet service builds the confidence of the whole company. Interruptions or careless talk about what you heard can damage that trust."
+      ],
+      "points": [
+        ["do", "Keep updates brief", "Share timing or route changes in one clear sentence."],
+        ["do", "Drive smoothly", "Gentle braking and acceleration help passengers read and work."],
+        ["avoid", "Joining in business talk", "Stay out of calls and meetings unless the passenger speaks to you."]
+      ],
+      "review": [
+        {"kind": "operational", "note": "Confirm how chauffeurs should handle journey changes requested by a passenger when the booker is someone else."}
+      ]
+    },
+    {
+      "type": "SC",
+      "title": "Families and Passengers Requiring Assistance",
+      "minutes": 4,
+      "objective": "Offer respectful, patient help to families and passengers who need assistance.",
+      "statement": "Ask how you can help, and let the passenger guide you.",
+      "body": [
+        "Families and passengers who need assistance may want extra time and space. Speak directly to the passenger and never assume what help they want.",
+        "Check the booking for any notes on child seats or access needs. If something required is missing or unclear, contact dispatch before setting off.",
+        "In Marylebone, an older passenger walks slowly towards the car with a stick. Her adult son is a few steps behind with the bags."
+      ],
+      "choice": {
+        "prompt": "How should you offer assistance?",
+        "correct": "Ask her directly, “Would you like any help getting in?”",
+        "why": "Asking her directly shows respect and lets her tell you exactly what she needs.",
+        "wrong": [
+          ["Take her arm gently so that she feels steady on the way.", "Touching someone without permission can be unwelcome and may unbalance them."],
+          ["Ask her son quietly whether his mother needs any help.", "Speaking around her is disrespectful when she can answer for herself."],
+          ["Take her walking stick and put it safely in the boot.", "She may need the stick, and you should not move it without asking."]
+        ]
+      },
+      "review": [
+        {"kind": "legal", "note": "Verify guidance on assisting disabled passengers and on child seats against current UK accessibility and child restraint requirements, and confirm the company procedure."}
+      ]
+    },
+    {
+      "type": "CON",
+      "title": "The Perfect Farewell",
+      "minutes": 3,
+      "objective": "End the journey with a courteous and attentive farewell.",
+      "statement": "The farewell is the moment the passenger carries away.",
+      "body": [
+        "Stop safely, help with the door and luggage, and remind the passenger to check for belongings. Finish with a short, warm goodbye."
+      ],
+      "setting": "Early evening outside a restaurant in Chelsea. You have returned Mr Bennett’s suitcase.",
+      "turns": [
+        ["Chauffeur", "Here we are, Mr Bennett. Please check that you have everything with you."],
+        ["Passenger", "I think that’s everything."],
+        ["Passenger", "Thank you for a very pleasant journey."]
+      ],
+      "choice": {
+        "prompt": "How do you say goodbye?",
+        "correct": "It’s been a pleasure, Mr Bennett. Enjoy your evening.",
+        "why": "You accept his thanks graciously and close with a fitting, personal wish.",
+        "wrong": [
+          ["No problem at all. Mind how you go, then. Cheers.", "This is too casual for the standard of service he has received."],
+          ["Thank you. I do hope you’ll give me a good rating.", "Asking for a rating puts pressure on the passenger and weakens the farewell."],
+          ["You’re welcome. Who are you dining with this evening?", "A personal question at the end of the journey intrudes on his privacy."]
+        ]
+      },
+      "approvedReply": "Thank you for travelling with Vantage Lane. Have a pleasant evening."
+    }
+  ],
+  "questions": [
+    {"lesson": 1, "q": "You offer a passenger an umbrella and she declines. What should you do?", "correct": "Accept her answer politely and continue.", "wrong": ["Hold the umbrella over her anyway, just in case.", "Offer again a moment later to show you care.", "Explain why it would be wiser to accept it."], "why": "Good hospitality means offering help and respecting the passenger’s choice.", "difficulty": "easy", "critical": false},
+    {"lesson": 3, "q": "Which introduction is most suitable when meeting a new passenger?", "correct": "Good afternoon, Mr Shah. I’m Ana, your chauffeur today.", "wrong": ["Hello there. I’m the one taking you to the office today.", "Good afternoon. You must be tired. Where have you come from?", "Hi, I’m Ana. Jump in and we’ll sort out the details later."], "why": "A brief greeting with the passenger’s name and your own is clear and courteous.", "difficulty": "easy", "critical": false},
+    {"lesson": 4, "q": "A passenger is seated but the edge of his coat is near the door frame. What do you do?", "correct": "Wait and ask him to bring the coat inside.", "wrong": ["Close the door slowly so the coat moves in.", "Tuck the coat in yourself quietly.", "Close the door firmly so it shuts first time."], "why": "Checking that clothing is clear, and asking politely, prevents damage and shows respect.", "difficulty": "medium", "critical": false},
+    {"lesson": 8, "q": "Your passenger opens a laptop and answers your greeting with one word. How should you respond?", "correct": "Keep the cabin quiet unless an update is needed.", "wrong": ["Make light conversation to help them relax.", "Ask whether they are working on something important.", "Turn on some soft music to fill the silence."], "why": "Short answers and work materials suggest the passenger prefers quiet.", "difficulty": "easy", "critical": false},
+    {"lesson": 10, "q": "A passenger with a visual impairment arrives with a companion. What is the best approach?", "correct": "Ask the passenger how you can best assist.", "wrong": ["Ask the companion what help is usually needed.", "Guide the passenger by the arm straight away.", "Wait silently in case an offer causes offence."], "why": "Speaking directly to the passenger respects their independence.", "difficulty": "medium", "critical": false},
+    {"lesson": 2, "q": "In a crowded hotel lobby, how should you confirm you have the right passenger?", "correct": "Ask quietly for the passenger to confirm their name.", "wrong": ["Call out the passenger’s full name across the lobby.", "Read the destination aloud so they recognise the booking.", "Assume the first person with luggage is your passenger."], "why": "A quiet check confirms identity and protects privacy.", "difficulty": "medium", "critical": false},
+    {"lesson": 5, "q": "A passenger is holding a laptop bag and has a suitcase beside her. What should you say?", "correct": "May I take your suitcase for you?", "wrong": ["I’ll put both of those in the boot.", "You can manage that one yourself, I expect.", "Hand me that laptop bag."], "why": "Asking first lets the passenger keep personal items with her.", "difficulty": "easy", "critical": false},
+    {"lesson": 5, "q": "What simple habit helps make sure no luggage is left behind?", "correct": "Count the items when loading and unloading.", "wrong": ["Rely on the passenger to remember each bag.", "Load only the largest cases into the boot.", "Check the boot at the end of your working day."], "why": "Counting at both ends of the journey catches a missing item straight away.", "difficulty": "easy", "critical": false},
+    {"lesson": 6, "q": "You open one rear door, but the passenger walks to the other rear seat, which is safe to reach. What do you do?", "correct": "Adapt calmly and assist at the chosen door.", "wrong": ["Point out that the door you opened is the correct one.", "Ask why they prefer that side.", "Return to your seat without acknowledging the choice."], "why": "When it is safe, follow the passenger’s seating preference gracefully.", "difficulty": "medium", "critical": false},
+    {"lesson": 7, "q": "A chatty passenger asks what you think about a divisive political story. Which reply is best?", "correct": "I tend to keep away from politics at work. Are you in London for long?", "wrong": ["I have strong views on that, and I’m happy to tell you all about them.", "That is really not an appropriate question to ask a chauffeur, Sir.", "I agree with whatever you think. Most of my passengers feel the same."], "why": "A light, polite change of subject keeps the conversation pleasant and neutral.", "difficulty": "hard", "critical": false},
+    {"lesson": 9, "q": "An executive on a call glances up and quietly asks when you will arrive. Traffic is uncertain. What do you say?", "correct": "About twenty minutes, depending on traffic.", "wrong": ["We’ll be there in exactly fifteen minutes.", "It’s impossible to say in this traffic.", "Let me explain all three possible routes."], "why": "A brief, honest estimate is useful and avoids a promise you cannot keep.", "difficulty": "hard", "critical": false},
+    {"lesson": 11, "q": "Which phrase is most helpful as the passenger prepares to leave the car?", "correct": "Please do check you have everything with you.", "wrong": ["I hope the journey was worth it for you today.", "Do let me know if you’d like my personal number.", "I’ll wait here while you sort your bags out."], "why": "A courteous reminder helps the passenger avoid leaving belongings behind.", "difficulty": "easy", "critical": false}
+  ]
+}

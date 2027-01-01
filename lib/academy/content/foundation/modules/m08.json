@@ -1,0 +1,178 @@
+{
+  "number": 8,
+  "title": "Punctuality & Journey Management",
+  "summary": "Learn to accept bookings responsibly, plan each journey, arrive early and manage delays and changes without ever putting safety at risk.",
+  "lessons": [
+    {
+      "type": "POL",
+      "title": "Accepting a Booking Responsibly",
+      "minutes": 3,
+      "objective": "Decide whether you can complete a booking safely and on time before you accept it.",
+      "statement": "Punctuality begins with the decision to accept a booking.",
+      "body": [
+        "When you accept a booking, the client starts to rely on you. A missed collection can cost a passenger an important meeting or a flight.",
+        "These Vantage Lane standards help you make an honest decision before you commit."
+      ],
+      "rules": [
+        ["Read the whole booking", "Check the date, time, pickup, destination, booking type, passengers, luggage and any special instructions."],
+        ["Be realistic about time", "Include the time you need to reach the pickup, prepare the vehicle and arrive early. Allow for heavy traffic and for earlier jobs overrunning."],
+        ["Make sure you are fit to drive", "Only accept work when you are rested, alert and well enough to drive safely for the full length of the booking."],
+        ["Check that your vehicle is suitable", "Your vehicle should match the booking and have enough space, fuel or charge for the journey. Ask dispatch if you are unsure."],
+        ["Clarify anything unclear", "Ask dispatch about missing details, such as the number of suitcases or the exact entrance, before the day of the journey."],
+        ["Raise problems early", "If something changes after you accept and you may not be able to complete the job, tell dispatch straight away. Do not pass the job to another driver yourself."]
+      ],
+      "closing": "Accept only the work you can complete safely, calmly and on time.",
+      "review": [
+        { "kind": "policy", "note": "Confirm these draft standards for accepting bookings and for releasing a job the chauffeur can no longer complete." },
+        { "kind": "operational", "note": "Confirm how chauffeurs accept bookings and contact dispatch. The lesson avoids describing any acceptance screen in the Driver App." }
+      ]
+    },
+    {
+      "type": "CL",
+      "title": "Pre-Journey Planning",
+      "minutes": 4,
+      "objective": "Prepare your route, timing and vehicle before setting off to a pickup.",
+      "statement": "A calm arrival is the result of careful planning.",
+      "body": [
+        "Good planning removes surprises. Complete these checks before you leave for the pickup, while you still have time to act."
+      ],
+      "checks": [
+        ["Reread the booking", "Look again for changes to the time, address, passengers or instructions."],
+        ["Find the exact meeting point", "Confirm the entrance or meeting place. A large office in Canary Wharf or a hotel in Mayfair may have more than one entrance."],
+        ["Check traffic and road closures", "Look for roadworks, events and closures on the way to the pickup and on the journey itself."],
+        ["Plan a second route", "Choose an alternative in case your first route is blocked."],
+        ["Work back from your arrival time", "Start with the time you want to be in position, then subtract the driving time and add a margin for delays."],
+        ["Plan where to wait", "Identify a safe and lawful place to wait near the pickup, following any instructions on the booking."],
+        ["Check fuel or charge", "Make sure you have enough for the whole booking, with a sensible reserve."],
+        ["Prepare the cabin and amenities", "Check that the vehicle is clean, the cabin is comfortable and the expected amenities are in place."],
+        ["Set up your phone and navigation", "Charge your phone, mount it securely and enter the destination before you move off."],
+        ["Update the Driver App", "Use “Slide to Start Trip” when you set off to the pickup."]
+      ],
+      "review": [
+        { "kind": "operational", "note": "Confirm the expected pre-journey checks and whether any minimum fuel or battery reserve should be stated." }
+      ]
+    },
+    {
+      "type": "TL",
+      "title": "Arrival Standards",
+      "minutes": 4,
+      "objective": "Apply the Vantage Lane early arrival targets for each type of booking.",
+      "statement": "Be in position and ready before the passenger expects you.",
+      "body": [
+        "Vantage Lane sets internal targets for arriving early. They give you time to find the right entrance, prepare the cabin and greet the passenger calmly.",
+        "Follow the steps below in order. If the booking or briefing gives a different time, follow that time and check with dispatch if anything is unclear."
+      ],
+      "steps": [
+        ["Identify the type of booking", "Read the booking to see whether it is a standard, corporate, VIP, event or airport job. For example, a collection from a private home in Richmond for a one-way trip is usually a standard booking."],
+        ["Set your target arrival time", "Aim to arrive 10 minutes early for a standard booking, 15 for corporate and 20 for VIP. For an 08:00 corporate pickup in the City, plan to be there by 07:45."],
+        ["Allow extra time for events", "For events, aim to arrive 30 minutes early or as the briefing says. A 19:00 event collection in Kensington would normally mean arriving by 18:30."],
+        ["Use the airport and aviation standards", "For airport collections, follow the 60-minute preparation standard and coordinate with dispatch. For private aviation, follow the briefing for the FBO, the private terminal handling the flight."],
+        ["Wait safely and lawfully", "Choose a place where you can wait safely without blocking others. If the space outside a hotel in St James’s is taken, find a suitable alternative nearby and keep dispatch informed."],
+        ["Record your arrival and get ready", "Use “Arrived at Pickup” in the Driver App when you arrive. Then check the cabin, your appearance and the passenger’s name."],
+        ["Speak up if you cannot meet the target", "If you see that you will miss your target, tell dispatch as soon as you can do so safely. Never speed to make up the time."]
+      ],
+      "review": [
+        { "kind": "policy", "note": "Confirm the draft early arrival targets: standard 10, corporate 15, VIP 20, events 30 minutes or per briefing." },
+        { "kind": "operational", "note": "Confirm how chauffeurs identify a booking as corporate, VIP or event, and what the 60-minute airport preparation standard means in practice. Keep consistent with M07." },
+        { "kind": "operational", "note": "Confirm when “Arrived at Pickup” should be used if the chauffeur must wait away from the exact pickup point." },
+        { "kind": "legal", "note": "Verify guidance on lawful waiting and stopping against current UK rules." }
+      ]
+    },
+    {
+      "type": "SC",
+      "title": "Route Selection & Navigation",
+      "minutes": 4,
+      "objective": "Choose a safe, reliable route and respond well to a passenger’s route preference.",
+      "statement": "The best route is safe, reliable and comfortable for the passenger.",
+      "body": [
+        "Navigation apps are useful, but you remain responsible for the route. Consider road closures, restrictions, comfort and the passenger’s wishes, and follow any route instructions on the booking.",
+        "You are taking Mr Hale from Belgravia to an office in the City. He mentions a route he prefers, which your app shows is a few minutes slower."
+      ],
+      "choice": {
+        "quote": "Could we go along the river? I prefer that way.",
+        "prompt": "The route is safe and open. What do you do?",
+        "correct": "Mention the extra time and take his route if he still prefers it.",
+        "why": "You give the passenger the facts he needs and respect his choice. This builds trust and avoids surprises on arrival.",
+        "wrong": [
+          ["Explain that your app is more accurate and continue on the faster route.", "This dismisses a reasonable request. A few minutes saved rarely matter more than the passenger’s comfort."],
+          ["Agree to his route, then quietly rejoin the faster one after a few streets.", "Changing the route without telling him damages trust, especially when he knows the way."],
+          ["Take his route without comment and explain the later arrival when you get there.", "He may have a meeting. Giving him the information before you choose lets him decide."]
+        ]
+      },
+      "review": [
+        { "kind": "operational", "note": "Confirm whether chauffeurs may follow a passenger’s preferred route without telling dispatch, and whether any fare implications need to be handled." }
+      ]
+    },
+    {
+      "type": "CON",
+      "title": "Traffic and Unexpected Delays",
+      "minutes": 4,
+      "objective": "Keep a passenger informed during a delay while continuing to drive safely.",
+      "statement": "Safety always comes before punctuality.",
+      "body": [
+        "Delays happen in London. Tell the passenger early, give an honest estimate and offer realistic options.",
+        "Keep your attention on the road. Contact dispatch when you can do so safely, and never use a handheld phone while driving."
+      ],
+      "setting": "You are driving Ms Okafor from Knightsbridge to a meeting in Canary Wharf when traffic ahead comes to a stop.",
+      "turns": [
+        ["Chauffeur", "Ms Okafor, there is heavy traffic ahead. It looks as though we may arrive about fifteen minutes later than planned."],
+        ["Passenger", "Fifteen minutes? My meeting starts in twenty."],
+        ["Chauffeur", "I understand. I am checking whether there is a clearer route."],
+        ["Passenger", "Please, just get me there. Can’t you use the bus lane or go a bit faster?"]
+      ],
+      "choice": {
+        "prompt": "How do you reply?",
+        "correct": "“I know this meeting matters. I will take the quickest safe route and keep you updated.”",
+        "why": "You acknowledge her concern, refuse the risk calmly and offer something useful. An honest estimate helps her warn the people she is meeting.",
+        "wrong": [
+          ["“I will do my best to make up the time once we are past this traffic. Please leave it with me.”", "This suggests you will speed later and makes a promise you may not be able to keep."],
+          ["“I am sorry, but that is not allowed. There is nothing I can do about London traffic at this hour.”", "Refusing is right, but this reply sounds dismissive and offers no help or update."],
+          ["“Don’t worry, I am sure we will be there on time. The traffic usually clears very quickly here.”", "False reassurance takes away her chance to warn others and will damage her trust if you arrive late."]
+        ]
+      },
+      "approvedReply": "I am sorry for the delay. I will get you there as promptly as I safely can and keep you informed.",
+      "review": [
+        { "kind": "legal", "note": "Verify the references to handheld phone use, speeding and bus lanes against current UK law and Highway Code guidance." },
+        { "kind": "operational", "note": "Confirm when and how chauffeurs should notify dispatch of a delay during a journey." }
+      ]
+    },
+    {
+      "type": "TXT",
+      "title": "Hourly, Return & As-Directed Services",
+      "minutes": 4,
+      "objective": "Manage return, hourly and as-directed bookings and refer changes to dispatch.",
+      "statement": "On a flexible booking, stay available and keep dispatch informed of changes.",
+      "body": [
+        "A return booking covers an outward journey and a journey back. An hourly booking reserves your time for an agreed period, and an as-directed service means the passenger guides the stops within the terms of the booking.",
+        "Before you start, read the booking carefully. Check the times, the planned stops and any limits, and ask dispatch about anything unclear.",
+        "Imagine an hourly booking for a client visiting shops in Chelsea. At each stop, agree where you will meet and how the client can reach you, then wait somewhere safe and stay close enough to respond promptly.",
+        "If the client asks for more time, an extra stop or a new destination, respond politely and confirm the change with dispatch. Do not agree a price yourself or promise something the booking may not cover.",
+        "For a return journey, confirm the return time and meeting point before the passenger leaves. If you are hard to find or a change is not shared with dispatch, the client may be left waiting and the booking record may be wrong."
+      ],
+      "points": [
+        ["do", "Agree the next meeting point", "Before the passenger leaves the car, confirm where and when you will meet again."],
+        ["do", "Stay available", "Remain reachable and ready to collect the passenger during the booked time."],
+        ["do", "Confirm changes with dispatch", "Pass on requests for extra time, extra stops or a new destination."],
+        ["avoid", "Agreeing prices yourself", "Leave questions about cost and extensions to dispatch."]
+      ],
+      "review": [
+        { "kind": "operational", "note": "Confirm the definitions of return, hourly and as-directed services, whether chauffeurs must wait between return legs, and which in-journey changes need dispatch approval. As-directed is not one of the verified Driver App booking types." },
+        { "kind": "operational", "note": "Confirm the approved way for passengers to contact the chauffeur between stops without sharing personal contact details." }
+      ]
+    }
+  ],
+  "questions": [
+    { "lesson": 1, "q": "You are offered an early booking in Marylebone, but your previous job is likely to finish too late for you to arrive on time. What should you do?", "correct": "Do not accept a booking you cannot reach on time.", "wrong": ["Accept it and plan to drive faster between the two jobs.", "Accept it now and ask a colleague to cover it if needed.", "Accept it and hope the passenger will be a little late."], "why": "Accept only work you can complete safely and on time. The client relies on your commitment.", "difficulty": "easy", "critical": false },
+    { "lesson": 2, "q": "You are planning a pickup at a large office complex in Canary Wharf. Why should you confirm the exact entrance in advance?", "correct": "To avoid losing time and missing the passenger on arrival.", "wrong": ["So that you can choose the shortest route for the whole journey.", "So that dispatch does not need to be told if plans change.", "To make sure you can wait directly outside any entrance."], "why": "Large buildings often have several entrances. Knowing the right one helps you meet the passenger smoothly.", "difficulty": "easy", "critical": false },
+    { "lesson": 3, "q": "An event briefing asks you to arrive earlier than the usual Vantage Lane target. What should you do?", "correct": "Follow the arrival time given in the briefing.", "wrong": ["Use the usual target, as it applies to every event.", "Arrive halfway between the two times as a compromise.", "Arrive at the usual time and ask the client on the day."], "why": "Specific instructions in the booking or briefing take priority. Ask dispatch if they are unclear.", "difficulty": "hard", "critical": false },
+    { "lesson": 5, "q": "A passenger who is late for a train asks you to exceed the speed limit. What is the right response?", "correct": "Acknowledge the urgency and keep driving safely.", "wrong": ["Go slightly over the limit if the road looks clear.", "Follow the request, as the passenger has accepted the risk.", "Promise to arrive on time so the passenger stays calm."], "why": "Safety always comes before punctuality. Be understanding, stay within safe limits and give honest updates.", "difficulty": "easy", "critical": true },
+    { "lesson": 6, "q": "During an hourly booking in Chelsea, the client asks you to extend the service by two hours. What should you do?", "correct": "Respond politely and confirm the extension with dispatch.", "wrong": ["Agree straight away and tell dispatch after the booking ends.", "Offer the client a price based on what seems fair to you.", "Refuse at once, because hourly bookings can never be changed."], "why": "Dispatch needs to confirm changes to a booking. Stay courteous and do not agree prices yourself.", "difficulty": "medium", "critical": false },
+    { "lesson": 4, "q": "Your navigation app suggests a narrow side street that is unsuitable for your vehicle. What should you do?", "correct": "Use your judgement and take a safer, suitable route.", "wrong": ["Follow the app, as it has the most recent traffic data.", "Enter the street slowly and reverse out if it gets difficult.", "Ask the passenger to decide whether the street is suitable."], "why": "Navigation apps support you, but you remain responsible for choosing a safe route.", "difficulty": "easy", "critical": false },
+    { "lesson": 4, "q": "A passenger asks for a safe alternative route that will take a little longer. What is the best approach?", "correct": "Explain the extra time and respect their informed choice.", "wrong": ["Take the faster route, as journey time is always the priority.", "Take their route silently and mention the delay on arrival.", "Tell them the route is closed to avoid a longer discussion."], "why": "Sharing the facts lets the passenger make an informed choice about their journey.", "difficulty": "medium", "critical": false },
+    { "lesson": 1, "q": "The evening before a booking you accepted, you realise you may be unable to do it. What should you do?", "correct": "Tell dispatch as soon as possible.", "wrong": ["Wait until the morning in case things improve.", "Arrange for another driver you trust to take it.", "Contact the client directly to move the pickup."], "why": "Telling dispatch early gives the team the best chance to protect the client’s journey.", "difficulty": "easy", "critical": false },
+    { "lesson": 2, "q": "What is the most reliable way to decide when to leave for a pickup?", "correct": "Work back from your target arrival time and add a margin.", "wrong": ["Leave when the app’s driving time equals the time remaining.", "Use the same departure time that worked last week.", "Set off at a fixed time before every pickup, wherever it is."], "why": "Working back from your target arrival and adding a margin protects you against ordinary delays.", "difficulty": "hard", "critical": false },
+    { "lesson": 3, "q": "You reach a hotel in St James’s early, but there is no safe or lawful place to wait at the entrance. What should you do?", "correct": "Wait somewhere suitable nearby and keep dispatch informed.", "wrong": ["Stop in the road outside, as you will only be there briefly.", "Drive away and come back at the exact pickup time without telling anyone.", "Wait on the pavement edge so the passenger can see the car."], "why": "Arriving early never justifies unsafe or unlawful waiting. Choose a suitable place and make sure you can be found.", "difficulty": "medium", "critical": false },
+    { "lesson": 5, "q": "You are driving in moving traffic and realise a delay means dispatch should be told. How should you handle this?", "correct": "Contact dispatch only when you can do so safely.", "wrong": ["Send a quick message by hand while the traffic is slow.", "Hold the phone low and type a short update at the next junction.", "Leave it until the end of the day so you are not distracted."], "why": "Keep your attention on driving. Updates matter, but they must be made safely.", "difficulty": "medium", "critical": false },
+    { "lesson": 6, "q": "You drop off a passenger in Kensington on a return booking. What should you do before they leave the car?", "correct": "Confirm the return time and the meeting point.", "wrong": ["Assume they will call dispatch when they are ready.", "Give them your personal number for any future trips.", "Tell them you will be waiting wherever is convenient."], "why": "A clear return time and meeting point prevent confusion and keep the second part of the journey on schedule.", "difficulty": "medium", "critical": false }
+  ]
+}

@@ -1,0 +1,455 @@
+{
+ "number": 5,
+ "title": "VIP Discretion, Confidentiality & NDA",
+ "summary": "Learn how to protect every passenger’s identity, conversations and journey details during and after each booking.",
+ "lessons": [
+  {
+   "type": "TXT",
+   "title": "Understanding Confidentiality",
+   "minutes": 4,
+   "objective": "Explain what confidential information is and why you must protect it.",
+   "statement": "What you learn on a journey stays private.",
+   "body": [
+    "Discretion is one of the five core principles of Vantage Lane. Confidentiality puts it into practice by protecting what you see, hear and read through your work.",
+    "This includes who the passenger is, where they live, where they go, who travels with them and what they say. It applies to every passenger, famous or not.",
+    "Suppose you collect a passenger from a home in Belgravia and take them to a private clinic. Even mentioning that trip to a friend could reveal something deeply personal.",
+    "Under Vantage Lane’s internal standards, you do not disclose passenger identities or share journey details without authorisation. This respect continues after the journey ends.",
+    "Confidentiality does not stop you from making a report required by law or raising a concern about someone’s safety. In those cases, use the proper channels and seek guidance from dispatch.",
+    "Careful discretion earns lasting trust. One careless remark can expose a passenger and harm the confidence clients place in Vantage Lane."
+   ],
+   "points": [
+    [
+     "do",
+     "Treat every journey as private",
+     "Apply the same care to each passenger, whatever their profile."
+    ],
+    [
+     "do",
+     "Check before sharing",
+     "If you are unsure whether someone may have information, ask dispatch first."
+    ],
+    [
+     "avoid",
+     "Sharing stories at home",
+     "Leaving out a name may not be enough to hide who the passenger was."
+    ]
+   ],
+   "review": [
+    {
+     "kind": "policy",
+     "note": "Approve the draft internal confidentiality standards introduced in this module."
+    },
+    {
+     "kind": "legal",
+     "note": "Verify the wording on lawful reporting and safeguarding duties, and define the proper reporting channels."
+    }
+   ]
+  },
+  {
+   "type": "IMG",
+   "title": "VIPs, Celebrities & Public Figures",
+   "minutes": 4,
+   "objective": "Serve well-known passengers with the same calm professionalism as any other client.",
+   "statement": "For a well-known passenger, being treated normally is a luxury.",
+   "photo": "arrival",
+   "photoBrief": "A composed chauffeur waiting discreetly beside a black car at a quiet side entrance of a London hotel, with no recognisable passenger in view.",
+   "body": [
+    "Public figures spend much of their lives being recognised. In your car, they should be able to relax without attention.",
+    "Read the booking carefully before you arrive. It may include a preferred name, a private entrance or instructions from the passenger’s team.",
+    "Imagine the actor Julian Marsh, a fictional example, leaving a hotel in Knightsbridge. A passer-by asks whether you are waiting for him, and you reply, “I’m sorry, I can’t discuss my passengers.”",
+    "Greet the passenger courteously and follow their lead. Do not comment on their work, their private life or anything you have read about them.",
+    "Calm, neutral service helps the passenger feel secure. Drawing attention to them can attract a crowd and put their privacy and safety at risk."
+   ],
+   "points": [
+    [
+     "do",
+     "Follow the briefing",
+     "Use the name and meeting arrangements given on the booking."
+    ],
+    [
+     "do",
+     "Stay composed",
+     "Behave as you would with any valued passenger."
+    ],
+    [
+     "avoid",
+     "Acting like a fan",
+     "Comments about films, music or news stories disturb the passenger’s privacy."
+    ]
+   ]
+  },
+  {
+   "type": "SC",
+   "title": "Passenger Conversations",
+   "minutes": 3,
+   "objective": "Keep anything overheard in the vehicle confidential.",
+   "statement": "You may hear a conversation, but it is never yours to share.",
+   "body": [
+    "Passengers often discuss business and personal matters in the car. Vantage Lane’s standard is that you do not share these conversations.",
+    "During a journey to the City, two passengers discuss the sale of their company. Later that day, another chauffeur you know asks what they were talking about."
+   ],
+   "choice": {
+    "quote": "Go on, I heard that company is in trouble. What were they saying?",
+    "prompt": "How do you respond?",
+    "correct": "Say that you keep passengers’ conversations private.",
+    "why": "A polite, firm refusal protects the passengers and shows that you can be trusted.",
+    "wrong": [
+     [
+      "Share the general idea but leave out their names.",
+      "The other chauffeur may already know who they were, and the content is still private."
+     ],
+     [
+      "Tell him, because he also works as a chauffeur.",
+      "A fellow chauffeur has no need to know what your passengers discussed."
+     ],
+     [
+      "Confirm only whether the rumour is true or false.",
+      "Even confirming or denying a rumour reveals private information."
+     ]
+    ]
+   }
+  },
+  {
+   "type": "DD",
+   "title": "Photographs & Autographs",
+   "minutes": 3,
+   "objective": "Apply Vantage Lane’s standards on photographs and autographs.",
+   "statement": "You are there to look after the passenger, never to collect a souvenir.",
+   "body": [
+    "Vantage Lane’s internal standards do not allow photographs of passengers or requests for autographs. The same care applies to video."
+   ],
+   "do": [
+    [
+     "Keep your phone for work",
+     "Use it for the booking and navigation while you are with the passenger."
+    ],
+    [
+     "Protect the passenger’s space",
+     "Position yourself helpfully and keep the departure calm and quick."
+    ],
+    [
+     "Decline politely",
+     "If someone suggests a photo with the passenger, say “Thank you, but I don’t take photographs while working.”"
+    ],
+    [
+     "Ask dispatch when unsure",
+     "Check before taking any image connected with a booking."
+    ]
+   ],
+   "dont": [
+    [
+     "Take photos of passengers",
+     "This includes selfies and pictures where the passenger is in the background."
+    ],
+    [
+     "Request autographs",
+     "Asking for yourself or for a friend puts the passenger in an awkward position."
+    ],
+    [
+     "Film arrivals or departures",
+     "Recording a well-known guest breaches their privacy."
+    ],
+    [
+     "Photograph belongings",
+     "Luggage tags, documents and gifts can reveal private details."
+    ]
+   ],
+   "review": [
+    {
+     "kind": "policy",
+     "note": "Confirm the scope of the photo and autograph rule, including when a passenger offers a photo and when images are needed as operational evidence."
+    }
+   ]
+  },
+  {
+   "type": "POL",
+   "title": "Social Media Restrictions",
+   "minutes": 4,
+   "objective": "Recognise what must be kept off social media and private chats.",
+   "statement": "Nothing about a client belongs on your social media.",
+   "body": [
+    "A post can be copied in seconds and may be impossible to remove. These internal Vantage Lane standards cover public posts, stories and private group chats."
+   ],
+   "rules": [
+    [
+     "No personal posts about clients",
+     "Do not write about who you drove or hint at it."
+    ],
+    [
+     "No passenger images",
+     "Never post photos or videos of passengers."
+    ],
+    [
+     "No journey details",
+     "Keep pickup points, destinations, routes and times offline."
+    ],
+    [
+     "Watch the background",
+     "A recognisable house, venue or number plate can reveal more than you intend."
+    ],
+    [
+     "No live locations from a job",
+     "Sharing where you are during a booking can expose the passenger."
+    ],
+    [
+     "Private groups count too",
+     "A message to friends or other chauffeurs can easily be forwarded."
+    ]
+   ],
+   "closing": "If a post relates to a client in any way, do not share it.",
+   "review": [
+    {
+     "kind": "policy",
+     "note": "Approve the social media rules and clarify whether chauffeurs may post about their work in general, such as a vehicle photo with no client link."
+    }
+   ]
+  },
+  {
+   "type": "POL",
+   "title": "Personal Data & Journey Information",
+   "minutes": 4,
+   "objective": "Handle passenger details securely and share them only with authorisation.",
+   "statement": "Use passenger information only to deliver the journey.",
+   "body": [
+    "Names, phone numbers, addresses and travel plans are personal data. Handle them carefully and follow Vantage Lane’s instructions."
+   ],
+   "rules": [
+    [
+     "Use details only for the job",
+     "Contact the passenger only when the booking requires it."
+    ],
+    [
+     "No unauthorised screenshots",
+     "Do not capture or save booking details unless Vantage Lane has authorised it."
+    ],
+    [
+     "Keep screens and papers private",
+     "Make sure others cannot read passenger details in or around the car."
+    ],
+    [
+     "Check who is asking",
+     "Refer unexpected requests for journey information to dispatch."
+    ],
+    [
+     "Do not keep copies",
+     "Avoid storing passenger numbers or addresses in your personal contacts or notes."
+    ],
+    [
+     "Report mistakes quickly",
+     "If information goes to the wrong person, tell dispatch straight away."
+    ]
+   ],
+   "closing": "When in doubt about sharing information, pause and ask dispatch.",
+   "review": [
+    {
+     "kind": "legal",
+     "note": "Verify this guidance against UK data protection law and the company privacy and retention policy."
+    },
+    {
+     "kind": "operational",
+     "note": "Confirm when screenshots are authorised, how chauffeurs may contact passengers and the process for reporting a data breach."
+    }
+   ]
+  },
+  {
+   "type": "SC",
+   "title": "Confidentiality Scenarios & NDA",
+   "minutes": 5,
+   "objective": "Respond correctly to requests for information and to confidentiality agreements.",
+   "statement": "An unexpected request is a reason to pause and check with dispatch.",
+   "body": [
+    "A non-disclosure agreement, or NDA, is a written agreement to keep certain information confidential. Some clients ask for one before a booking.",
+    "If you are asked to sign an NDA, read it carefully and confirm with dispatch that it is expected. Never sign something you do not understand, and remember that your duty of discretion applies with or without one.",
+    "You are waiting in St James’s for a passenger whose booking involves an NDA. A well-dressed man approaches and says he works for the passenger."
+   ],
+   "choice": {
+    "quote": "I’m with her team. Can you confirm where you’re taking her after this and at what time?",
+    "prompt": "He is not named on the booking. What do you do?",
+    "correct": "Politely decline and check with dispatch before sharing anything.",
+    "why": "You protect the passenger’s plans while giving a genuine team member a proper route.",
+    "wrong": [
+     [
+      "Share the details, since he clearly knows who the passenger is.",
+      "Knowing a name does not prove that he is authorised to receive information."
+     ],
+     [
+      "Give him the destination only and keep the time to yourself.",
+      "The destination alone is confidential and could expose the passenger."
+     ],
+     [
+      "Ask to see his business card and then confirm the schedule.",
+      "A business card does not show that the client has authorised him."
+     ]
+    ]
+   },
+   "review": [
+    {
+     "kind": "legal",
+     "note": "Have the description of NDAs checked by a legal adviser. This lesson is educational and is not an acceptance of any NDA."
+    },
+    {
+     "kind": "operational",
+     "note": "Confirm the process for client NDAs, including who approves them and whether chauffeurs may sign at pickup."
+    }
+   ]
+  }
+ ],
+ "questions": [
+  {
+   "lesson": 1,
+   "q": "Which passengers are covered by Vantage Lane’s confidentiality standards?",
+   "correct": "Every passenger on every booking.",
+   "wrong": [
+    "Only passengers marked as VIP.",
+    "Only clients who have signed an NDA.",
+    "Only well-known public figures."
+   ],
+   "why": "Discretion applies to all passengers equally.",
+   "difficulty": "easy",
+   "critical": false
+  },
+  {
+   "lesson": 3,
+   "q": "A friend asks what a business leader said on the phone in your car. What do you do?",
+   "correct": "Decline to share anything you heard.",
+   "wrong": [
+    "Share it if your friend promises secrecy.",
+    "Give a vague hint without exact details.",
+    "Tell them once the news is a week old."
+   ],
+   "why": "Passenger conversations remain confidential, whoever asks.",
+   "difficulty": "easy",
+   "critical": true
+  },
+  {
+   "lesson": 5,
+   "q": "You want to post a photo of your car taken outside a client’s home during a booking. What is right?",
+   "correct": "Do not post it, as it could expose the client.",
+   "wrong": [
+    "Post it, provided the client is not in the shot.",
+    "Post it to a private story for friends only.",
+    "Post it later that evening without a caption."
+   ],
+   "why": "The location and timing can reveal who the client is and where they live.",
+   "difficulty": "medium",
+   "critical": false
+  },
+  {
+   "lesson": 6,
+   "q": "An unknown caller asks for the drop-off address of your last passenger. What should you do?",
+   "correct": "Give no details and refer the request to dispatch.",
+   "wrong": [
+    "Give the street name but not the house number.",
+    "Share it if the caller knows the passenger’s name.",
+    "Confirm the address if the caller guesses it correctly."
+   ],
+   "why": "Journey information is shared only with authorisation, checked through dispatch.",
+   "difficulty": "medium",
+   "critical": true
+  },
+  {
+   "lesson": 7,
+   "q": "At pickup you are handed an NDA you were not told about and do not understand. What is the best step?",
+   "correct": "Pause and contact dispatch for guidance.",
+   "wrong": [
+    "Sign it quickly to avoid delaying the client.",
+    "Refuse it and drive away from the booking.",
+    "Sign it and ask dispatch about it afterwards."
+   ],
+   "why": "Dispatch can confirm whether the agreement is expected before you commit to anything.",
+   "difficulty": "hard",
+   "critical": false
+  },
+  {
+   "lesson": 1,
+   "q": "When does your responsibility to respect a passenger’s privacy end?",
+   "correct": "It continues after the journey.",
+   "wrong": [
+    "When the job is marked complete.",
+    "At the end of the same month.",
+    "Once the passenger has left London."
+   ],
+   "why": "Respect for confidentiality carries on after the journey has ended.",
+   "difficulty": "easy",
+   "critical": false
+  },
+  {
+   "lesson": 2,
+   "q": "A famous musician gets into your car in Mayfair. How should you behave?",
+   "correct": "Greet them courteously, as you would any passenger.",
+   "wrong": [
+    "Tell them how much you admire their latest album.",
+    "Play one of their songs to show you recognise them.",
+    "Mention that you saw them in the news this week."
+   ],
+   "why": "Calm, normal service lets a well-known passenger relax.",
+   "difficulty": "easy",
+   "critical": false
+  },
+  {
+   "lesson": 2,
+   "q": "Outside a hotel, a stranger asks if you are collecting a well-known guest. What do you say?",
+   "correct": "I’m sorry, I can’t discuss my passengers.",
+   "wrong": [
+    "Yes, but please keep that to yourself.",
+    "I can’t say, but you may want to wait here.",
+    "Not today. I’m collecting them tomorrow."
+   ],
+   "why": "A neutral refusal gives nothing away.",
+   "difficulty": "medium",
+   "critical": true
+  },
+  {
+   "lesson": 4,
+   "q": "Your brother is a fan of the actor you are driving. What is appropriate?",
+   "correct": "Do not ask for an autograph or mention the trip.",
+   "wrong": [
+    "Ask for an autograph at the end of the journey.",
+    "Ask only if the actor seems to be in a good mood.",
+    "Tell your brother but avoid asking for anything."
+   ],
+   "why": "Both autograph requests and disclosing a passenger’s identity breach Vantage Lane’s standards.",
+   "difficulty": "medium",
+   "critical": false
+  },
+  {
+   "lesson": 5,
+   "q": "A chauffeur writes in a private group chat, without naming anyone, about a VIP collected from a specific house. Why is this a problem?",
+   "correct": "The details may identify the client and be forwarded.",
+   "wrong": [
+    "It is only a problem if the group is very large.",
+    "It is acceptable as long as no photo is attached.",
+    "It matters only if the client belongs to the group."
+   ],
+   "why": "Context can identify a person, and private messages can spread.",
+   "difficulty": "hard",
+   "critical": false
+  },
+  {
+   "lesson": 6,
+   "q": "You realise you have sent a passenger’s journey details to the wrong person. What should you do?",
+   "correct": "Tell dispatch straight away.",
+   "wrong": [
+    "Wait to see if anyone complains.",
+    "Hope the recipient deletes it.",
+    "Mention it at your next booking."
+   ],
+   "why": "Quick reporting allows Vantage Lane to limit the harm.",
+   "difficulty": "medium",
+   "critical": true
+  },
+  {
+   "lesson": 7,
+   "q": "A booking has no NDA. How does that affect the way you handle the passenger’s information?",
+   "correct": "The usual confidentiality standards still apply.",
+   "wrong": [
+    "You may discuss the journey with other chauffeurs.",
+    "Only the passenger’s home address stays private.",
+    "You may share details after the journey is over."
+   ],
+   "why": "Vantage Lane’s standards apply whether or not an NDA exists.",
+   "difficulty": "medium",
+   "critical": false
+  }
+ ]
+}
