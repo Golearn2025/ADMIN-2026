@@ -9,6 +9,7 @@ import {
   classificationNeedsReview,
   resolveDocumentAuthority,
   resolveOperationalDate,
+  resolveOperationalField,
 } from "@/lib/compliance/evidence-resolution";
 import { photoSlotSatisfiedByTypes, REQUIRED_VEHICLE_PHOTO_SLOTS } from "@/lib/document-intelligence/photo-slots";
 import { getDriverAccountStatus } from "@/lib/features/drivers/account-status";
@@ -18,6 +19,14 @@ import {
   type ComplianceStatusLabel,
   type JobEligibilityLabel,
 } from "@/lib/eligibility/unified-decision";
+import {
+  classifyDriverLifecycle,
+  isDefaultWorkQueueLifecycle,
+  needsAttentionReasons,
+  operationalBlockerCount,
+  type DriverLifecycleCategory,
+} from "@/lib/eligibility/driver-lifecycle";
+import { isEligibilityEnforcementEnabled } from "@/lib/eligibility/enforcement";
 import {
   compareWorkQueueRows,
   officialVerificationOnlyReady,
@@ -112,6 +121,14 @@ export type DriverFleetStatus = {
     | "Informational only"
     | "No action required";
   eligibilitySource: "admin_fleet_eligibility_v1" | "admin-typescript";
+  lifecycleCategory: DriverLifecycleCategory;
+  remainingOperationalBlockers: number;
+  nonBlockingProblemCount: number;
+  needsAttention: boolean;
+  needsAttentionReasons: string[];
+  defaultDailyQueue: boolean;
+  internalRemediationOpen: boolean;
+  photographsReady: boolean;
 };
 
 export type WorkQueueBucket =
@@ -161,6 +178,14 @@ export type FleetStatusSummary = {
   technicalOcrIssue: number;
   informationalOnly: number;
   noActionRequired: number;
+  activeReady: number;
+  activeNotReady: number;
+  pendingApproval: number;
+  incompleteApplication: number;
+  inactive: number;
+  suspended: number;
+  dailyAdminDecisions: number;
+  needsAttention: number;
 };
 
 function text(value: unknown) {
@@ -303,7 +328,6 @@ function asDoc(row: Json, layers: Map<string, Record<string, Json>>): Operationa
     confirmed: confirmed.issuing_authority,
     declared: declared.issuing_authority,
     table: text(row.issuing_authority),
-    ocr: ocr.issuing_authority,
   });
   return {
     documentType: String(row.document_type),
@@ -324,6 +348,18 @@ function asDoc(row: Json, layers: Map<string, Record<string, Json>>): Operationa
       declared: declared.test_date || declared.mot_test_date,
       ocr: ocr.test_date || ocr.mot_test_date,
     }),
+    testResult:
+      resolveOperationalField({
+        official: official.test_result,
+        confirmed: confirmed.test_result,
+        declared: declared.test_result,
+      }).value,
+    hireAndReward:
+      resolveOperationalField({
+        official: official.hire_and_reward || official.permitted_use,
+        confirmed: confirmed.hire_and_reward || confirmed.permitted_use,
+        declared: declared.hire_and_reward || declared.permitted_use,
+      }).value,
     firstRegistrationDate: resolveOperationalDate({
       official: official.first_registration_date,
       confirmed: confirmed.first_registration_date,
@@ -707,7 +743,7 @@ async function computeFleetDriverStatuses(scopeDriverId?: string): Promise<Drive
       profilePhotoApproved: String(driver.profile_photo_status || "") === "approved",
       assessmentAccepted: submitted.has(driverId),
       documents: docsForDriver.map((row) => asDoc(row, layers)),
-      vehicles: driverVehicles.slice(0, 1).map((vehicle) => ({
+      vehicles: driverVehicles.map((vehicle) => ({
         vehicleId: String(vehicle.id),
         year: vehicle.year == null ? null : Number(vehicle.year),
         plate: text(vehicle.license_plate),
@@ -725,7 +761,9 @@ async function computeFleetDriverStatuses(scopeDriverId?: string): Promise<Drive
       today,
     });
 
-    const vehicle = driverVehicles[0] || null;
+    const eligibleVehicle = evaluated.vehicles.find((item) => item.compliant);
+    const vehicle =
+      driverVehicles.find((item) => String(item.id) === eligibleVehicle?.vehicleId) || driverVehicles[0] || null;
     const vdocs = vehicle ? scopedVehicleDocs.filter((row) => String(row.vehicle_id) === String(vehicle.id)) : [];
     const dl = currentFile(docsForDriver, "driving_licence");
     const identity = currentFile(docsForDriver, "proof_of_identity");
@@ -1030,6 +1068,8 @@ async function computeFleetDriverStatuses(scopeDriverId?: string): Promise<Drive
       pendingReview,
       invalidFailure,
       restrictionReasons,
+      photographsReady:
+        String(driver.profile_photo_status || "") === "approved" && photosApproved && driverVehicles.length > 0,
     });
 
     const fullName = [text(driver.first_name), text(driver.last_name)].filter(Boolean).join(" ") || null;
@@ -1111,7 +1151,6 @@ async function computeFleetDriverStatuses(scopeDriverId?: string): Promise<Drive
           confirmed: fieldsOf(layers.get(String(docsForDriver.find((row) => row.document_type === "pco_licence")?.id))?.admin_confirmed).issuing_authority,
           declared: fieldsOf(layers.get(String(docsForDriver.find((row) => row.document_type === "pco_licence")?.id))?.declared).issuing_authority,
           table: text(docsForDriver.find((row) => row.document_type === "pco_licence")?.issuing_authority),
-          ocr: ocrByDriverType.get(`${driverId}:pco_licence`)?.issuing_authority,
         }).value
       ),
       vehicleAuthority: displayAuthority(
@@ -1120,7 +1159,6 @@ async function computeFleetDriverStatuses(scopeDriverId?: string): Promise<Drive
           confirmed: vehicle ? fieldsOf(layers.get(String(vdocs.find((row) => row.document_type === "phv_licence")?.id))?.admin_confirmed).issuing_authority : null,
           declared: vehicle ? fieldsOf(layers.get(String(vdocs.find((row) => row.document_type === "phv_licence")?.id))?.declared).issuing_authority : null,
           table: text(vdocs.find((row) => row.document_type === "phv_licence")?.issuing_authority),
-          ocr: vehicle ? ocrByVehicleType.get(`${vehicle.id}:phv_licence`)?.issuing_authority : null,
         }).value
       ),
       workQueueBucket: workQueueBucketFor({
@@ -1161,7 +1199,33 @@ async function computeFleetDriverStatuses(scopeDriverId?: string): Promise<Drive
         nextAction,
       }),
       eligibilitySource: "admin-typescript",
+      lifecycleCategory: classifyDriverLifecycle({
+        status: text(driver.status),
+        is_approved: driver.is_approved === true,
+        is_active: driver.is_active === true,
+        jobEligibility: unified.jobEligibility,
+      }),
+      remainingOperationalBlockers: operationalBlockerCount(restrictionReasons),
+      nonBlockingProblemCount: Math.max(0, remainingActions - operationalBlockerCount(restrictionReasons)),
+      needsAttention: needsAttentionReasons({
+        restrictionReasons,
+        remainingOfficialItems,
+        internalRemediationOpen: evaluated.internalRemediationOpen,
+      }).length > 0,
+      needsAttentionReasons: needsAttentionReasons({
+        restrictionReasons,
+        remainingOfficialItems,
+        internalRemediationOpen: evaluated.internalRemediationOpen,
+      }),
+      defaultDailyQueue: false,
+      internalRemediationOpen: evaluated.internalRemediationOpen,
+      photographsReady:
+        String(driver.profile_photo_status || "") === "approved" && photosApproved && driverVehicles.length > 0,
     });
+    const pushed = statuses[statuses.length - 1];
+    pushed.defaultDailyQueue =
+      isDefaultWorkQueueLifecycle(pushed.lifecycleCategory) &&
+      pushed.actionCategory === "Administrator decision required";
   }
 
   const sqlFleet =
@@ -1184,14 +1248,31 @@ async function computeFleetDriverStatuses(scopeDriverId?: string): Promise<Drive
   const overlaid = statuses.map((row) => {
     const sql = sqlFleet?.get(row.driverId);
     const sqlReasons = sqlRestrictionMessages(sql?.restriction_reasons);
+    const overlayAccount = sql?.account_status || row.accountStatus;
+    const overlayEligibility = sql?.job_eligibility || row.jobEligibility;
     const next = sql
       ? {
           ...row,
-          accountStatus: sql.account_status || row.accountStatus,
+          accountStatus: overlayAccount,
           complianceStatus: sql.compliance_status || row.complianceStatus,
-          jobEligibility: sql.job_eligibility || row.jobEligibility,
+          jobEligibility: overlayEligibility,
           currentlyCompliant: sql.currently_compliant === true,
-          canReceiveJobsIfEnforced: sql.job_eligibility === "Ready",
+          canReceiveJobsIfEnforced: overlayEligibility === "Ready",
+          lifecycleCategory: classifyDriverLifecycle({
+            status:
+              overlayAccount === "Approved / Active"
+                ? "approved"
+                : overlayAccount === "Pending Review"
+                  ? "pending_approval"
+                  : overlayAccount === "Suspended"
+                    ? "suspended"
+                    : overlayAccount === "Inactive"
+                      ? "inactive"
+                      : "draft",
+            is_approved: overlayAccount === "Approved / Active",
+            is_active: overlayAccount === "Approved / Active",
+            jobEligibility: overlayEligibility,
+          }),
           eligibilitySource: "admin_fleet_eligibility_v1" as const,
           restrictionReasons: prioritizeRestrictionReasons([
             ...new Set([
@@ -1234,8 +1315,30 @@ async function computeFleetDriverStatuses(scopeDriverId?: string): Promise<Drive
       remainingDriverItems: next.remainingDriverItems,
       remainingPhotoItems: next.remainingPhotoItems,
     });
+    const remainingOperationalBlockers = operationalBlockerCount(next.restrictionReasons);
+    const attention = needsAttentionReasons({
+      restrictionReasons: next.restrictionReasons,
+      remainingOfficialItems: next.remainingOfficialItems,
+      internalRemediationOpen: next.internalRemediationOpen,
+    });
     return {
       ...next,
+      remainingOperationalBlockers,
+      nonBlockingProblemCount: Math.max(0, (next.remainingActions || 0) - remainingOperationalBlockers),
+      needsAttention: attention.length > 0,
+      needsAttentionReasons: attention,
+      defaultDailyQueue:
+        isDefaultWorkQueueLifecycle(next.lifecycleCategory) &&
+        actionCategoryFor({
+          workQueueBucket,
+          pendingReview: next.pendingReview,
+          needsAdminIntervention: next.needsAdminIntervention,
+          needsDriverUpload: next.needsDriverUpload,
+          needsPhotoUpload: next.needsPhotoUpload,
+          needsOfficialVerification: next.needsOfficialVerification,
+          systemIssue: next.workQueueBucket === "System Issues",
+          nextAction: next.nextAction,
+        }) === "Administrator decision required",
       primaryProblemDocumentId: primary.documentId || next.primaryProblemDocumentId,
       primaryProblemDocumentType: primary.documentType || next.primaryProblemDocumentType,
       workQueueBucket,
@@ -1297,6 +1400,14 @@ export function summarizeFleet(statuses: DriverFleetStatus[]): FleetStatusSummar
     technicalOcrIssue: count((row) => row.actionCategory === "Technical/OCR issue"),
     informationalOnly: count((row) => row.actionCategory === "Informational only"),
     noActionRequired: count((row) => row.actionCategory === "No action required"),
+    activeReady: count((row) => row.lifecycleCategory === "active_ready"),
+    activeNotReady: count((row) => row.lifecycleCategory === "active_not_ready"),
+    pendingApproval: count((row) => row.lifecycleCategory === "pending_approval"),
+    incompleteApplication: count((row) => row.lifecycleCategory === "incomplete"),
+    inactive: count((row) => row.lifecycleCategory === "inactive"),
+    suspended: count((row) => row.lifecycleCategory === "suspended"),
+    dailyAdminDecisions: count((row) => row.defaultDailyQueue),
+    needsAttention: count((row) => row.needsAttention),
   };
 }
 

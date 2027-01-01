@@ -6,11 +6,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { EnforcementOffBanner } from "@/components/compliance/EnforcementOffBanner";
 import { DriverOpsIdentity } from "@/components/documents/DriverOpsIdentity";
-import { remainingActionCount, workQueueHref } from "@/lib/compliance/work-queue";
+import { compareWorkQueueRows, remainingActionCount, workQueueHref } from "@/lib/compliance/work-queue";
 import { filterWorkQueueRows, workQueueSeverity, type WorkQueueFilters } from "@/lib/compliance/fleet-payload";
 import type { DriverFleetStatus } from "@/lib/compliance/fleet-driver-status";
 
 type WorkQueueBucket =
+  | "Daily Admin Decisions"
   | "Admin Review Required"
   | "Driver Action Required"
   | "Official Verification Required"
@@ -52,6 +53,12 @@ type FleetRow = {
   remainingPhotoItems?: number;
   remainingOfficialItems?: number;
   remainingActions?: number;
+  remainingOperationalBlockers?: number;
+  nonBlockingProblemCount?: number;
+  needsAttention?: boolean;
+  needsAttentionReasons?: string[];
+  defaultDailyQueue?: boolean;
+  lifecycleCategory?: string;
   actionCategory?: string;
   autoApprovableEligibleDocs?: boolean;
   historicalApprovalConflict?: boolean;
@@ -105,6 +112,7 @@ type Payload = {
 };
 
 const BUCKETS: WorkQueueBucket[] = [
+  "Daily Admin Decisions",
   "Admin Review Required",
   "Driver Action Required",
   "Official Verification Required",
@@ -118,7 +126,8 @@ export function AdminWorkQueuesWorkspace() {
   const [payload, setPayload] = useState<Payload | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [bucket, setBucket] = useState<WorkQueueBucket>("Admin Review Required");
+  const [bucket, setBucket] = useState<WorkQueueBucket>("Daily Admin Decisions");
+  const [sortFewest, setSortFewest] = useState(true);
   const [search, setSearch] = useState("");
   const [authority, setAuthority] = useState("");
   const [documentType, setDocumentType] = useState("");
@@ -192,7 +201,14 @@ export function AdminWorkQueuesWorkspace() {
     severity,
     quick,
   };
-  const filteredRows = filterWorkQueueRows(allRows as unknown as DriverFleetStatus[], filters) as unknown as FleetRow[];
+  const filteredRows = (
+    filterWorkQueueRows(allRows as unknown as DriverFleetStatus[], filters) as unknown as FleetRow[]
+  ).slice().sort((left, right) =>
+    sortFewest
+      ? (left.remainingOperationalBlockers || 0) - (right.remainingOperationalBlockers || 0) ||
+        compareWorkQueueRows(left, right)
+      : compareWorkQueueRows(left, right)
+  );
   const pageCount = Math.max(1, Math.ceil(filteredRows.length / pageSize));
   const rows = filteredRows.slice((page - 1) * pageSize, page * pageSize);
   const exclusive = payload?.exclusiveCounts;
@@ -287,8 +303,12 @@ export function AdminWorkQueuesWorkspace() {
               resetPage();
             }}
           >
-            {item} · exclusive (
-            {item === "Admin Review Required"
+            {item} (
+            {item === "Daily Admin Decisions"
+              ? payload?.summary && "dailyAdminDecisions" in (payload.summary as object)
+                ? (payload.summary as { dailyAdminDecisions?: number }).dailyAdminDecisions ?? "—"
+                : allRows.filter((row) => row.defaultDailyQueue).length
+              : item === "Admin Review Required"
               ? exclusive?.adminReview ?? "—"
               : item === "Driver Action Required"
                 ? exclusive?.driverAction ?? "—"
@@ -338,6 +358,9 @@ export function AdminWorkQueuesWorkspace() {
           aria-label="Search work queue"
         />
         <FilterSelect label="Job eligibility" value={jobEligibility} onChange={(value) => { setJobEligibility(value); resetPage(); }} options={["Ready", "Restricted", "Not Eligible"]} />
+        <Button type="button" size="sm" variant={sortFewest ? "default" : "outline"} onClick={() => setSortFewest((value) => !value)}>
+          {sortFewest ? "Sorted by fewest remaining problems" : "Sort by fewest remaining problems"}
+        </Button>
         <Button type="button" size="sm" variant="outline" onClick={() => setAdvanced((value) => !value)}>
           {advanced ? "Hide advanced filters" : "Advanced filters"}
         </Button>
@@ -357,7 +380,7 @@ export function AdminWorkQueuesWorkspace() {
             setHistoricalConflict("");
             setSeverity("");
             setQuick("");
-            setBucket("Admin Review Required");
+            setBucket("Daily Admin Decisions");
             resetPage();
           }}
         >
@@ -424,17 +447,22 @@ export function AdminWorkQueuesWorkspace() {
                 <td className="px-3 py-2">{row.accountStatus || "—"}</td>
                 <td className="px-3 py-2">{row.complianceStatus || (row.currentlyCompliant ? "Compliant" : "Non-Compliant")}</td>
                 <td className="px-3 py-2">{row.jobEligibility || "—"}</td>
-                <td className="px-3 py-2">{row.liveCanReceiveJobs ? "Yes, legacy rules" : "No"}</td>
+                <td className="px-3 py-2">{row.jobEligibility === "Ready" ? "Central engine: Ready" : "No"}</td>
                 <td className="px-3 py-2">
                   <p>{row.restrictionReasons[0] || row.nextAction}</p>
                   <p className="text-xs text-muted-foreground">
-                    {row.restrictionReasons.length} problem{row.restrictionReasons.length === 1 ? "" : "s"}
+                    {row.remainingOperationalBlockers ?? row.restrictionReasons.length} operational blocker
+                    {(row.remainingOperationalBlockers ?? row.restrictionReasons.length) === 1 ? "" : "s"}
+                    {(row.nonBlockingProblemCount || 0) > 0 ? ` · ${row.nonBlockingProblemCount} non-blocking` : ""}
                     {row.jobEligibility && row.jobEligibility !== "Ready" ? " · blocks jobs" : " · does not block jobs"}
                     {` · ${workQueueSeverity(row)}`}
                   </p>
+                  {row.needsAttention ? (
+                    <p className="text-xs text-amber-500">Needs attention: {(row.needsAttentionReasons || [])[0]}</p>
+                  ) : null}
                   <p className="text-xs text-muted-foreground">Administrator action: {row.nextAction}</p>
                 </td>
-                <td className="px-3 py-2">{row.remainingActions ?? remainingActionCount(row)}</td>
+                <td className="px-3 py-2">{row.remainingOperationalBlockers ?? row.remainingActions ?? remainingActionCount(row)}</td>
                 <td className="px-3 py-2">
                   <Link className="text-sm underline" href={workQueueHref(row)}>
                     Open problem

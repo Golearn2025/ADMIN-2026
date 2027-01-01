@@ -46,6 +46,15 @@ test("OCR first registration does not beat an administrator confirmed date", () 
   );
 });
 
+test("unconfirmed OCR dates are not operational values", () => {
+  assert.equal(
+    resolveOperationalDate({
+      ocr: "2019-04-01",
+    }),
+    null
+  );
+});
+
 test("wrong MOT classification is a legal evidence contradiction", () => {
   assert.equal(
     classificationContradictsDocument({

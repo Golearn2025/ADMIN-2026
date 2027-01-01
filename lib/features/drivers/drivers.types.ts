@@ -128,6 +128,10 @@ export type Driver = {
   fleet_job_eligibility?: "Ready" | "Restricted" | "Not Eligible";
   fleet_compliance_status?: "Compliant" | "Needs Review" | "Non-Compliant";
   fleet_account_status?: "Incomplete" | "Pending Review" | "Approved / Active" | "Suspended" | "Inactive";
+  fleet_lifecycle?: "active_ready" | "active_not_ready" | "pending_approval" | "incomplete" | "inactive" | "suspended";
+  fleet_needs_attention?: boolean;
+  fleet_needs_attention_reasons?: string[];
+  fleet_remaining_blockers?: number;
   fleet_assessment_accepted?: boolean;
   completed_jobs?: number | null;
   last_online_at?: string | null;

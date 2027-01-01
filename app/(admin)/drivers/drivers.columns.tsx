@@ -192,7 +192,7 @@ function EligibilityCell({ driver }: { driver: Driver }) {
         ))}
         <p className="mt-2 text-muted-foreground">
           Calculated Job Eligibility comes from the central engine. Live can receive jobs: {driver.can_receive_jobs ? "Yes" : "No"}.
-          Enforcement is off, so live jobs still follow the current production rules.
+          After enforcement, live jobs follow this central result.
         </p>
         {motMismatch ? (
           <p className="mt-1 text-amber-400">
@@ -442,7 +442,12 @@ export function getDriverColumns({
       className: "hidden lg:table-cell",
       cell: (driver) => {
         const account = getDriverAccountStatus(driver);
-        return <Badge variant={ACCOUNT_VARIANT[account]}>{driver.fleet_account_status || accountStatusLabel(account)}</Badge>;
+        return (
+          <div className="space-y-1">
+            <Badge variant={ACCOUNT_VARIANT[account]}>{driver.fleet_account_status || accountStatusLabel(account)}</Badge>
+            {driver.fleet_needs_attention ? <p className="text-[11px] text-amber-500">Needs attention</p> : null}
+          </div>
+        );
       },
     },
     {

@@ -20,6 +20,7 @@ export type UnifiedEligibilityInput = {
   pendingReview: boolean;
   invalidFailure?: boolean;
   restrictionReasons: string[];
+  photographsReady?: boolean;
 };
 
 export type UnifiedEligibilityDecision = {
@@ -37,9 +38,10 @@ export function accountStatusLabelFromDriver(input: {
   isApproved: boolean;
 }): AccountStatusLabel {
   if (input.accountStatus === "suspended") return "Suspended";
-  if (input.accountStatus === "inactive" || input.isActive === false) return "Inactive";
+  if (input.accountStatus === "inactive") return "Inactive";
   if (input.accountStatus === "pending") return "Pending Review";
   if (input.accountStatus === "approved" && input.isApproved && input.isActive) return "Approved / Active";
+  if (input.accountStatus === "approved" && input.isApproved && !input.isActive) return "Inactive";
   return "Incomplete";
 }
 
@@ -57,7 +59,7 @@ export function decideUnifiedEligibility(input: UnifiedEligibilityInput): Unifie
   if (!accountReady) {
     jobEligibility = "Not Eligible";
     if (!reasons.length) reasons.push(`Account status is ${accountStatus}.`);
-  } else if (input.currentlyCompliant) {
+  } else if (input.currentlyCompliant && input.photographsReady !== false && !input.pendingReview) {
     jobEligibility = "Ready";
   } else {
     jobEligibility = "Restricted";

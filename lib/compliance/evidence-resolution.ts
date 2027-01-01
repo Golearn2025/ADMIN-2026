@@ -104,8 +104,7 @@ export function resolveOperationalDate(input: LayeredEvidence): string | null {
     resolveOperationalField({ official: input.official }).value,
     resolveOperationalField({ confirmed: input.confirmed }).value,
     resolveOperationalField({ declared: input.declared }).value,
-    resolveOperationalField({ table: input.table }).value,
-    resolveOperationalField({ ocr: input.ocr }).value
+    resolveOperationalField({ table: input.table }).value
   );
 }
 

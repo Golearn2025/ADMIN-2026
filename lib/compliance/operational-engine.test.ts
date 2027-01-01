@@ -31,8 +31,8 @@ function base(): OperationalDriverInput {
         plate: "AB12CDE",
         documents: [
           { documentType: "phv_licence", status: "approved", expiryDate: "2027-01-01", fileUrl: "x", issuingAuthority: "Transport for London", licenceGrantDate: "2026-10-01" },
-          { documentType: "insurance_certificate", status: "approved", expiryDate: "2027-01-01", fileUrl: "x" },
-          { documentType: "mot_certificate", status: "approved", expiryDate: "2027-06-01", fileUrl: "x", testDate: "2026-10-01" },
+          { documentType: "insurance_certificate", status: "approved", expiryDate: "2027-01-01", fileUrl: "x", hireAndReward: "yes" },
+          { documentType: "mot_certificate", status: "approved", expiryDate: "2027-06-01", fileUrl: "x", testDate: "2026-10-01", testResult: "PASS" },
           { documentType: "v5c_logbook", status: "approved", expiryDate: null, fileUrl: "x", firstRegistrationDate: "2024-01-10" },
           { documentType: "vehicle_photo_exterior_front", status: "approved", expiryDate: null, fileUrl: "x" },
           { documentType: "vehicle_photo_exterior_rear", status: "approved", expiryDate: null, fileUrl: "x" },
@@ -104,10 +104,8 @@ test("jobs after enforcement require an approved account even when documents are
 
 test("30-day grace applies only to internal requirements, not expired legal documents", () => {
   const internal = base();
-  internal.profilePhotoApproved = false;
-  internal.vehicles[0].documents = internal.vehicles[0].documents.filter(
-    (doc) => doc.documentType !== "vehicle_photo_interior_rear"
-  );
+  internal.address = "";
+  internal.postcode = "";
   const internalResult = evaluateOperationalCompliance(internal);
   assert.equal(internalResult.currentlyCompliant, true);
   assert.equal(internalResult.internalRemediationOpen, true);
@@ -224,12 +222,11 @@ test("a TfL vehicle inside the new-vehicle exemption is not treated as missing M
   assert.equal(result.currentlyCompliant, true);
 });
 
-test("missing mandatory photographs do not by themselves block currently compliant jobs", () => {
+test("missing mandatory photographs keep documentary compliance but block activation", () => {
   const input = base();
   input.vehicles[0].documents = input.vehicles[0].documents.filter((doc) => !doc.documentType.startsWith("vehicle_photo_"));
   const result = evaluateOperationalCompliance(input);
   assert.equal(result.currentlyCompliant, true);
   assert.equal(result.eligibleForActivation, false);
-  assert.equal(result.internalRemediationOpen, true);
-  assert.equal(result.internalGraceDays, 30);
+  assert.equal(result.reasons.some((reason) => reason.code.endsWith("_missing") && reason.scope === "activation"), true);
 });

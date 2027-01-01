@@ -25,7 +25,7 @@ test("OCR stays independent from auto-approval flags", () => {
     assert.equal(documentAutoApprovalEnabled(), false);
     const snapshot = pipelineFlagSnapshot();
     assert.equal(snapshot.ENABLE_DOCUMENT_AUTO_APPROVAL, false);
-    assert.equal(snapshot.ELIGIBILITY_ENFORCEMENT, false);
+    assert.equal(snapshot.ELIGIBILITY_ENFORCEMENT, true);
   } finally {
     if (previousOcr == null) delete process.env.ENABLE_DOCUMENT_OCR;
     else process.env.ENABLE_DOCUMENT_OCR = previousOcr;
@@ -144,6 +144,14 @@ test("work queue compact payload can return the filtered snapshot without a seco
       technicalOcrIssue: 0,
       informationalOnly: 0,
       noActionRequired: 0,
+      activeReady: 0,
+      activeNotReady: 3,
+      pendingApproval: 0,
+      incompleteApplication: 0,
+      inactive: 0,
+      suspended: 0,
+      dailyAdminDecisions: 3,
+      needsAttention: 0,
     },
     drivers,
     unpaged: true,

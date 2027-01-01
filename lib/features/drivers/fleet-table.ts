@@ -298,7 +298,7 @@ export function buildEligibilityDisplay(driver: Driver): {
     const reasons = [...(driver.fleet_restriction_reasons || [])];
     if (driver.fleet_next_action) reasons.push(`Next action: ${driver.fleet_next_action}`);
     if (driver.can_receive_jobs) {
-      reasons.push("Live jobs remain available until enforcement is activated.");
+      reasons.push("This driver is not Ready. After enforcement, live jobs follow the central eligibility result.");
     }
     return {
       eligibility_label: driver.fleet_job_eligibility,

@@ -1,5 +1,6 @@
 import type { DriverFleetStatus, FleetStatusSummary } from "@/lib/compliance/fleet-driver-status";
 import { fleetIdentityMatchesSearch } from "@/lib/compliance/work-queue";
+import { isEligibilityEnforcementEnabled } from "@/lib/eligibility/enforcement";
 
 export type WorkQueueListRow = Pick<
   DriverFleetStatus,
@@ -40,6 +41,17 @@ export type WorkQueueListRow = Pick<
   | "autoApprovableEligibleDocs"
   | "historicalApprovalConflict"
   | "actionCategory"
+  | "lifecycleCategory"
+  | "remainingOperationalBlockers"
+  | "nonBlockingProblemCount"
+  | "needsAttention"
+  | "needsAttentionReasons"
+  | "defaultDailyQueue"
+  | "photographsReady"
+  | "documentsMandatoryValid"
+  | "documentsMandatoryApplicable"
+  | "documentsPhotoValid"
+  | "documentsPhotoRequired"
 > & {
   primaryReasonCode?: string | null;
   blockingReasonCount?: number;
@@ -99,6 +111,17 @@ export function toWorkQueueListRow(row: DriverFleetStatus): WorkQueueListRow {
     autoApprovableEligibleDocs: row.autoApprovableEligibleDocs,
     historicalApprovalConflict: row.historicalApprovalConflict,
     actionCategory: row.actionCategory,
+    lifecycleCategory: row.lifecycleCategory,
+    remainingOperationalBlockers: row.remainingOperationalBlockers,
+    nonBlockingProblemCount: row.nonBlockingProblemCount,
+    needsAttention: row.needsAttention,
+    needsAttentionReasons: row.needsAttentionReasons,
+    defaultDailyQueue: row.defaultDailyQueue,
+    photographsReady: row.photographsReady,
+    documentsMandatoryValid: row.documentsMandatoryValid,
+    documentsMandatoryApplicable: row.documentsMandatoryApplicable,
+    documentsPhotoValid: row.documentsPhotoValid,
+    documentsPhotoRequired: row.documentsPhotoRequired,
     blockingReasonCount: row.restrictionReasons.length,
   };
 }
@@ -129,6 +152,14 @@ export function toIndividualDriverStatus(row: DriverFleetStatus): DriverFleetSta
     vehicleCategory: row.vehicleCategory,
     assessmentAccepted: row.assessmentAccepted,
     eligibilitySource: row.eligibilitySource,
+    lifecycleCategory: row.lifecycleCategory,
+    remainingOperationalBlockers: row.remainingOperationalBlockers,
+    nonBlockingProblemCount: row.nonBlockingProblemCount,
+    needsAttention: row.needsAttention,
+    needsAttentionReasons: row.needsAttentionReasons,
+    defaultDailyQueue: row.defaultDailyQueue,
+    photographsReady: row.photographsReady,
+    internalRemediationOpen: row.internalRemediationOpen,
   };
 }
 
@@ -148,7 +179,7 @@ export function workQueueSeverity(row: {
 function matchesQuick(row: DriverFleetStatus, quick: string) {
   const reasons = (row.restrictionReasons || []).join(" ").toLowerCase();
   if (quick === "live_risk") return row.liveCanReceiveJobs && row.jobEligibility !== "Ready";
-  if (quick === "one_fix") return (row.remainingAdminItems || 0) === 1 && (row.remainingDriverItems || 0) === 0;
+  if (quick === "one_fix") return (row.remainingOperationalBlockers || 0) === 1;
   if (quick === "documents_missing") return reasons.includes("missing") || row.needsDriverUpload;
   if (quick === "mot") return reasons.includes("mot");
   if (quick === "insurance") return reasons.includes("insurance");
@@ -167,7 +198,8 @@ export function filterWorkQueueRows(rows: DriverFleetStatus[], filters: WorkQueu
   const search = String(filters.search || "").trim();
   return rows.filter((row) => {
     if (search && !fleetIdentityMatchesSearch(row, search)) return false;
-    if (!search && filters.bucket && (row.workQueueBucket || "Admin Review Required") !== filters.bucket) return false;
+    if (!search && filters.bucket === "Daily Admin Decisions" && row.defaultDailyQueue !== true) return false;
+    if (!search && filters.bucket && filters.bucket !== "Daily Admin Decisions" && (row.workQueueBucket || "Admin Review Required") !== filters.bucket) return false;
     if (filters.jobEligibility && row.jobEligibility !== filters.jobEligibility) return false;
     if (filters.complianceStatus && row.complianceStatus !== filters.complianceStatus) return false;
     if (
@@ -188,9 +220,9 @@ export function filterWorkQueueRows(rows: DriverFleetStatus[], filters: WorkQueu
     ) {
       return false;
     }
-    if (filters.blockerCount === "1" && (row.restrictionReasons.length || 0) !== 1) return false;
-    if (filters.blockerCount === "2-3" && ![2, 3].includes(row.restrictionReasons.length || 0)) return false;
-    if (filters.blockerCount === "4+" && (row.restrictionReasons.length || 0) < 4) return false;
+      if (filters.blockerCount === "1" && (row.remainingOperationalBlockers || 0) !== 1) return false;
+    if (filters.blockerCount === "2-3" && ![2, 3].includes(row.remainingOperationalBlockers || 0)) return false;
+    if (filters.blockerCount === "4+" && (row.remainingOperationalBlockers || 0) < 4) return false;
     if (
       filters.problemType &&
       !(row.restrictionReasons || []).some((reason) => reason.toLowerCase().includes(filters.problemType!.toLowerCase()))
@@ -237,8 +269,8 @@ export function compactFleetApiPayload(input: {
     const index = input.drivers.findIndex((row) => row.driverId === input.driverId);
     return {
       source: input.source,
-      enforcementEnabled: false,
-      liveEligibilityUsesLegacyRules: true,
+      enforcementEnabled: isEligibilityEnforcementEnabled(),
+      liveEligibilityUsesLegacyRules: !isEligibilityEnforcementEnabled(),
       summary: input.summary,
       driver: driver ? toWorkQueueListRow(driver) : null,
       nextDriverId: index >= 0 ? input.drivers[index + 1]?.driverId || null : null,
@@ -257,8 +289,8 @@ export function compactFleetApiPayload(input: {
     : paginateRows(filtered, input.page || 1, input.pageSize || 25);
   return {
     source: input.source,
-    enforcementEnabled: false,
-    liveEligibilityUsesLegacyRules: true,
+    enforcementEnabled: isEligibilityEnforcementEnabled(),
+    liveEligibilityUsesLegacyRules: !isEligibilityEnforcementEnabled(),
     summary: input.summary,
     queue: page.rows.map(toWorkQueueListRow),
     page: page.page,

@@ -72,6 +72,14 @@ function row(overrides: Partial<DriverFleetStatus> = {}): DriverFleetStatus {
     workQueueBucket: "Official Verification Required",
     actionCategory: "Official verification required",
     eligibilitySource: "admin-typescript",
+    lifecycleCategory: "active_ready",
+    remainingOperationalBlockers: 0,
+    nonBlockingProblemCount: 1,
+    needsAttention: true,
+    needsAttentionReasons: ["Official driving licence verification is outstanding."],
+    defaultDailyQueue: false,
+    internalRemediationOpen: false,
+    photographsReady: true,
     ...overrides,
   };
 }

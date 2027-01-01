@@ -20,20 +20,21 @@ test("eligibility reason codes stay stable and human readable", () => {
   );
 });
 
-test("production job access stays on the live rule until enforcement is authorised", () => {
+test("emergency rollback can still use the live production rule", () => {
   const source = readFileSync(new URL("./evaluate.ts", import.meta.url), "utf8");
   assert.match(source, /if \(!isEligibilityEnforcementEnabled\(\)\) \{\s*return liveProductionDecision/);
   assert.match(source, /can_receive_jobs/);
   assert.doesNotMatch(source, /if \(!isEligibilityEnforcementEnabled\(\)\) \{\s*return unifiedAdminDecision/);
 });
 
-test("additive Phase 6 SQL publishes the central engine without changing live dispatch", () => {
-  const sql = readFileSync(new URL("../../supabase/migrations/20261230120000_phase6_unified_eligibility_v1.sql", import.meta.url), "utf8");
-  assert.match(sql, /admin_fleet_eligibility_v1/);
+test("Phase 6F enforcement SQL gates accept, offers and trip start with the central engine", () => {
+  const sql = readFileSync(new URL("../../supabase/migrations/20270101110000_phase6f_enforcement.sql", import.meta.url), "utf8");
   assert.match(sql, /driver_job_eligibility/);
-  assert.match(sql, /enforcement_enabled/);
-  assert.doesNotMatch(sql, /CREATE OR REPLACE FUNCTION public.driver_accept_job/);
-  assert.doesNotMatch(sql, /CREATE OR REPLACE VIEW public.driver_job_offers_v2/);
-  const enforcement = readFileSync(new URL("../../supabase/migrations/20261230180000_phase6_enforcement_unapplied.sql", import.meta.url), "utf8");
-  assert.match(enforcement, /DO NOT APPLY/);
+  assert.match(sql, /CREATE OR REPLACE FUNCTION public.driver_accept_job/);
+  assert.match(sql, /CREATE OR REPLACE VIEW public.driver_job_offers_v2/);
+  assert.match(sql, /CREATE OR REPLACE FUNCTION public.driver_update_job_status/);
+  const correctness = readFileSync(new URL("../../supabase/migrations/20270101100000_phase6f_lifecycle_ocr_mot.sql", import.meta.url), "utf8");
+  assert.match(correctness, /MOT_RESULT_UNKNOWN/);
+  assert.match(correctness, /VEHICLE_PHOTOS_UNAPPROVED/);
+  assert.doesNotMatch(correctness, /ocr_extracted', p_key/);
 });

@@ -50,7 +50,7 @@ export function pipelineFlagSnapshot() {
     ENABLE_EXCEPTION_DETECTION: exceptionDetectionEnabled(),
     ENABLE_DOCUMENT_AUTO_APPROVAL: documentAutoApprovalEnabled(),
     ENABLE_DOCUMENT_AUTO_REJECTION: documentAutoRejectionEnabled(),
-    ELIGIBILITY_ENFORCEMENT: process.env.ELIGIBILITY_ENFORCEMENT === "true",
+    ELIGIBILITY_ENFORCEMENT: process.env.ELIGIBILITY_ENFORCEMENT !== "false",
     ENABLE_AUTO_REVIEW: process.env.ENABLE_AUTO_REVIEW === "1",
   };
 }

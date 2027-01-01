@@ -8,6 +8,8 @@ export type DriverFilterTab =
   | "incomplete"
   | "ready"
   | "cannot_work"
+  | "active_ready"
+  | "active_not_ready"
   | "suspended"
   | "inactive"
   | "missing_docs"
@@ -67,12 +69,22 @@ export function isExpiredDocuments(driver: Driver): boolean {
 
 /** Approved and documents/vehicle currently allow jobs */
 export function isReadyToWork(driver: Driver): boolean {
-  return isApprovedDriver(driver) && driver.eligibility_label === "Ready";
+  return isApprovedDriver(driver) && (driver.fleet_job_eligibility || driver.eligibility_label) === "Ready";
 }
 
 /** Approved account, but cannot take jobs today */
 export function isCannotWork(driver: Driver): boolean {
-  return isApprovedDriver(driver) && driver.eligibility_label !== "Ready";
+  return isApprovedDriver(driver) && (driver.fleet_job_eligibility || driver.eligibility_label) !== "Ready";
+}
+
+export function isActiveReadyDriver(driver: Driver): boolean {
+  if (driver.fleet_lifecycle) return driver.fleet_lifecycle === "active_ready";
+  return isReadyToWork(driver);
+}
+
+export function isActiveNotReadyDriver(driver: Driver): boolean {
+  if (driver.fleet_lifecycle) return driver.fleet_lifecycle === "active_not_ready";
+  return isCannotWork(driver);
 }
 
 export function getDriverWorkStatus(driver: Driver): DriverWorkStatus {
@@ -140,9 +152,11 @@ export function filterDriversByTab(
     case "incomplete":
       return drivers.filter(isIncompleteDriver);
     case "ready":
-      return drivers.filter(isReadyToWork);
+    case "active_ready":
+      return drivers.filter(isActiveReadyDriver);
     case "cannot_work":
-      return drivers.filter(isCannotWork);
+    case "active_not_ready":
+      return drivers.filter(isActiveNotReadyDriver);
     case "suspended":
       return drivers.filter(isSuspendedDriver);
     case "inactive":
@@ -168,6 +182,8 @@ export function countDriversByTab(drivers: Driver[]) {
     incomplete: drivers.filter(isIncompleteDriver).length,
     ready: drivers.filter(isReadyToWork).length,
     cannot_work: drivers.filter(isCannotWork).length,
+    active_ready: drivers.filter(isActiveReadyDriver).length,
+    active_not_ready: drivers.filter(isActiveNotReadyDriver).length,
     suspended: drivers.filter(isSuspendedDriver).length,
     inactive: drivers.filter(isInactiveDriver).length,
     missing_docs: drivers.filter(isMissingDocuments).length,

@@ -26,7 +26,16 @@ import { loadFleetDriverStatuses } from "@/lib/compliance/fleet-driver-status";
 import { londonTodayIso } from "@/lib/utils/uk-date";
 import { VEHICLE_CATEGORY_LABELS, VEHICLE_MODEL_LABELS } from "@/lib/vehicles/catalog";
 
-const PRIMARY_FILTERS = new Set(["all", "pending", "approved", "incomplete", "suspended", "inactive"]);
+const PRIMARY_FILTERS = new Set([
+  "all",
+  "pending",
+  "approved",
+  "incomplete",
+  "suspended",
+  "inactive",
+  "active_ready",
+  "active_not_ready",
+]);
 const DRIVER_LIST_SORTS: readonly DriverListSort[] = [
   "name",
   "registration",
@@ -359,6 +368,10 @@ export async function GET(request: NextRequest) {
         fleet_compliance_status: fleet?.complianceStatus,
         fleet_account_status: fleet?.accountStatus,
         fleet_assessment_accepted: fleet?.assessmentAccepted,
+        fleet_lifecycle: fleet?.lifecycleCategory,
+        fleet_needs_attention: fleet?.needsAttention,
+        fleet_needs_attention_reasons: fleet?.needsAttentionReasons,
+        fleet_remaining_blockers: fleet?.remainingOperationalBlockers,
       });
       return {
         ...next,
@@ -374,6 +387,10 @@ export async function GET(request: NextRequest) {
         fleet_compliance_status: fleet?.complianceStatus,
         fleet_account_status: fleet?.accountStatus,
         fleet_assessment_accepted: fleet?.assessmentAccepted,
+        fleet_lifecycle: fleet?.lifecycleCategory,
+        fleet_needs_attention: fleet?.needsAttention,
+        fleet_needs_attention_reasons: fleet?.needsAttentionReasons,
+        fleet_remaining_blockers: fleet?.remainingOperationalBlockers,
       };
     });
 
@@ -435,10 +452,28 @@ export async function GET(request: NextRequest) {
     });
 
     const counts = countDriverList(searched);
+    const lifecycleFilter: Record<string, NonNullable<Driver["fleet_lifecycle"]>> = {
+      active_ready: "active_ready",
+      active_not_ready: "active_not_ready",
+      pending: "pending_approval",
+      incomplete: "incomplete",
+      inactive: "inactive",
+      suspended: "suspended",
+    };
     const primaryFiltered =
       query.filter === "all"
         ? searched
-        : searched.filter((driver) => getDriverAccountStatus(driver) === query.filter);
+        : lifecycleFilter[query.filter]
+          ? searched.filter((driver) =>
+              driver.fleet_lifecycle
+                ? driver.fleet_lifecycle === lifecycleFilter[query.filter]
+                : query.filter === "active_ready"
+                  ? (driver.fleet_job_eligibility || driver.eligibility_label) === "Ready" && getDriverAccountStatus(driver) === "approved"
+                  : query.filter === "active_not_ready"
+                    ? getDriverAccountStatus(driver) === "approved" && (driver.fleet_job_eligibility || driver.eligibility_label) !== "Ready"
+                    : getDriverAccountStatus(driver) === query.filter
+            )
+          : searched.filter((driver) => getDriverAccountStatus(driver) === query.filter);
     const sorted = sortDriversForList(primaryFiltered, query.filter, query.sort, query.direction);
     const total = sorted.length;
     const totalPages = Math.max(1, Math.ceil(total / query.pageSize) || 1);

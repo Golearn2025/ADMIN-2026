@@ -5,13 +5,25 @@ import { PageHeader } from "@/components/common";
 import { Button } from "@/components/ui/button";
 import type { DriverFilterTab } from "@/lib/features/drivers/driverFilters";
 
-const TABS: Array<{ id: DriverFilterTab; label: string; countKey: "all" | "pending" | "approved" | "incomplete" | "suspended" | "inactive" }> = [
+const TABS: Array<{
+  id: DriverFilterTab;
+  label: string;
+  countKey:
+    | "all"
+    | "active_ready"
+    | "active_not_ready"
+    | "pending"
+    | "incomplete"
+    | "inactive"
+    | "suspended";
+}> = [
   { id: "all", label: "All", countKey: "all" },
-  { id: "pending", label: "Pending Review", countKey: "pending" },
-  { id: "approved", label: "Approved", countKey: "approved" },
+  { id: "active_ready", label: "Active & Ready", countKey: "active_ready" },
+  { id: "active_not_ready", label: "Active – Not Ready", countKey: "active_not_ready" },
+  { id: "pending", label: "Pending Approval", countKey: "pending" },
   { id: "incomplete", label: "Incomplete", countKey: "incomplete" },
-  { id: "suspended", label: "Suspended", countKey: "suspended" },
   { id: "inactive", label: "Inactive", countKey: "inactive" },
+  { id: "suspended", label: "Suspended", countKey: "suspended" },
 ];
 
 export function DriversPageHeader({

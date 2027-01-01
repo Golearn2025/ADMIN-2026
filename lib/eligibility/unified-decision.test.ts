@@ -92,6 +92,20 @@ test("missing MOT dates require review and do not count as an invalid document",
   assert.equal(decision.jobEligibility, "Restricted");
 });
 
+test("Ready also requires approved mandatory photographs", () => {
+  const decision = decideUnifiedEligibility({
+    accountStatus: "approved",
+    isActive: true,
+    isApproved: true,
+    currentlyCompliant: true,
+    activationReady: false,
+    pendingReview: false,
+    photographsReady: false,
+    restrictionReasons: ["Photographs are pending administrator approval."],
+  });
+  assert.equal(decision.jobEligibility, "Restricted");
+});
+
 test("BMW 7 Series bookings accept BMW i7 and reject Mercedes S-Class", () => {
   assert.equal(modelsAreCompatible("bmw-7-series", "bmw-i7"), true);
   assert.equal(modelsAreCompatible("bmw-7-series", "mercedes-s-class"), false);

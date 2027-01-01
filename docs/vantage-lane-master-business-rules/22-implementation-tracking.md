@@ -1,13 +1,13 @@
 # 22 — Implementation tracking
 
-**Fază curentă:** 6 — Unified Compliance, Job Eligibility & Automatic Dispatch, enforcement oprit până la aprobare  
+**Fază curentă:** 6F — clasificare ciclu de viață, reguli reale de eligibilitate și enforcement în producție  
 **Status Faza 1:** integrată în Admin  
 **Status Faza 2:** integrată în Admin  
 **Status Faza 3:** integrată în Admin  
 **Status Faza 3B:** integrată în Admin  
 **Status Faza 4:** acceptată și integrată în Admin  
 **Status Faza 5:** acceptată la 30/12/2026, fără enforcement  
-**Faza 6:** publicată în Admin pe `2026-12-30-v1.17`; enforcement în producție oprit  
+**Faza 6:** 6E publicată; 6F aplică regulile și enforcement-ul SQL. Interfața Admin 6F intră live după deploy-ul Render al owner-ului  
 **Checkpoint Faza 1 Admin:** `06b471a`  
 **Checkpoint Faza 2 Admin:** `049fee9`  
 **Checkpoint Faza 3 Admin:** `81c305d`  
@@ -15,10 +15,10 @@
 **Checkpoint Faze 1–4 Admin:** `6cbf19d`  
 **Checkpoint Faza 5 Admin:** `d47f51d`  
 **Checkpoint Faza 6 Admin:** `7bd1e09`  
-**Versiune de lucru:** `2026-12-30-v1.17`  
+**Versiune de lucru:** `2027-01-01-v1.23`  
 **Diff Driver App Faza 1:** `24-phase-1-driver-app-diff.md`  
 **Producție:** VL NEW actualizată la 30/12/2026 pentru migrări, import OCR permis și coloane goale. VL-DEC-005 nu cere scriere nouă în DB: `required_documents` păstrează pozele ca opționale, iar Exterior Side nu există în inventarul live.  
-**Git:** dezvoltarea se face pe următorul branch versionat, niciodată direct pe `main`. `main` este rezervat integrării versiunilor validate pentru producție. Vezi `AGENTS.md` și `docs/git-workflow.md`.
+**Git:** două branch-uri în curs — `2026-12-31-v1.22` (Academy) și `2027-01-01-v1.23` (Admin). Nu se creează un branch nou pentru fiecare fază. Dezvoltarea rămâne pe branch-ul și worktree-ul asignate, cu commit-uri incrementale. Înainte de integrare se verifică `origin/main` și se păstrează munca lui Cristian și a celorlalți agenți. După o integrare aprobată se continuă pe același branch. `main` este rezervat pentru release-uri de producție validate. Un branch nou se creează doar cu aprobarea explicită a owner-ului. Vezi `AGENTS.md` și `docs/git-workflow.md`.
 
 ## Decizii
 
@@ -37,7 +37,7 @@ VL-DEC-005, corecție finală 30/12/2026: exact cele patru fotografii originale 
 | 3 final acceptance | INTEGRATED | Fotografii obligatorii, standarde `2026-12-29.phase3.v2` |
 | 4 Driver Profile & Onboarding | ACCEPTED | Reconciliere 831, NINo canonic, Driver App local nepublicat |
 | 5 Compliance & Activation | ACCEPTED WITHOUT ENFORCEMENT | SSOT flotă, coadă admin, matrice auto-approval. Enforcement neactivat |
-| 6 Job Eligibility & Dispatch | ADMIN PUBLISHED WITHOUT ENFORCEMENT | Motor central în DB, Admin citește rezultatele. Enforcement, accept, oferte și dispatch live neschimbate |
+| 6 Job Eligibility & Dispatch | 6F SQL ENFORCEMENT APPLIED | Motorul central decide ofertele, acceptarea și pornirea cursei. Admin 6F necesită deploy Render. |
 | 7 Expiry & Automation | NOT STARTED | |
 | 8 Verification & Reporting | NOT STARTED | |
 | 9 Existing Fleet Remediation | NOT STARTED | |
@@ -48,7 +48,7 @@ VL-DEC-005, corecție finală 30/12/2026: exact cele patru fotografii originale 
 - Migrarea de vechime a vehiculelor este aplicată în producție la 30/12/2026. Până la 31/12/2026 intervalul live este 2023–2026; din 01/01/2027 devine 2023–2027.
 - Deploy Admin în producție, manual din Render, după confirmarea că `main` conține versiunea validată.
 - Verificarea build-urilor native Driver App iOS/Android, separat de Admin.
-- Enforcement centralizat de eligibilitate rămâne neactivat.
+- Enforcement-ul SQL 6F este aplicat pe acceptare, oferte și pornirea cursei. Interfața Admin 6F rămâne în așteptarea deploy-ului Render.
 - Compatibilitatea BMW 7 Series / i7 în Faza 6.
 - Statisticile EV de compliance și eligibilitate în Fazele 5–6, fără enforcement.
 - Producția încă folosește regula veche `year - 3` în unele căi live.

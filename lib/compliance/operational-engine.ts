@@ -20,8 +20,10 @@ export type OperationalDocument = {
   issuingAuthority?: string | null;
   authorityConflict?: boolean;
   testDate?: string | null;
+  testResult?: string | null;
   firstRegistrationDate?: string | null;
   licenceGrantDate?: string | null;
+  hireAndReward?: string | null;
   classifiedAs?: string | null;
   classificationMismatch?: boolean;
   extractionStatus?: string | null;
@@ -207,7 +209,7 @@ export function evaluateOperationalCompliance(input: OperationalDriverInput): Op
       scope: "activation",
       message: "The profile photograph is not approved.",
       legal: false,
-      remediableInternal: true,
+      remediableInternal: false,
     });
   }
   if (!input.assessmentAccepted) {
@@ -322,6 +324,32 @@ export function evaluateOperationalCompliance(input: OperationalDriverInput): Op
             remediableInternal: false,
           });
         }
+        const motResult = String(doc.testResult || "").trim().toUpperCase();
+        if (motResult === "FAIL" || motResult === "FAILED") {
+          push(vehicleReasons, {
+            code: "mot_failed",
+            scope: "vehicle",
+            message: "The MOT result is a fail.",
+            legal: true,
+            remediableInternal: false,
+          });
+        } else if (!motResult) {
+          push(vehicleReasons, {
+            code: "mot_result_unknown",
+            scope: "vehicle",
+            message: "The MOT result is not confirmed.",
+            legal: true,
+            remediableInternal: false,
+          });
+        } else if (motResult !== "PASS" && motResult !== "PASSED") {
+          push(vehicleReasons, {
+            code: "mot_result_unknown",
+            scope: "vehicle",
+            message: "The MOT result is not a confirmed pass.",
+            legal: true,
+            remediableInternal: false,
+          });
+        }
         continue;
       }
       if (!doc) {
@@ -352,6 +380,19 @@ export function evaluateOperationalCompliance(input: OperationalDriverInput): Op
           remediableInternal: false,
         });
       }
+      if (type === "insurance_certificate") {
+        const hire = String(doc.hireAndReward || "").trim().toLowerCase();
+        const established = ["yes", "true", "covered", "hire and reward", "hire & reward", "hire_and_reward"].includes(hire);
+        if (!established) {
+          push(vehicleReasons, {
+            code: "insurance_hire_and_reward_unconfirmed",
+            scope: "vehicle",
+            message: "Hire and Reward cover is not confirmed on the insurance evidence.",
+            legal: true,
+            remediableInternal: false,
+          });
+        }
+      }
       if (
         classificationContradictsDocument({
           documentType: type,
@@ -378,7 +419,7 @@ export function evaluateOperationalCompliance(input: OperationalDriverInput): Op
           scope: "activation",
           message: `${slot.replace(/_/g, " ")} is missing.`,
           legal: false,
-          remediableInternal: true,
+          remediableInternal: false,
         });
         continue;
       }
@@ -394,7 +435,7 @@ export function evaluateOperationalCompliance(input: OperationalDriverInput): Op
           scope: "activation",
           message: `${slot.replace(/_/g, " ")} is not approved.`,
           legal: false,
-          remediableInternal: true,
+          remediableInternal: false,
         });
       }
     }

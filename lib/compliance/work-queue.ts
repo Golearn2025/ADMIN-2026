@@ -227,6 +227,7 @@ export function compareWorkQueueRows(
     remainingDriverItems?: number;
     remainingPhotoItems?: number;
     remainingOfficialItems?: number;
+    remainingOperationalBlockers?: number;
     activationDistance?: number;
     driverCode?: string | null;
     workQueueBucket?: string;
@@ -239,6 +240,7 @@ export function compareWorkQueueRows(
     remainingDriverItems?: number;
     remainingPhotoItems?: number;
     remainingOfficialItems?: number;
+    remainingOperationalBlockers?: number;
     activationDistance?: number;
     driverCode?: string | null;
     workQueueBucket?: string;
@@ -260,7 +262,8 @@ export function compareWorkQueueRows(
     liveRisk(left) - liveRisk(right) ||
     approved(left.accountStatus) - approved(right.accountStatus) ||
     correctionRank(left) - correctionRank(right) ||
-    blockingActionCount(left) - blockingActionCount(right) ||
+    (left.remainingOperationalBlockers ?? blockingActionCount(left)) -
+      (right.remainingOperationalBlockers ?? blockingActionCount(right)) ||
     (left.remainingOfficialItems || 0) - (right.remainingOfficialItems || 0) ||
     (left.activationDistance || 0) - (right.activationDistance || 0) ||
     String(left.driverCode || "").localeCompare(String(right.driverCode || ""))

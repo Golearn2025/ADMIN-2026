@@ -15,7 +15,7 @@ export type DriverListQuery = {
   page: number;
   pageSize: DriverPageSize;
   search: string;
-  filter: "all" | DriverAccountStatus;
+  filter: "all" | DriverAccountStatus | "active_ready" | "active_not_ready";
   secondary: DriverListSecondaryFilter;
   category: string[];
   make: string[];
@@ -32,6 +32,8 @@ export type DriverListCounts = {
   inactive: number;
   ready: number;
   cannot_work: number;
+  active_ready: number;
+  active_not_ready: number;
   missing_docs: number;
   expired: number;
 };
@@ -152,14 +154,27 @@ export function countDriverList(drivers: Driver[]): DriverListCounts {
     inactive: 0,
     ready: 0,
     cannot_work: 0,
+    active_ready: 0,
+    active_not_ready: 0,
     missing_docs: 0,
     expired: 0,
   };
   for (const driver of drivers) {
-    counts[getDriverAccountStatus(driver)] += 1;
-    if (driver.eligibility_label === "Ready") counts.ready += 1;
-    if (getDriverAccountStatus(driver) === "approved" && driver.eligibility_label !== "Ready") {
+    const lifecycle = driver.fleet_lifecycle;
+    if (lifecycle === "active_ready" || lifecycle === "active_not_ready") counts.approved += 1;
+    else if (lifecycle === "pending_approval") counts.pending += 1;
+    else if (lifecycle === "incomplete") counts.incomplete += 1;
+    else if (lifecycle === "inactive") counts.inactive += 1;
+    else if (lifecycle === "suspended") counts.suspended += 1;
+    else counts[getDriverAccountStatus(driver)] += 1;
+    const ready = (driver.fleet_job_eligibility || driver.eligibility_label) === "Ready";
+    if (ready) counts.ready += 1;
+    if (lifecycle === "active_ready" || (!lifecycle && getDriverAccountStatus(driver) === "approved" && ready)) {
+      counts.active_ready += 1;
+    }
+    if (lifecycle === "active_not_ready" || (!lifecycle && getDriverAccountStatus(driver) === "approved" && !ready)) {
       counts.cannot_work += 1;
+      counts.active_not_ready += 1;
     }
     if (driver.compliance_status === "missing") counts.missing_docs += 1;
     if (driver.compliance_status === "expired") counts.expired += 1;

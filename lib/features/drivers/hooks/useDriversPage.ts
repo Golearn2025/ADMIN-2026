@@ -38,6 +38,8 @@ const EMPTY_COUNTS: DriverListCounts = {
   inactive: 0,
   ready: 0,
   cannot_work: 0,
+  active_ready: 0,
+  active_not_ready: 0,
   missing_docs: 0,
   expired: 0,
 };
@@ -168,7 +170,7 @@ export function useDriversPage() {
       const params = new URLSearchParams({
         page: String(page),
         pageSize: String(pageSize),
-        filter: ["all", "pending", "approved", "incomplete", "suspended", "inactive"].includes(activeFilter)
+        filter: ["all", "pending", "approved", "incomplete", "suspended", "inactive", "active_ready", "active_not_ready"].includes(activeFilter)
           ? activeFilter
           : "all",
         sort,

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireDocumentStaff } from "@/lib/auth/document-staff";
 import { loadDriverFleetStatus, loadFleetDriverStatuses, summarizeFleet } from "@/lib/compliance/fleet-driver-status";
 import { compactFleetApiPayload, toIndividualDriverStatus } from "@/lib/compliance/fleet-payload";
+import { isEligibilityEnforcementEnabled } from "@/lib/eligibility/enforcement";
 
 export const runtime = "nodejs";
 
@@ -16,8 +17,8 @@ export async function GET(request: NextRequest) {
     const drivers = await loadFleetDriverStatuses({ allowStale: true });
     return NextResponse.json({
       source: drivers[0]?.eligibilitySource || "fleet-driver-status",
-      enforcementEnabled: false,
-      liveEligibilityUsesLegacyRules: true,
+      enforcementEnabled: isEligibilityEnforcementEnabled(),
+      liveEligibilityUsesLegacyRules: !isEligibilityEnforcementEnabled(),
       summary: summarizeFleet(drivers),
       cached: true,
     });
@@ -26,8 +27,8 @@ export async function GET(request: NextRequest) {
     const driver = await loadDriverFleetStatus(driverId);
     return NextResponse.json({
       source: driver?.eligibilitySource || "fleet-driver-status",
-      enforcementEnabled: false,
-      liveEligibilityUsesLegacyRules: true,
+      enforcementEnabled: isEligibilityEnforcementEnabled(),
+      liveEligibilityUsesLegacyRules: !isEligibilityEnforcementEnabled(),
       driver: driver ? toIndividualDriverStatus(driver) : null,
     });
   }
