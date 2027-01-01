@@ -414,7 +414,32 @@ export function AdminWorkQueuesWorkspace() {
       ) : null}
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
       {loading ? <p className="text-sm text-muted-foreground">Loading work queue…</p> : null}
-      <div className="overflow-x-auto rounded-lg border border-border">
+      {!loading && rows.length === 0 ? (
+        <p className="text-sm text-muted-foreground">No drivers match the current work queue filters.</p>
+      ) : null}
+      <div className="space-y-3 md:hidden">
+        {rows.map((row) => {
+          const remaining = row.remainingOperationalBlockers ?? row.remainingActions ?? remainingActionCount(row);
+          return (
+            <article key={row.driverId} className="rounded-lg border border-border p-3">
+              <p className="font-medium">{row.fullName || row.driverCode || "Driver"}</p>
+              <p className="text-sm text-muted-foreground">{row.driverCode || "—"} · {row.vehicleRegistration || "No vehicle"}</p>
+              <p className="text-sm">Account: {row.accountStatus || "—"}</p>
+              <p className="text-sm">Legal: {row.complianceStatus || "—"}</p>
+              <p className="text-sm">Commercial: {row.commercialStandardsReady ? "Met" : "Not met"}</p>
+              <p className="text-sm">Job eligibility: {row.jobEligibility || "—"}</p>
+              <p className="text-sm">Primary blocker: {row.restrictionReasons[0] || row.nextAction}</p>
+              <p className="text-sm">Remaining blockers: {remaining}</p>
+              <p className="text-sm">Action owner: {row.attentionActionOwner || "Admin"}</p>
+              <p className="text-sm">Next action: {row.nextAction}</p>
+              <Link className="mt-2 inline-flex min-h-10 items-center text-sm underline" href={workQueueHref(row)}>
+                Open Review
+              </Link>
+            </article>
+          );
+        })}
+      </div>
+      <div className="hidden overflow-x-auto rounded-lg border border-border md:block">
         <table className="min-w-full text-sm">
           <thead className="bg-muted/40 text-left">
             <tr>
@@ -475,7 +500,7 @@ export function AdminWorkQueuesWorkspace() {
                 <td className="px-3 py-2">{row.remainingOperationalBlockers ?? row.remainingActions ?? remainingActionCount(row)}</td>
                 <td className="px-3 py-2">
                   <Link className="text-sm underline" href={workQueueHref(row)}>
-                    Open problem
+                    Open Review
                   </Link>
                 </td>
               </tr>

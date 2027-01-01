@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
+import { classifyBlocker } from "@/lib/eligibility/blocker-catalog";
 
 type FleetStatus = {
   accountApproved: boolean;
@@ -21,6 +22,7 @@ type FleetStatus = {
   needsDriverUpload: boolean;
   nextAction: string;
   restrictionReasons: string[];
+  restrictionReasonCodes?: string[];
   liveRestrictionReasons: string[];
   accountStatus?: string;
   complianceStatus?: string;
@@ -72,24 +74,16 @@ export function DriverFleetStatusPanel({ driverId }: { driverId: string }) {
   if (!status) return <p className="text-sm text-muted-foreground">Loading compliance status…</p>;
 
   const commercialReady = status.commercialStandardsReady ?? status.photographsReady === true;
-  const commercialReasons = status.restrictionReasons.filter((reason) => {
-    const text = reason.toLowerCase();
-    return text.includes("photograph") || text.includes("photo") || text.includes("profile");
+  const codes = status.restrictionReasonCodes || [];
+  const commercialReasons = status.restrictionReasons.filter((_, index) => classifyBlocker(codes[index]).category === "COMMERCIAL");
+  const internalReasons = status.restrictionReasons.filter((_, index) => {
+    const category = classifyBlocker(codes[index]).category;
+    return category === "INTERNAL" || category === "INFORMATIONAL";
   });
-  const internalReasons = status.restrictionReasons.filter((reason) => {
-    const text = reason.toLowerCase();
-    return (
-      text.includes("assessment") ||
-      text.includes("official driving licence") ||
-      text.includes("currently not required") ||
-      text.includes("audit trail") ||
-      text.includes("administrator review is required") ||
-      text.includes("profile is incomplete")
-    );
+  const legalReasons = status.restrictionReasons.filter((_, index) => {
+    const category = classifyBlocker(codes[index]).category;
+    return category === "LEGAL" || category === "ADMIN_REVIEW" || category === "OPERATIONAL" || !codes[index];
   });
-  const legalReasons = status.restrictionReasons.filter(
-    (reason) => !commercialReasons.includes(reason) && !internalReasons.includes(reason)
-  );
 
   return (
     <section className="space-y-3 rounded-lg border border-border bg-card p-4 md:p-6">
