@@ -98,8 +98,8 @@ describe("Academy Phase 2B owner acceptance journey", { skip: !enabled }, () => 
     const persisted = restarted.enrolments.find((item) => item.id === enrolment.id);
     assert.equal(persisted?.progressPercent, 67);
     assert.equal(persisted?.courseVersionId, originalVersionId);
-    console.log("SCENARIO 7 PARTIAL application restart PASSED BY EXECUTION; browser refresh remains separate");
-    console.log("SCENARIO 8 PASSED BY EXECUTION saved progress remains available after restart");
+    console.log("SCENARIO 7 PARTIALLY VERIFIED pool recreation only; application restart and authenticated browser refresh are separate");
+    console.log("SCENARIO 8 PARTIALLY VERIFIED saved progress remains after pool recreation");
 
     await dbUpdateCourse(ORG_A, ACTOR, created.course.id, { title: "Acceptance journey course v2" });
     const republished = await dbCreateLocalPublishedSnapshot(ORG_A, ACTOR, created.course.id);
