@@ -11,6 +11,9 @@ import {
   keyInformation,
   statusDimensionsFromRow,
 } from "@/lib/features/documents/document-display";
+import { photoStatus } from "@/lib/compliance/dossier";
+import { isPhotographStandardType } from "@/lib/document-intelligence/document-standards";
+import type { DocumentComplianceRecord, DriverCompliancePayload } from "@/lib/document-intelligence/types";
 import type { DocumentEntityType, FieldComparison, StructuredFields } from "@/lib/document-intelligence/types";
 
 export type SharedDocumentRow = {
@@ -36,7 +39,52 @@ export type SharedDocumentRow = {
   classifiedAs?: string | null;
   adminConfirmed?: boolean;
   officialStatus?: string | null;
+  vehicleId?: string | null;
+  statusLabel?: string | null;
+  note?: string | null;
+  dataCheck?: string | null;
+  blocksJobs?: boolean;
 };
+
+function rowStatus(row: SharedDocumentRow) {
+  return row.statusLabel || (isPhotographStandardType(row.documentType) ? photoStatus(row.status, row.fileUrl) : null);
+}
+
+/** Overlay the shared dossier status and review result on a table row. */
+export function withReview(row: SharedDocumentRow, record: DocumentComplianceRecord | undefined, payload: DriverCompliancePayload | null | undefined): SharedDocumentRow {
+  const vehicleId = row.vehicleId ?? record?.vehicleId ?? null;
+  const slot = payload?.dossier?.slots.find((item) => item.documentType === row.documentType && (item.vehicleId || null) === (vehicleId || null));
+  if (!slot) return row;
+  const authority = record?.fields.find((field) => field.key === "issuing_authority")?.reconciliation;
+  return {
+    ...row,
+    vehicleId,
+    statusLabel: slot.statusLabel,
+    note: slot.note,
+    expiryDate: slot.expiry || row.expiryDate,
+    issuingAuthority: authority ? authority.authoritative : row.issuingAuthority,
+    dataCheck: record?.review ? (record.review.exempt ? "—" : record.review.dataQuality) : "—",
+    blocksJobs: Boolean(record?.review?.blockers.length),
+  };
+}
+
+export function rowFromRecord(record: DocumentComplianceRecord, payload: DriverCompliancePayload): SharedDocumentRow {
+  return withReview({
+    id: record.documentId || `missing-${record.vehicleId || "driver"}-${record.documentType}`,
+    documentType: record.documentType,
+    vehicleId: record.vehicleId,
+    status: record.status,
+    expiryDate: record.declaredExpiry,
+    fileUrl: record.fileUrl,
+    mimeType: record.mimeType,
+    entityType: record.documentType === "profile_photo" ? "profile_photo" : record.entityType,
+    vehiclePlate: record.vehicleContext?.plate,
+    fields: record.fields,
+    motTestDate: record.motDue?.testDate,
+    motCertificateExpiry: record.motDue?.certificateExpiry,
+    motOperatorDue: record.motDue?.operatorDue ?? null,
+  }, record, payload);
+}
 
 function fieldsFromRow(row: SharedDocumentRow): FieldComparison[] | null {
   if (row.fields?.length) return row.fields;
@@ -62,12 +110,11 @@ function dataCheckFromRow(row: SharedDocumentRow) {
 }
 
 function DataCheckCell({ row }: { row: SharedDocumentRow }) {
-  const dimensions = dataCheckFromRow(row);
+  const label = isPhotographStandardType(row.documentType) ? "Visual check only" : row.dataCheck || (row.fileUrl ? dataCheckFromRow(row).listDataCheck : "—");
   return (
-    <div className="space-y-0.5 text-xs text-muted-foreground">
-      <div className="font-medium text-foreground">{dimensions.listDataCheck}</div>
-      <div>Extraction: {dimensions.extractionLabel}</div>
-      <div>Verification: {dimensions.verificationLabel}</div>
+    <div className="space-y-0.5 text-xs">
+      {row.blocksJobs ? <DocumentStatusBadge label="Blocks jobs" /> : null}
+      <div className="text-muted-foreground">{label}</div>
     </div>
   );
 }
@@ -128,7 +175,7 @@ export function documentTableColumns(opts: {
         <div className="min-w-0">
           <div className="font-medium">{documentLabel(row.documentType)}</div>
           <div className="mt-0.5 text-xs text-muted-foreground md:hidden">
-            {keyInformation({
+            {row.note || keyInformation({
               documentType: row.documentType,
               licenceNumber: row.licenceNumber,
               issuingAuthority: row.issuingAuthority,
@@ -141,9 +188,9 @@ export function documentTableColumns(opts: {
             })}
           </div>
           <div className="mt-1 space-y-0.5 md:hidden">
-            <DocumentStatusBadge status={row.status} expiryDate={row.expiryDate} />
+            <DocumentStatusBadge status={row.status} expiryDate={row.expiryDate} label={rowStatus(row)} />
             <div className="text-xs text-muted-foreground">
-              {expiryDisplay({
+              {row.statusLabel === "Exempt" ? "—" : expiryDisplay({
                 documentType: row.documentType,
                 expiryDate: row.expiryDate,
                 motOperatorDue: row.motOperatorDue,
@@ -161,7 +208,7 @@ export function documentTableColumns(opts: {
       className: "hidden md:table-cell",
       cell: (row) => (
         <span className="text-muted-foreground">
-          {keyInformation({
+          {row.note || keyInformation({
             documentType: row.documentType,
             licenceNumber: row.licenceNumber,
             issuingAuthority: row.issuingAuthority,
@@ -181,7 +228,7 @@ export function documentTableColumns(opts: {
       className: "hidden lg:table-cell",
       cell: (row) => (
         <span className="whitespace-nowrap">
-          {expiryDisplay({
+          {row.statusLabel === "Exempt" ? "—" : expiryDisplay({
             documentType: row.documentType,
             expiryDate: row.expiryDate,
             motOperatorDue: row.motOperatorDue,
@@ -196,9 +243,9 @@ export function documentTableColumns(opts: {
       className: "hidden md:table-cell",
       cell: (row) => (
         <div className="space-y-1">
-          <DocumentStatusBadge status={row.status} expiryDate={row.expiryDate} />
+          <DocumentStatusBadge status={row.status} expiryDate={row.expiryDate} label={rowStatus(row)} />
           <div className="text-xs text-muted-foreground lg:hidden">
-            {expiryDisplay({
+            {row.statusLabel === "Exempt" ? "—" : expiryDisplay({
               documentType: row.documentType,
               expiryDate: row.expiryDate,
               motOperatorDue: row.motOperatorDue,
@@ -323,7 +370,7 @@ function DocumentActionsCell({
       <Button type="button" size="sm" onClick={() => onReview(row)}>
         Review
       </Button>
-      <div className="relative hidden sm:block">
+      {onDownload || onReplace || onHistory ? <div className="relative hidden sm:block">
         <Button type="button" size="sm" variant="outline" onClick={() => setMenuOpen((value) => !value)}>
           More
         </Button>
@@ -346,7 +393,7 @@ function DocumentActionsCell({
             ) : null}
           </div>
         ) : null}
-      </div>
+      </div> : null}
     </div>
   );
 }

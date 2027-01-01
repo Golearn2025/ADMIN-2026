@@ -42,7 +42,15 @@ export function DriverHeaderActions({
   const { toast } = useToast();
 
   const handleApprove = async () => {
-    if (driver.compliance_status !== "ok") {
+    if (driver.fleet_compliance_status === "Non-Compliant") {
+      toast({
+        title: "Cannot activate driver",
+        description: "Legal Compliance is Non-Compliant. Account approval requires current legal documents.",
+        variant: "destructive",
+      });
+      return;
+    }
+    if (!driver.fleet_compliance_status && driver.compliance_status !== "ok") {
       const detail =
         driver.compliance_status === "missing"
           ? `Missing ${(driver.total_required_docs ?? 0) - (driver.total_approved_docs ?? 0)} required approved document(s).`

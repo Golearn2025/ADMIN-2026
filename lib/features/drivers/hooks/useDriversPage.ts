@@ -1,5 +1,6 @@
 "use client";
 
+import { useComplianceRefresh } from "@/lib/compliance/refresh-bus";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useSearchParams } from "next/navigation";
 import type { Driver } from "../drivers.types";
@@ -222,6 +223,8 @@ export function useDriversPage() {
   useEffect(() => {
     persist();
   }, [persist]);
+
+  useComplianceRefresh(() => void fetchDrivers());
 
   useEffect(() => {
     const driverId = searchParams.get("driver");

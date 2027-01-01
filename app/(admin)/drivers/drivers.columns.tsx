@@ -111,7 +111,7 @@ function DocumentSummaryCell({
 }) {
   const hover = useHoverAnchor();
   const tone = documentTone(driver);
-  const motNote = !driver.mot_operator_due && driver.mot_certificate_expiry
+  const motNote = driver.mot_exempt ? null : !driver.mot_operator_due && driver.mot_certificate_expiry
     ? `MOT operator deadline pending verification. Certificate expiry ${formatUkDate(driver.mot_certificate_expiry)}.`
     : driver.mot_operator_due &&
         driver.mot_certificate_expiry &&
@@ -139,7 +139,7 @@ function DocumentSummaryCell({
       <p className="text-[12px] text-muted-foreground">
         {`Photos ${driver.documents_photo_valid ?? 0}/${driver.documents_photo_required ?? 4} · Profile ${driver.profile_photo_status || "Not reviewed"}`}
       </p>
-      {(driver.documents_exempt_count ?? 0) > 0 ? (
+      {driver.mot_exempt ? (
         <p className="text-[12px] text-muted-foreground">MOT Exempt</p>
       ) : null}
       <HoverPanel anchor={hover.anchor}>

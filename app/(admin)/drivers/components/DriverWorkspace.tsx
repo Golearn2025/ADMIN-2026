@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { FileText, Car, Shield, Activity, User } from "lucide-react";
@@ -17,7 +17,7 @@ import { DriverHeaderActions } from "./DriverHeaderActions";
 import { CompactDocumentsSummary } from "./CompactDocumentsSummary";
 import { DriverActionDialog } from "./DriverActionDialog";
 import { useToast } from "@/hooks/use-toast";
-import { buildDocumentsOverviewSummary } from "@/lib/features/drivers/compliance.utils";
+import { notifyComplianceChanged } from "@/lib/compliance/refresh-bus";
 
 interface DriverWorkspaceProps {
   selectedDriverId: string | null;
@@ -49,20 +49,11 @@ export function DriverWorkspace({
 
   // ✅ NO MORE handleRefresh - not needed without onRefresh
 
-  const documentsSummary = useMemo(() => {
-    if (!driver) return null;
-    return buildDocumentsOverviewSummary(
-      driver,
-      driverDocuments,
-      vehicleDocuments,
-      vehicles
-    );
-  }, [driver, driverDocuments, vehicleDocuments, vehicles]);
 
   const handleApprove = async () => {
     if (!driver) return;
 
-    if (driver.compliance_status !== "ok") {
+    if (driver.fleet_compliance_status ? driver.fleet_compliance_status === "Non-Compliant" : driver.compliance_status !== "ok") {
       toast({
         title: "Cannot Approve Driver",
         description: `Driver compliance status is '${driver.compliance_status}'. Only drivers with 'ok' compliance can be approved.`,
@@ -86,7 +77,7 @@ export function DriverWorkspace({
         title: "Driver Approved",
         description: "Driver has been successfully approved.",
       });
-      // ✅ NO MANUAL REFRESH - let realtime handle UI update
+      notifyComplianceChanged(driver.id);
     } catch (error) {
       toast({
         title: "Error",
@@ -132,7 +123,7 @@ export function DriverWorkspace({
         description: `Driver has been successfully ${dialogAction === "suspend" ? "suspended" : "deactivated"}.`,
       });
       setDialogOpen(false);
-      // ✅ NO MANUAL REFRESH - let realtime handle UI update
+      notifyComplianceChanged(driver.id);
     } catch (error) {
       toast({
         title: "Error",
@@ -168,36 +159,25 @@ export function DriverWorkspace({
     );
   }
 
+  const refreshAll = () => {
+    notifyComplianceChanged(driver.id);
+    onRefresh?.();
+  };
+  const openTab = (tab: string) => {
+    setActiveTab(tab);
+    document.getElementById("driver-tabs")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
   return (
     <div className="h-full overflow-y-auto">
       <div className="flex flex-col gap-4 p-3 pb-24 md:gap-6 md:p-8 md:pb-8">
         {/* Hero Section */}
-        <DriverDetailHeader driver={driver} onRefresh={onRefresh} />
+        <DriverDetailHeader driver={driver} onRefresh={refreshAll} onOpenTab={openTab} />
 
-      {/* Documents Summary — driver + car papers; vehicle photographs required separately */}
-      {documentsSummary && (
-        <CompactDocumentsSummary
-          totalRequired={documentsSummary.totalRequired}
-          approved={documentsSummary.approved}
-          pending={documentsSummary.pending}
-          missing={documentsSummary.missing}
-          expired={documentsSummary.expired}
-          driverRequired={documentsSummary.driverRequired}
-          vehiclePaperRequired={documentsSummary.vehiclePaperRequired}
-          vehiclePhotoRequired={documentsSummary.vehiclePhotoRequired}
-          vehiclePhotosUploaded={documentsSummary.vehiclePhotosUploaded}
-          vehiclePhotosMissing={documentsSummary.vehiclePhotosMissing}
-          vehicles={documentsSummary.vehicles}
-          readyToReview={documentsSummary.readyToReview}
-          readyToApprove={documentsSummary.readyToApprove}
-          jobEligibility={driver.fleet_job_eligibility}
-          currentlyCompliant={driver.fleet_currently_compliant}
-          complianceStatus={driver.fleet_compliance_status}
-        />
-      )}
+      <CompactDocumentsSummary driverId={driver.id} />
 
       {/* Tabs Section - Sticky */}
-      <div className="sticky top-0 z-10 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 -mx-3 px-3 py-3 md:-mx-8 md:px-8 md:py-4 border-b border-border">
+      <div id="driver-tabs" className="sticky top-0 z-10 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 -mx-3 px-3 py-3 md:-mx-8 md:px-8 md:py-4 border-b border-border">
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
           <TabsList className="h-auto w-full flex-wrap justify-start gap-1">
             <TabsTrigger value="details" className="data-[state=active]:font-bold">Details</TabsTrigger>
@@ -220,6 +200,7 @@ export function DriverWorkspace({
               driverDocuments={driverDocuments}
               vehicleDocuments={vehicleDocuments}
               vehicles={vehicles}
+              onOpenTab={openTab}
             />
           </TabsContent>
 
@@ -285,7 +266,7 @@ export function DriverWorkspace({
       />
 
       {onRefresh && (
-        <DriverHeaderActions driver={driver} onRefresh={onRefresh} mobileSticky />
+        <DriverHeaderActions driver={driver} onRefresh={refreshAll} mobileSticky />
       )}
     </div>
   );

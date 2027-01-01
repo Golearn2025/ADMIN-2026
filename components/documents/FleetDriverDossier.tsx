@@ -40,6 +40,7 @@ export function FleetDriverDossier({
         operatorLicenceIssueDate={driver.operator_licence_issue_date}
         focusDocumentId={focusDocumentId}
         onRefresh={refetch}
+        showTotals
       />
     </div>
   );

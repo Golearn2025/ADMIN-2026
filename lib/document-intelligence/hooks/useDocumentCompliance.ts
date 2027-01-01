@@ -1,34 +1,79 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { notifyComplianceChanged, useComplianceRefresh } from "@/lib/compliance/refresh-bus";
 import type { DriverCompliancePayload, DocumentEntityType } from "../types";
 
-export function useDocumentCompliance(driverId: string) {
+// Several panels on one page share a single request and a single result.
+const cache = new Map<string, { at: number; payload: DriverCompliancePayload }>();
+const inflight = new Map<string, Promise<DriverCompliancePayload>>();
+
+export function fetchCompliancePayload(driverId: string, force = false): Promise<DriverCompliancePayload> {
+  const hit = cache.get(driverId);
+  if (!force && hit && Date.now() - hit.at < 15_000) return Promise.resolve(hit.payload);
+  const running = inflight.get(driverId);
+  if (running) return running;
+  const request = fetch(`/api/admin/drivers/${driverId}/document-compliance`, { cache: "no-store" })
+    .then(async (response) => {
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || "Failed to load document compliance");
+      cache.set(driverId, { at: Date.now(), payload });
+      return payload as DriverCompliancePayload;
+    })
+    .finally(() => inflight.delete(driverId));
+  inflight.set(driverId, request);
+  return request;
+}
+
+export function useDocumentCompliance(driverId: string | null | undefined) {
   const [data, setData] = useState<DriverCompliancePayload | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(Boolean(driverId));
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
-  const load = useCallback(async () => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const response = await fetch(`/api/admin/drivers/${driverId}/document-compliance`);
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        throw new Error(payload.error || "Failed to load document compliance");
+  const fetchInto = useCallback(
+    async (force: boolean) => {
+      if (!driverId) {
+        setData(null);
+        setIsLoading(false);
+        return;
       }
-      setData(payload as DriverCompliancePayload);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load document compliance");
-    } finally {
-      setIsLoading(false);
-    }
-  }, [driverId]);
+      setIsLoading(true);
+      setError(null);
+      try {
+        setData(await fetchCompliancePayload(driverId, force));
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Failed to load document compliance");
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [driverId]
+  );
+  const load = useCallback(() => fetchInto(true), [fetchInto]);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    void fetchInto(false);
+  }, [fetchInto]);
+
+  useComplianceRefresh((change) => {
+    if (!driverId) return;
+    if (change.payload && change.payload.driverId === driverId) {
+      cache.set(driverId, { at: Date.now(), payload: change.payload });
+      setData(change.payload);
+      return;
+    }
+    cache.delete(driverId);
+    void fetchInto(true);
+  }, driverId);
+
+  const publish = useCallback(
+    (payload: DriverCompliancePayload) => {
+      setData(payload);
+      notifyComplianceChanged(driverId || null, payload);
+    },
+    [driverId]
+  );
 
   const saveFields = useCallback(
     async (input: {
@@ -52,7 +97,7 @@ export function useDocumentCompliance(driverId: string) {
         if (!response.ok) {
           throw new Error(payload.error || "Failed to save document fields");
         }
-        setData(payload as DriverCompliancePayload);
+        publish(payload as DriverCompliancePayload);
       } catch (err) {
         const message = err instanceof Error ? err.message : "Failed to save document fields";
         setError(message);
@@ -61,7 +106,7 @@ export function useDocumentCompliance(driverId: string) {
         setIsSaving(false);
       }
     },
-    [driverId]
+    [driverId, publish]
   );
 
   const scanDocuments = useCallback(
@@ -85,7 +130,7 @@ export function useDocumentCompliance(driverId: string) {
         if (!response.ok) {
           throw new Error(payload.error || "Failed to scan document");
         }
-        setData(payload as DriverCompliancePayload);
+        publish(payload as DriverCompliancePayload);
         if (Array.isArray(payload.scanFailures) && payload.scanFailures.length > 0) {
           setError(payload.scanFailures.join(" · "));
         }
@@ -97,7 +142,7 @@ export function useDocumentCompliance(driverId: string) {
         setIsSaving(false);
       }
     },
-    [driverId]
+    [driverId, publish]
   );
 
   const confirmFields = useCallback(
@@ -121,7 +166,7 @@ export function useDocumentCompliance(driverId: string) {
         if (!response.ok) {
           throw new Error(payload.error || "Failed to confirm document fields");
         }
-        setData(payload as DriverCompliancePayload);
+        publish(payload as DriverCompliancePayload);
       } catch (err) {
         const message =
           err instanceof Error ? err.message : "Failed to confirm document fields";
@@ -131,7 +176,7 @@ export function useDocumentCompliance(driverId: string) {
         setIsSaving(false);
       }
     },
-    [driverId]
+    [driverId, publish]
   );
 
   const storeDvlaCode = useCallback(
@@ -148,7 +193,7 @@ export function useDocumentCompliance(driverId: string) {
         if (!response.ok) {
           throw new Error(payload.error || "Failed to store check code");
         }
-        await load();
+        notifyComplianceChanged(driverId || null);
       } catch (err) {
         const message = err instanceof Error ? err.message : "Failed to store check code";
         setError(message);
@@ -157,7 +202,7 @@ export function useDocumentCompliance(driverId: string) {
         setIsSaving(false);
       }
     },
-    [driverId, load]
+    [driverId]
   );
 
   const recordDvlaResult = useCallback(
@@ -178,7 +223,7 @@ export function useDocumentCompliance(driverId: string) {
         if (!response.ok) {
           throw new Error(payload.error || "Failed to record verification");
         }
-        await load();
+        notifyComplianceChanged(driverId || null);
       } catch (err) {
         const message =
           err instanceof Error ? err.message : "Failed to record verification";
@@ -188,7 +233,7 @@ export function useDocumentCompliance(driverId: string) {
         setIsSaving(false);
       }
     },
-    [driverId, load]
+    [driverId]
   );
 
   return {

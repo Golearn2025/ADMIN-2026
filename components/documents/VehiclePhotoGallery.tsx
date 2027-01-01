@@ -1,7 +1,8 @@
 "use client";
 
 import { DocumentStatusBadge } from "@/components/documents/DocumentStatusBadge";
-import { dataCheckLabel, documentLabel } from "@/lib/features/documents/document-display";
+import { photoStatus } from "@/lib/compliance/dossier";
+import { documentLabel } from "@/lib/features/documents/document-display";
 import { documentPreviewHref } from "@/lib/document-intelligence/preview-url";
 import type { SharedDocumentRow } from "@/components/documents/SharedDocumentTable";
 
@@ -41,19 +42,13 @@ export function VehiclePhotoGallery({
                 />
               ) : (
                 <span className="absolute inset-0 flex items-center justify-center px-2 text-center text-xs text-muted-foreground">
-                  {dataCheckLabel({
-                    documentType: row.documentType,
-                    status: row.status,
-                    fileUrl: row.fileUrl,
-                    expiryDate: row.expiryDate,
-                    fields: row.fields,
-                  })}
+                  No photo
                 </span>
               )}
             </div>
             <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-2 py-2">
               <span className="min-w-0 text-xs font-medium leading-4">{documentLabel(row.documentType)}</span>
-              <DocumentStatusBadge status={row.status} />
+              <DocumentStatusBadge label={photoStatus(row.status, row.fileUrl)} />
             </div>
           </button>
         );

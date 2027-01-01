@@ -1,5 +1,6 @@
 "use client";
 
+import { DocumentStatusBadge } from "@/components/documents/DocumentStatusBadge";
 import { Badge } from "@/components/ui/badge";
 import { 
   User, 
@@ -294,19 +295,10 @@ export function DriverDetailsTab({ driver }: DriverDetailsTabProps) {
 
           <div>
             <dt className="text-sm font-medium text-muted-foreground">
-              Compliance Status
+              Legal Compliance
             </dt>
             <dd className="mt-1">
-              <Badge 
-                variant={
-                  driver.compliance_status === 'ok' ? 'success' :
-                  driver.compliance_status === 'expired' ? 'destructive' :
-                  driver.compliance_status === 'no_vehicle' ? 'warning' :
-                  'destructive'
-                }
-              >
-                {driver.compliance_status}
-              </Badge>
+              <DocumentStatusBadge label={driver.fleet_compliance_status || "Unavailable"} />
             </dd>
           </div>
         </dl>

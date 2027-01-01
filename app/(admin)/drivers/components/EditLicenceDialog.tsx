@@ -12,18 +12,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { IdCard } from "lucide-react";
-import {
-  LICENCE_AUTHORITIES,
-  isKnownLicenceAuthority,
-} from "@/lib/features/drivers/licence-authorities";
+import { AuthoritySelect } from "@/components/document-review/AuthoritySelect";
+import { canonicalAuthority } from "@/lib/document-intelligence/authority-catalogue";
 
 export type LicenceDetailsValue = {
   issuing_authority: string | null;
@@ -38,6 +29,7 @@ interface EditLicenceDialogProps {
   currentNumber: string | null;
   onSave: (value: LicenceDetailsValue) => Promise<void>;
   isProcessing?: boolean;
+  documentType?: string;
 }
 
 export function EditLicenceDialog({
@@ -48,29 +40,18 @@ export function EditLicenceDialog({
   currentNumber,
   onSave,
   isProcessing = false,
+  documentType = "pco_licence",
 }: EditLicenceDialogProps) {
   const [authority, setAuthority] = useState("");
-  const [otherAuthority, setOtherAuthority] = useState("");
   const [licenceNumber, setLicenceNumber] = useState("");
 
   useEffect(() => {
     if (!open) return;
-    const current = currentAuthority?.trim() || "";
-    if (!current) {
-      setAuthority("");
-      setOtherAuthority("");
-    } else if (isKnownLicenceAuthority(current)) {
-      setAuthority(current);
-      setOtherAuthority("");
-    } else {
-      setAuthority("Other");
-      setOtherAuthority(current);
-    }
+    setAuthority(canonicalAuthority(currentAuthority, documentType) || "");
     setLicenceNumber(currentNumber?.trim() || "");
   }, [open, currentAuthority, currentNumber]);
 
-  const resolvedAuthority =
-    authority === "Other" ? otherAuthority.trim() : authority.trim();
+  const resolvedAuthority = authority;
 
   const handleSave = async () => {
     try {
@@ -101,32 +82,10 @@ export function EditLicenceDialog({
         <div className="space-y-4 py-2">
           <div className="space-y-2">
             <Label>Issuing authority</Label>
-            <Select value={authority || undefined} onValueChange={setAuthority}>
-              <SelectTrigger>
-                <SelectValue placeholder="Select TfL or council" />
-              </SelectTrigger>
-              <SelectContent>
-                {LICENCE_AUTHORITIES.map((item) => (
-                  <SelectItem key={item} value={item}>
-                    {item}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <AuthoritySelect documentType={documentType} value={authority} onChange={setAuthority} />
+          {currentAuthority && !canonicalAuthority(currentAuthority, documentType) && !authority ? <p className="text-xs text-amber-500">Saved value “{currentAuthority}” is not recognised. Choose an authority.</p> : null}
           </div>
 
-          {authority === "Other" && (
-            <div className="space-y-2">
-              <Label htmlFor="other-authority">Council name</Label>
-              <Input
-                id="other-authority"
-                value={otherAuthority}
-                onChange={(e) => setOtherAuthority(e.target.value)}
-                placeholder="e.g. Havering"
-                disabled={isProcessing}
-              />
-            </div>
-          )}
 
           <div className="space-y-2">
             <Label htmlFor="licence-number">Licence number</Label>

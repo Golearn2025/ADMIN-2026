@@ -2,6 +2,7 @@
 
 import { SharedDocumentTable, type SharedDocumentRow } from "@/components/documents/SharedDocumentTable";
 import { VehiclePhotoGallery } from "@/components/documents/VehiclePhotoGallery";
+import { countSlots, type Dossier } from "@/lib/compliance/dossier";
 import { cn } from "@/lib/utils";
 
 export type DossierVehicle = {
@@ -12,7 +13,8 @@ export type DossierVehicle = {
 };
 
 export function DocumentDossier({
-  counts,
+  dossier,
+  showTotals,
   driverRows,
   vehicleRows,
   photoRows,
@@ -24,13 +26,8 @@ export function DocumentDossier({
   onReplace,
   onHistory,
 }: {
-  counts: {
-    total: number;
-    mandatory: number;
-    optional: number;
-    profilePhoto: string;
-    requiredPhotographs?: number;
-  };
+  dossier?: Dossier | null;
+  showTotals?: boolean;
   driverRows: SharedDocumentRow[];
   vehicleRows: SharedDocumentRow[];
   photoRows: SharedDocumentRow[];
@@ -42,19 +39,36 @@ export function DocumentDossier({
   onReplace?: (row: SharedDocumentRow) => void;
   onHistory?: (row: SharedDocumentRow) => void;
 }) {
+  const progress = (category: string, vehicleId: string | null) => {
+    const slots = (dossier?.slots || []).filter((slot) => slot.category === category && (slot.vehicleId || null) === vehicleId);
+    if (!slots.length) return null;
+    const counts = countSlots(slots);
+    return <span className="text-xs text-muted-foreground">{counts.complete} of {counts.applicable} approved{counts.exempt ? ` · ${counts.exempt} exempt` : ""}</span>;
+  };
+  const vehicleProgress = (id: string, fallback: number) => {
+    const group = dossier?.vehicles.find((item) => item.id === id);
+    return group ? `${group.counts.complete}/${group.counts.applicable} approved` : `${fallback} docs`;
+  };
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
-        <span>Total {counts.total}</span>
-        <span>Mandatory {counts.mandatory}</span>
-        <span>Optional {counts.optional}</span>
-        <span>Required photographs {counts.requiredPhotographs ?? "—"}</span>
-        <span>Profile photo {counts.profilePhoto}</span>
-      </div>
+      {dossier && showTotals ? (
+        <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
+          <span>{dossier.totals.total} slots</span>
+          <span>{dossier.totals.uploaded} uploaded</span>
+          <span>{dossier.totals.approved} approved</span>
+          {dossier.totals.pending ? <span>{dossier.totals.pending} pending review</span> : null}
+          {dossier.totals.missing ? <span>{dossier.totals.missing} missing</span> : null}
+          {dossier.totals.expired ? <span>{dossier.totals.expired} expired</span> : null}
+          {dossier.totals.rejected ? <span>{dossier.totals.rejected} rejected</span> : null}
+          {dossier.totals.exempt ? <span>{dossier.totals.exempt} exempt</span> : null}
+          {dossier.totals.optionalMissing ? <span>{dossier.totals.optionalMissing} optional not provided</span> : null}
+        </div>
+      ) : null}
 
       <section className="overflow-x-auto rounded-lg border border-border bg-card">
-        <div className="border-b border-border px-3 py-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-2">
           <h2 className="text-sm font-semibold">Driver Documents</h2>
+          {progress("driver", null)}
         </div>
         <SharedDocumentTable
           rows={driverRows}
@@ -82,8 +96,8 @@ export function DocumentDossier({
                 )}
               >
                 <span className="font-medium text-foreground">{vehicle.label}</span>
-                <span className="ml-2 text-xs capitalize">
-                  {vehicle.status || "vehicle"} · {vehicle.count} docs
+                <span className="ml-2 text-xs">
+                  {vehicle.status || "vehicle"} · {vehicleProgress(vehicle.id, vehicle.count)}
                 </span>
               </button>
             );
@@ -92,8 +106,9 @@ export function DocumentDossier({
       ) : null}
 
       <section className="overflow-x-auto rounded-lg border border-border bg-card">
-        <div className="border-b border-border px-3 py-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-2">
           <h2 className="text-sm font-semibold">Vehicle Documents</h2>
+          {selectedVehicleId ? progress("vehicle", selectedVehicleId) : null}
         </div>
         {vehicles.length === 0 ? (
           <p className="p-4 text-sm text-muted-foreground">No vehicles on this driver.</p>
@@ -109,8 +124,9 @@ export function DocumentDossier({
       </section>
 
       <section className="overflow-hidden rounded-lg border border-border bg-card">
-        <div className="border-b border-border px-3 py-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-2">
           <h2 className="text-sm font-semibold">Required vehicle photographs</h2>
+          {selectedVehicleId ? progress("photos", selectedVehicleId) : null}
         </div>
         {vehicles.length === 0 ? (
           <p className="p-4 text-sm text-muted-foreground">No vehicles on this driver.</p>

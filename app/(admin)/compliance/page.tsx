@@ -1,5 +1,6 @@
 "use client";
 
+import { useComplianceRefresh } from "@/lib/compliance/refresh-bus";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { PageHeader } from "@/components/common";
@@ -43,6 +44,8 @@ export default function ComplianceOverviewPage() {
   const [ineligibleLoaded, setIneligibleLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const [refreshTick, setRefreshTick] = useState(0);
+  useComplianceRefresh(() => setRefreshTick((tick) => tick + 1));
   useEffect(() => {
     void fetch("/api/admin/compliance/overview", { cache: "no-store" })
       .then(async (response) => {
@@ -62,7 +65,7 @@ export default function ComplianceOverviewPage() {
         setIneligible([]);
         setIneligibleLoaded(true);
       });
-  }, []);
+  }, [refreshTick]);
 
   const cards = [
     {

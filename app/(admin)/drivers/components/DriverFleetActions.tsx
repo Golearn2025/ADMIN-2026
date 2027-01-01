@@ -136,13 +136,15 @@ export function DriverFleetActions({
   const canSuspend = account === "approved";
   const canReactivate = account === "suspended" || account === "inactive";
   const canDeactivate = account !== "inactive";
+  const complianceBlocks = driver.fleet_compliance_status ? driver.fleet_compliance_status === "Non-Compliant" : driver.compliance_status !== "ok";
+  const complianceLabel = driver.fleet_compliance_status || driver.compliance_status;
   const approveBlocked =
-    canApprove && driver.compliance_status !== "ok"
-      ? `Compliance is ${driver.compliance_status}. Approval requires compliance ok.`
+    canApprove && complianceBlocks
+      ? `Legal Compliance is ${complianceLabel}. Approval requires current legal documents.`
       : null;
   const reactivateBlocked =
-    canReactivate && driver.compliance_status !== "ok"
-      ? `Compliance is ${driver.compliance_status}. Reactivation uses the existing approve check.`
+    canReactivate && complianceBlocks
+      ? `Legal Compliance is ${complianceLabel}. Reactivation requires current legal documents.`
       : null;
 
   return (

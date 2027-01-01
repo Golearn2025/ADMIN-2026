@@ -23,7 +23,8 @@ import { useToast } from "@/hooks/use-toast";
 import { UnifiedDocumentReview } from "@/components/document-review/UnifiedDocumentReview";
 import type { DocumentComplianceRecord } from "@/lib/document-intelligence/types";
 import { DocumentDossier } from "@/components/documents/DocumentDossier";
-import type { SharedDocumentRow } from "@/components/documents/SharedDocumentTable";
+import { notifyComplianceChanged } from "@/lib/compliance/refresh-bus";
+import { withReview, type SharedDocumentRow } from "@/components/documents/SharedDocumentTable";
 import {
   DRIVER_DOCUMENT_ORDER,
   VEHICLE_DOCUMENT_ORDER,
@@ -89,6 +90,7 @@ interface DriverDocumentsTabProps {
   operatorLicenceIssueDate?: string | null;
   focusDocumentId?: string | null;
   onRefresh: () => void;
+  showTotals?: boolean;
 }
 
 export function DriverDocumentsTab({ 
@@ -111,8 +113,13 @@ export function DriverDocumentsTab({
   operatorLicenceOperatingAddress = null,
   operatorLicenceIssueDate = null,
   focusDocumentId = null,
-  onRefresh 
+  onRefresh: refreshDetails,
+  showTotals,
 }: DriverDocumentsTabProps) {
+  const onRefresh = () => {
+    refreshDetails();
+    notifyComplianceChanged(driverId);
+  };
   const [userId, setUserId] = useState<string>("");
   const [isPhotoProcessing, setIsPhotoProcessing] = useState(false);
   const [isDownloading, setIsDownloading] = useState<string | null>(null);
@@ -723,7 +730,8 @@ export function DriverDocumentsTab({
     entityType: SharedDocumentRow["entityType"]
   ): SharedDocumentRow => {
     const record = complianceRecords.find((item) => item.documentId === doc.id);
-    return {
+    return withReview({
+      vehicleId: "vehicle_id" in doc ? doc.vehicle_id : null,
       id: doc.id,
       documentType: doc.document_type,
       status: doc.id.startsWith("missing-") ? "missing" : doc.status,
@@ -743,40 +751,27 @@ export function DriverDocumentsTab({
       classifiedAs: record?.classifiedAs,
       adminConfirmed: record?.adminConfirmed,
       officialStatus: record?.officialStatus,
-    };
+    }, record, compliance.data);
   };
 
   const driverRows: SharedDocumentRow[] = [
-    {
+    withReview({
       id: `profile-photo-${driverId}`,
       documentType: "profile_photo",
       status: profilePhotoUrl ? profilePhotoStatus : "missing",
       fileUrl: profilePhotoUrl,
       entityType: "profile_photo",
-    },
+    }, complianceRecords.find((item) => item.documentType === "profile_photo"), compliance.data),
     ...driverDocumentRows.map((doc) => toRow(doc, "driver_document")),
   ];
   const vehicleRows = vehiclePaperDocuments.map((doc) => toRow(doc, "vehicle_document"));
   const photoRows = vehiclePhotoDocuments.map((doc) => toRow(doc, "vehicle_document"));
-  const mandatory =
-    REQUIRED_DRIVER_DOC_TYPES.length +
-    REQUIRED_VEHICLE_PAPER_TYPES.length * Math.max(sortedVehicles.length, 1);
-  const optional =
-    OPTIONAL_DRIVER_DOCUMENT_TYPES.size +
-    (vehicleDocuments.some((doc) => doc.document_type === "hire_agreement") ? 1 : 0);
-  const requiredPhotographs =
-    1 + REQUIRED_VEHICLE_PHOTO_TYPES.length * Math.max(sortedVehicles.length, 0);
 
   return (
     <div className="space-y-5">
       <DocumentDossier
-        counts={{
-          total: driverRows.length + vehicleRows.length + photoRows.length,
-          mandatory,
-          optional,
-          requiredPhotographs,
-          profilePhoto: profilePhotoUrl ? profilePhotoStatus : "missing",
-        }}
+        dossier={compliance.data?.dossier}
+        showTotals={showTotals}
         driverRows={driverRows}
         vehicleRows={vehicleRows}
         photoRows={photoRows}
@@ -821,7 +816,7 @@ export function DriverDocumentsTab({
           }
           void handleReplaceDocument(row.id);
         }}
-        onHistory={(row) => handleViewHistory(row.id)}
+        onHistory={(row) => { if (row.documentType !== "profile_photo") openReviewForRow(row); }}
       />
 
       <OperatorLicenceCard
@@ -859,6 +854,7 @@ export function DriverDocumentsTab({
           if (!open) setLicenceEdit(null);
         }}
         documentLabel={licenceEdit?.label ?? "Licence"}
+        documentType={[...driverDocuments, ...vehicleDocuments].find((d) => d.id === licenceEdit?.docId)?.document_type}
         currentAuthority={licenceEdit?.currentAuthority ?? null}
         currentNumber={licenceEdit?.currentNumber ?? null}
         onSave={handleSaveLicence}
@@ -902,18 +898,6 @@ export function DriverDocumentsTab({
               return;
             }
             if (reviewRecord.documentId) void handleReplaceDocument(reviewRecord.documentId);
-          }}
-          onHistory={() => {
-            if (reviewRecord.documentId) handleViewHistory(reviewRecord.documentId);
-          }}
-          onSaved={() => {
-            onRefresh();
-            void compliance.reload();
-          }}
-          onApprovedNext={(next) => {
-            setReviewRecord(next);
-            onRefresh();
-            void compliance.reload();
           }}
         />
       )}

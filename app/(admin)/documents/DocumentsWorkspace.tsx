@@ -12,6 +12,8 @@ import { ShadowExceptionWorkspace } from "@/components/documents/ShadowException
 import { AdminWorkQueuesWorkspace } from "@/components/documents/AdminWorkQueuesWorkspace";
 import { FleetSsotCounters } from "@/components/compliance/FleetSsotCounters";
 import { PhotoApprovalQueue } from "@/components/documents/PhotoApprovalQueue";
+import { useComplianceRefresh } from "@/lib/compliance/refresh-bus";
+import { fetchCompliancePayload } from "@/lib/document-intelligence/hooks/useDocumentCompliance";
 import { DriverFleetStatusPanel } from "@/components/drivers/DriverFleetStatusPanel";
 import type { DocumentComplianceRecord, DriverCompliancePayload } from "@/lib/document-intelligence/types";
 import {
@@ -45,6 +47,9 @@ type DocumentRow = {
   classification_mismatch?: boolean;
   classified_as?: string | null;
   official_status?: string | null;
+  data_check?: string | null;
+  blocks_jobs?: boolean;
+  status_label?: string | null;
 };
 
 const FILTERS = [
@@ -193,6 +198,9 @@ export default function DocumentsWorkspace() {
     return params;
   }, [search, filter, documentType, authority]);
 
+  const [refreshTick, setRefreshTick] = useState(0);
+  useComplianceRefresh(() => setRefreshTick((tick) => tick + 1));
+
   useEffect(() => {
     if (view !== "document") return;
     const params = new URLSearchParams(queryBase);
@@ -210,12 +218,12 @@ export default function DocumentsWorkspace() {
         setTotal(0);
       })
       .finally(() => setIsLoading(false));
-  }, [view, page, pageSize, queryBase]);
+  }, [view, page, pageSize, queryBase, refreshTick]);
 
   useEffect(() => {
     if (view !== "driver") return;
     let cancelled = false;
-    setIsLoading(true);
+    if (!refreshTick) setIsLoading(true);
     async function loadAll() {
       const collected: DocumentRow[] = [];
       let current = 1;
@@ -244,7 +252,7 @@ export default function DocumentsWorkspace() {
     return () => {
       cancelled = true;
     };
-  }, [view, queryBase]);
+  }, [view, queryBase, refreshTick]);
 
   const groupedDrivers = useMemo(() => {
     const map = new Map<string, DocumentRow[]>();
@@ -281,6 +289,9 @@ export default function DocumentsWorkspace() {
       classificationMismatch: row.classification_mismatch,
       classifiedAs: row.classified_as,
       officialStatus: row.official_status,
+      dataCheck: row.data_check,
+      blocksJobs: row.blocks_jobs,
+      statusLabel: row.status_label,
       driverName: row.driver_name,
       driverCode: row.driver_code,
     };
@@ -288,8 +299,7 @@ export default function DocumentsWorkspace() {
 
   async function openReview(row: DocumentRow) {
     if (!row.driver_id) return;
-    const response = await fetch(`/api/admin/drivers/${row.driver_id}/document-compliance`);
-    const payload = (await response.json()) as DriverCompliancePayload;
+    const payload = await fetchCompliancePayload(row.driver_id);
     const record =
       payload.documents.find((item) => item.documentId === row.id) ||
       fallbackComplianceRecord({
@@ -538,9 +548,6 @@ export default function DocumentsWorkspace() {
           record={review.record}
           queue={review.queue}
           onClose={closeReview}
-          onSaved={() => {
-            if (view === "driver" && expandedDriverId) setExpandedDriverId(expandedDriverId);
-          }}
           onNavigate={(next) => setReview({ ...review, record: next })}
           onApprovedNext={(next) => {
             if (!next) {

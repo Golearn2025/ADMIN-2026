@@ -1,12 +1,9 @@
-// ============================================================================
-// useDriverDetails - FETCH COMPLETE DRIVER DATA
-// ============================================================================
-
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { createClient } from "@/lib/supabase/client";
-import type { Driver, DriverDocument, VehicleDocument } from "../drivers.types";
+import { useComplianceRefresh } from "@/lib/compliance/refresh-bus";
+import type { Driver, DriverDocument } from "../drivers.types";
 
 // Response from V4 modular API (combines multiple V4 views)
 interface DriverFullDetails extends Driver {
@@ -19,137 +16,65 @@ export function useDriverDetails(driverId: string | null) {
   const [data, setData] = useState<DriverFullDetails | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const current = useRef(driverId);
+  current.current = driverId;
+  const loaded = useRef<string | null>(null);
 
   const fetchDriverDetails = useCallback(async () => {
     if (!driverId) return;
-
-    setIsLoading(true);
+    // Refreshing the same driver keeps the page mounted.
+    if (loaded.current !== driverId) setIsLoading(true);
     setError(null);
-
     try {
-      const response = await fetch(`/api/admin/drivers/${driverId}`);
-
-      if (!response.ok) {
-        throw new Error("Failed to fetch driver details");
-      }
-
+      const response = await fetch(`/api/admin/drivers/${driverId}`, { cache: "no-store" });
+      if (!response.ok) throw new Error("Failed to fetch driver details");
       const result = await response.json();
-      
-      console.log("✅ Driver details from V4 modular views");
-      console.log("   vehicles:", result.vehicles?.length || 0);
-      console.log("   driver_documents:", result.driver_documents?.length || 0);
-      console.log("   vehicle_documents:", result.vehicle_documents?.length || 0);
-      console.log("📄 DRIVER DOCUMENTS DATA:", result.driver_documents);
-      console.log("🚗 VEHICLE DOCUMENTS DATA:", result.vehicle_documents);
-      
-      // Use response directly - no mapping needed
+      if (current.current !== driverId) return;
+      loaded.current = driverId;
       setData(result);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unknown error");
       console.error("Error fetching driver details:", err);
     } finally {
-      setIsLoading(false);
+      if (current.current === driverId) setIsLoading(false);
     }
-  }, [driverId]); // ✅ driverId dependency - needed for URL
+  }, [driverId]);
 
   useEffect(() => {
     if (!driverId) {
+      loaded.current = null;
       setData(null);
       return;
     }
+    void fetchDriverDetails();
+  }, [driverId, fetchDriverDetails]);
 
-    fetchDriverDetails();
-  }, [driverId, fetchDriverDetails]); // ✅ Adăugat fetchDriverDetails în deps
+  useComplianceRefresh(() => void fetchDriverDetails(), driverId);
 
-  // 🔥 ENTERPRISE REALTIME - State-based updates (no fetch)
+  const vehicleIds = (data?.vehicles || []).map((vehicle) => vehicle.id).join(",");
   useEffect(() => {
     if (!driverId) return;
-
     const supabase = createClient();
-
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const refresh = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => void fetchDriverDetails(), 800);
+    };
     const channel = supabase
-      .channel('driver-docs-realtime')
-
-      .on('postgres_changes', {
-        event: '*',
-        schema: 'public',
-        table: 'driver_documents'
-      }, (payload) => {
-        console.log('🔄 REALTIME DOC', payload);
-        
-        // ✅ STATE PATCH - no fetch
-        setData((prev) => {
-          if (!prev) return prev;
-          
-          if (payload.eventType === 'DELETE') {
-            return {
-              ...prev,
-              driver_documents: prev.driver_documents.filter((doc) => doc.id !== payload.old.id)
-            };
-          }
-          
-          return {
-            ...prev,
-            driver_documents: prev.driver_documents.map((doc) =>
-              doc.id === payload.new.id ? payload.new as DriverDocument : doc
-            )
-          };
-        });
-      })
-
-      .on('postgres_changes', {
-        event: '*',
-        schema: 'public',
-        table: 'vehicle_documents'
-      }, (payload) => {
-        console.log('🔄 REALTIME VEHICLE DOC', payload);
-        
-        // ✅ STATE PATCH - no fetch
-        setData((prev) => {
-          if (!prev) return prev;
-          
-          if (payload.eventType === 'DELETE') {
-            return {
-              ...prev,
-              vehicle_documents: prev.vehicle_documents.filter((doc) => doc.id !== payload.old.id)
-            };
-          }
-          
-          return {
-            ...prev,
-            vehicle_documents: prev.vehicle_documents.map((doc) =>
-              doc.id === payload.new.id ? payload.new as VehicleDocument : doc
-            )
-          };
-        });
-      })
-
-      .on('postgres_changes', {
-        event: '*',
-        schema: 'public',
-        table: 'drivers'
-      }, (payload) => {
-        console.log('🔄 REALTIME DRIVER', payload);
-        
-        // ✅ STATE PATCH - no fetch
-        setData((prev) => {
-          if (!prev) return prev;
-          
-          return {
-            ...prev,
-            ...payload.new as Driver
-          };
-        });
-      })
-
-      .subscribe((status) => {
-        console.log('📡 REALTIME STATUS', status);
+      .channel(`driver-docs-realtime-${driverId}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "driver_documents", filter: `driver_id=eq.${driverId}` }, refresh)
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "drivers", filter: `id=eq.${driverId}` }, (payload) => {
+        setData((prev) => (prev ? { ...prev, ...(payload.new as Driver) } : prev));
       });
-
+    for (const id of vehicleIds.split(",").filter(Boolean)) {
+      channel.on("postgres_changes", { event: "*", schema: "public", table: "vehicle_documents", filter: `vehicle_id=eq.${id}` }, refresh);
+    }
+    channel.subscribe();
     return () => {
+      clearTimeout(timer);
       supabase.removeChannel(channel);
     };
-  }, [driverId]);
+  }, [driverId, vehicleIds, fetchDriverDetails]);
 
   return {
     driver: data || null,
@@ -159,6 +84,6 @@ export function useDriverDetails(driverId: string | null) {
     isLoading,
     error,
     refetch: fetchDriverDetails,
-    refetchDriver: fetchDriverDetails, // Export for realtime hook
+    refetchDriver: fetchDriverDetails,
   };
 }

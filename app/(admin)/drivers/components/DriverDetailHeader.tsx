@@ -4,23 +4,17 @@ import type { ComponentType } from "react";
 import { DriverAvatar } from "./DriverAvatar";
 import { DriverMetaRow } from "./DriverMetaRow";
 import { DriverHeaderActions } from "./DriverHeaderActions";
-import { Badge } from "@/components/ui/badge";
+import { DriverFleetStatusPanel, type OpenTab } from "@/components/drivers/DriverFleetStatusPanel";
 import {
-  CheckCircle,
-  XCircle,
-  Clock,
-  AlertTriangle,
   Mail,
   Phone,
   Building2,
-  Ban,
   Star,
   Car,
   PoundSterling,
 } from "lucide-react";
 import { DriverWhatsAppButton } from "./DriverWhatsAppButton";
 import { getTelHref } from "@/lib/utils/phone-links";
-import { getDriverWorkStatus } from "@/lib/features/drivers/driverFilters";
 import {
   formatDriverDisplayRating,
   isStartingDisplayRating,
@@ -32,6 +26,7 @@ import { formatGbp } from "@/lib/features/driver-payouts/money";
 interface DriverDetailHeaderProps {
   driver: any;
   onRefresh?: () => void;
+  onOpenTab?: OpenTab;
 }
 
 function StatTile({
@@ -61,8 +56,7 @@ function StatTile({
   );
 }
 
-export function DriverDetailHeader({ driver, onRefresh }: DriverDetailHeaderProps) {
-  const workStatus = getDriverWorkStatus(driver);
+export function DriverDetailHeader({ driver, onRefresh, onOpenTab }: DriverDetailHeaderProps) {
   const memberSince = driver.created_at
     ? new Date(driver.created_at).toLocaleDateString("en-GB", {
         day: "2-digit",
@@ -142,63 +136,13 @@ export function DriverDetailHeader({ driver, onRefresh }: DriverDetailHeaderProp
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5 lg:max-w-[22rem] lg:justify-end">
-            {driver.status === "approved" && (
-              <Badge
-                variant="default"
-                className="h-7 gap-1 whitespace-nowrap border-green-500/20 bg-green-500/10 px-2.5 text-xs text-green-600"
-              >
-                <CheckCircle className="h-3.5 w-3.5" />
-                Approved
-              </Badge>
-            )}
-            <Badge
-              variant="outline"
-              className={`h-7 gap-1 whitespace-nowrap border px-2.5 text-xs ${workStatus.className}`}
-            >
-              {driver.eligibility_label === "Ready" || driver.fleet_job_eligibility === "Ready" ? (
-                <CheckCircle className="h-3.5 w-3.5" />
-              ) : (
-                <AlertTriangle className="h-3.5 w-3.5" />
-              )}
-              {workStatus.label}
-            </Badge>
-            {driver.status === "suspended" && (
-              <Badge
-                variant="secondary"
-                className="h-7 gap-1 whitespace-nowrap border-yellow-500/20 bg-yellow-500/10 px-2.5 text-xs text-yellow-600"
-              >
-                <Ban className="h-3.5 w-3.5" />
-                Suspended
-              </Badge>
-            )}
-            {driver.status === "inactive" && (
-              <Badge
-                variant="outline"
-                className="h-7 gap-1 whitespace-nowrap border-gray-500/20 bg-gray-500/10 px-2.5 text-xs text-gray-600"
-              >
-                <XCircle className="h-3.5 w-3.5" />
-                Inactive
-              </Badge>
-            )}
-            {!driver.status ||
-            (driver.status !== "approved" &&
-              driver.status !== "suspended" &&
-              driver.status !== "inactive") ? (
-              <Badge
-                variant="secondary"
-                className="h-7 gap-1 whitespace-nowrap border-blue-500/20 bg-blue-500/10 px-2.5 text-xs text-blue-600"
-              >
-                <Clock className="h-3.5 w-3.5" />
-                Pending
-              </Badge>
-            ) : null}
-          </div>
         </div>
 
         {(driver.status === "suspended" || driver.status === "inactive") && driver.status_reason ? (
           <p className="text-sm text-yellow-600 dark:text-yellow-500">{driver.status_reason}</p>
         ) : null}
+
+        <DriverFleetStatusPanel driverId={driver.id} driverCode={driver.driver_code} onOpenTab={onOpenTab} compact />
 
         {onRefresh ? (
           <div className="hidden border-t border-border pt-3 md:block">

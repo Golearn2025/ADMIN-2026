@@ -1,5 +1,6 @@
 "use client";
 
+import { notifyComplianceChanged } from "@/lib/compliance/refresh-bus";
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { VehicleTable } from "../VehicleTable";
@@ -69,7 +70,7 @@ export function DriverVehiclesTab({ vehicles }: DriverVehiclesTabProps) {
         description: "Vehicle information has been successfully updated.",
       });
       
-      // ✅ NO MANUAL RELOAD - let realtime handle UI update
+      notifyComplianceChanged(null);
     } catch (error) {
       toast({
         title: "Error",
@@ -102,7 +103,7 @@ export function DriverVehiclesTab({ vehicles }: DriverVehiclesTabProps) {
         description: `Vehicle status has been changed to ${status}.`,
       });
       
-      // ✅ NO MANUAL RELOAD - let realtime handle UI update
+      notifyComplianceChanged(null);
     } catch (error) {
       toast({
         title: "Error",

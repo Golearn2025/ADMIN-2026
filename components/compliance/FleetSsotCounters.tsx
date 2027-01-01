@@ -1,5 +1,6 @@
 "use client";
 
+import { useComplianceRefresh } from "@/lib/compliance/refresh-bus";
 import { useEffect, useState } from "react";
 
 type Summary = {
@@ -38,6 +39,8 @@ export function FleetSsotCounters() {
   const [summary, setSummary] = useState<Summary | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const [refreshTick, setRefreshTick] = useState(0);
+  useComplianceRefresh(() => setRefreshTick((tick) => tick + 1));
   useEffect(() => {
     void fetch("/api/admin/drivers/fleet-status?summary=1", { cache: "no-store" })
       .then(async (response) => {
@@ -48,7 +51,7 @@ export function FleetSsotCounters() {
       .catch((loadError: unknown) => {
         setError(loadError instanceof Error ? loadError.message : "Fleet counters could not be loaded");
       });
-  }, []);
+  }, [refreshTick]);
 
   if (error) return <p className="px-4 text-sm text-destructive md:px-6">{error}</p>;
 

@@ -4,18 +4,9 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Building2 } from "lucide-react";
-import {
-  LICENCE_AUTHORITIES,
-  isKnownLicenceAuthority,
-} from "@/lib/features/drivers/licence-authorities";
+import { AuthoritySelect } from "@/components/document-review/AuthoritySelect";
+import { canonicalAuthority } from "@/lib/document-intelligence/authority-catalogue";
 
 interface OperatorLicenceCardProps {
   driverId: string;
@@ -39,7 +30,6 @@ export function OperatorLicenceCard({
   onSaved,
 }: OperatorLicenceCardProps) {
   const [selected, setSelected] = useState("");
-  const [other, setOther] = useState("");
   const [licenceNumber, setLicenceNumber] = useState("");
   const [expiryDate, setExpiryDate] = useState("");
   const [holder, setHolder] = useState("");
@@ -49,17 +39,7 @@ export function OperatorLicenceCard({
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const current = authority?.trim() || "";
-    if (!current) {
-      setSelected("");
-      setOther("");
-    } else if (isKnownLicenceAuthority(current)) {
-      setSelected(current);
-      setOther("");
-    } else {
-      setSelected("Other");
-      setOther(current);
-    }
+    setSelected(canonicalAuthority(authority, "operator_licence") || "");
     setLicenceNumber(number?.trim() || "");
     setExpiryDate(expiry ? expiry.slice(0, 10) : "");
     setHolder(holderName?.trim() || "");
@@ -67,7 +47,7 @@ export function OperatorLicenceCard({
     setIssued(issueDate ? issueDate.slice(0, 10) : "");
   }, [authority, number, expiry, holderName, operatingAddress, issueDate]);
 
-  const resolvedAuthority = selected === "Other" ? other.trim() : selected.trim();
+  const resolvedAuthority = selected;
 
   const handleSave = async () => {
     setSaving(true);
@@ -114,18 +94,8 @@ export function OperatorLicenceCard({
       <div className="grid gap-3 md:grid-cols-3">
         <div className="space-y-2">
           <Label>Issuing authority</Label>
-          <Select value={selected || undefined} onValueChange={setSelected}>
-            <SelectTrigger>
-              <SelectValue placeholder="TfL or council" />
-            </SelectTrigger>
-            <SelectContent>
-              {LICENCE_AUTHORITIES.map((item) => (
-                <SelectItem key={item} value={item}>
-                  {item}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <AuthoritySelect documentType={"operator_licence"} value={selected} onChange={setSelected} />
+          {authority && !canonicalAuthority(authority, "operator_licence") && !selected ? <p className="text-xs text-amber-500">Saved value “{authority}” is not recognised. Choose an authority.</p> : null}
         </div>
         <div className="space-y-2">
           <Label htmlFor="operator-licence-number">Licence number</Label>
@@ -174,17 +144,6 @@ export function OperatorLicenceCard({
         </div>
       </div>
 
-      {selected === "Other" && (
-        <div className="space-y-2">
-          <Label htmlFor="operator-other-authority">Council name</Label>
-          <Input
-            id="operator-other-authority"
-            value={other}
-            onChange={(e) => setOther(e.target.value)}
-            placeholder="e.g. Havering"
-          />
-        </div>
-      )}
 
       {error && <p className="text-sm text-destructive">{error}</p>}
 

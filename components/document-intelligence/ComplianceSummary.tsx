@@ -25,10 +25,7 @@ export function ComplianceSummary({
     <div className="rounded-lg border border-border bg-card p-4 space-y-4">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-lg font-bold">Compliance summary</h2>
-          <p className="text-sm text-muted-foreground">
-            Driver, vehicle and optional operator licence data from the same structured records.
-          </p>
+          <h2 className="text-lg font-bold">Licence details</h2>
         </div>
         <Badge variant={missingErrors.length ? "warning" : "success"} className="w-fit px-2 py-1 text-[10px]">
           {missingErrors.length ? `${missingErrors.length} reporting gaps` : "Reporting fields ready"}
