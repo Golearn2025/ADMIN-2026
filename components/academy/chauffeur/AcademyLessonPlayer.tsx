@@ -16,7 +16,7 @@ type AcademyLessonPlayerProps = {
   onBack: () => void;
   onExit: () => void;
   onSubmitAnswer: (answerId: string) => Promise<PracticeFeedbackView>;
-  onComplete: () => Promise<void>;
+  onComplete: (checkedItemIds?: string[]) => Promise<void>;
 };
 
 export function AcademyLessonPlayer({
@@ -57,7 +57,7 @@ export function AcademyLessonPlayer({
     if (!canContinue) return;
     setBusy(true);
     try {
-      await onComplete();
+      await onComplete(Object.keys(checkedItems).filter((id) => checkedItems[id]));
     } finally {
       setBusy(false);
     }

@@ -2,7 +2,7 @@
 
 **Status:** prototip local cu date fictive. Concept C este experiența implicită. Conceptele A și B rămân pentru comparație. Nu este producție.  
 **Locație:** `prototypes/vantage-academy/phase-1a/`  
-**Oprire:** Phase 1B și implementarea de producție nu încep fără aprobarea owner-ului.
+**Istoric:** acest document descrie prototipul Phase 1A. Phase 1B și Phase 1B.1 au fost implementate ulterior pe `2026-12-31-v1.22`. Implementarea de producție rămâne neaprobată. Continuarea: `ACADEMY-PROJECT-STATUS.md`.
 
 ## De ce arhitectură statică izolată
 

@@ -1,7 +1,7 @@
 # Versionare și lifecycle Academy
 
-**Propunere.** Nimic din acest lifecycle nu este implementat.  
-Pragurile de promovare **nu sunt aprobate**. UI nu hardcodează 90% sau alt prag.
+**Status:** versionarea locală de curs este implementată în Phase 1B/1B.1. Publish-ul de producție, examenele și certificatele rămân neaprobate.  
+Pragurile de promovare **nu sunt aprobate**. UI nu hardcodează 90% sau alt prag. Continuarea: `ACADEMY-PROJECT-STATUS.md`.
 
 ## Principiu
 

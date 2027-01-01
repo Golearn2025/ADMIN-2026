@@ -176,6 +176,8 @@ export type EnrolmentRecord = {
   courseId: AcademyId;
   courseVersionId: AcademyId;
   learnerKey: string;
+  driverId?: AcademyId | null;
+  learnerId?: AcademyId | null;
   status: EnrolmentStatus;
   createdAt: string;
   updatedAt: string;

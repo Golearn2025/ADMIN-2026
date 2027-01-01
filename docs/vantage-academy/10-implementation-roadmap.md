@@ -2,11 +2,14 @@
 
 Phase 0B s-a oprit la documentație. Phase 1A adaugă specificație de programme, profil V2 și un prototip izolat. Implementarea de producție rămâne neaprobată.
 
-## Stare Git (verificat la Phase 0B)
+## Stare Git
 
-- Acest worktree: `2026-12-31-v1.19` @ `c8d551d` (v1.17 / `origin/main`).
-- Sesiunea cealaltă: `2026-12-31-v1.18`, working tree activ. Phase 1A nu o atinge. HEAD-ul v1.18 poate avansa independent.
-- v1.19 **nu** se sincronizează acum.
+Starea de continuare este în `ACADEMY-PROJECT-STATUS.md`. Verifică Git înainte de reluare.
+
+- Worktree curent Academy: `ADMIN-2026-v1.22`, branch `2026-12-31-v1.22`.
+- Worktree istoric Phase 1A: `ADMIN-2026-academy`, branch `2026-12-31-v1.19`.
+- Admin, Compliance și Eligibility: `ADMIN-2026`, branch `2027-01-01-v1.23`.
+- Nu se creează un branch nou pentru fiecare fază.
 
 ## Plan de sincronizare ulterior (neexecutat)
 

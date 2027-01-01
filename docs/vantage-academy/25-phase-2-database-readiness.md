@@ -1,6 +1,6 @@
 # Phase 2 — pregătire bază de date
 
-**Status:** pregătit pentru review. Phase 2 nu a început. Nicio migrare nu a fost aplicată.
+**Status:** Phase 2A a finalizat local modelul minim, SQL-ul propus și repository-ul viitor, dezactivat. Nicio migrare nu a fost aplicată. Continuarea: `ACADEMY-PROJECT-STATUS.md`.
 
 ## 1. Fundația minimă propusă
 

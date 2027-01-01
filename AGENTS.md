@@ -2,17 +2,40 @@
 
 ## Workflow Git permanent
 
-Dezvoltarea se face pe următorul branch versionat. Nu se dezvoltă niciodată direct pe `main`.
+Decizie owner, 1 ianuarie 2027. Această regulă înlocuiește crearea unui branch versionat nou pentru fiecare fază, task, feature sau milestone.
 
-- `main` este rezervat integrării versiunilor validate pentru producție.
-- Branch-urile versionate au forma `YYYY-MM-DD-vX.Y`.
-- Ultima versiune identificată înainte de regula actuală: `2026-12-28-v1.15`.
-- Ultima versiune acceptată: `2026-12-30-v1.17` @ `7bd1e09`.
-- Versiunea curentă de lucru: `2026-12-31-v1.18`.
-- Înainte de o versiune nouă: actualizează `origin/main`, pornește branch-ul nou de la acel `main`, păstrează modificările locale.
-- După validare, integrează branch-ul versionat în `main` fără să pierzi modificările noi ale altor colaboratori.
-- Păstrează branch-ul versionat pe GitHub pentru istoric.
-- Confirmă că `main` conține exact versiunea validată înainte de deploy.
+Două branch-uri de dezvoltare în curs:
+
+1. `2026-12-31-v1.22` — Vantage Academy, worktree `/Users/kkk/CascadeProjects/ADMIN-2026-v1.22`
+2. `2027-01-01-v1.23` — Admin, Compliance și Eligibility, worktree `/Users/kkk/CascadeProjects/ADMIN-2026`
+
+Fiecare sesiune rămâne pe branch-ul asignat și pe worktree-ul izolat asignat. Nu se creează un branch nou pentru fiecare fază, task, feature sau milestone.
+
+Se folosesc commit-uri incrementale descriptive pe branch-ul asignat, de exemplu:
+
+- `feat(academy): implement course persistence`
+- `fix(compliance): correct MOT validation`
+- `fix(eligibility): resolve driver readiness calculation`
+
+Reguli permanente:
+
+- Păstrează tot istoricul Git.
+- Nu dezvolta niciodată direct pe `main`.
+- Nu suprascrie munca altei sesiuni de dezvoltare.
+- Nu schimba branch-ul altui worktree activ.
+- Nu reseta și nu șterge branch-uri existente.
+- Nu face force push.
+- Verifică `origin/main` înainte de integrare.
+- Păstrează modificările făcute de Cristian și de alți agenți.
+- Sincronizează cu `main` când este necesar, prin integrare controlată.
+- Revizuiește fișierele partajate înainte de merge.
+- `main` rămâne rezervat pentru release-uri de producție validate.
+- După o integrare aprobată în `main`, continuă pe același branch asignat.
+- Creează un branch nou doar cu aprobarea explicită a owner-ului.
+
+Această regulă nu autorizează push, merge, deploy sau modificări ale bazei de date de producție.
+
+Sesiunea din acest worktree lucrează pe `2026-12-31-v1.22`. Detalii: `docs/git-workflow.md`. Continuarea Academy: `docs/vantage-academy/ACADEMY-PROJECT-STATUS.md`. Înainte de reluare, citește documentul de status și verifică starea Git.
 
 ## Limite de lucru
 

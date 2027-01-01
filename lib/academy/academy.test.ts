@@ -95,6 +95,19 @@ describe("Academy Phase 1B foundation", () => {
     assert.equal(preview.body, "Updated local body.");
   });
 
+  it("requires required checklist items before a checklist lesson can complete", () => {
+    assert.throws(() => completePlayerLesson(DEMO_COURSE_ID, "lesson-vehicle-presentation-checklist"));
+    assert.throws(() =>
+      completePlayerLesson(DEMO_COURSE_ID, "lesson-vehicle-presentation-checklist", ["cabin-ready"])
+    );
+    const lesson = getPlayerLesson(DEMO_COURSE_ID, "lesson-vehicle-presentation-checklist");
+    const required = (lesson.checklist?.items ?? []).filter((item) => item.required).map((item) => item.id);
+    const after = completePlayerLesson(DEMO_COURSE_ID, "lesson-vehicle-presentation-checklist", required);
+    assert.equal(after.progress.completed >= 1, true);
+    const again = completePlayerLesson(DEMO_COURSE_ID, "lesson-vehicle-presentation-checklist", required);
+    assert.equal(again.progress.completed, after.progress.completed);
+  });
+
   it("requires a correct retry before progress is recorded", () => {
     const before = getPlayerLesson(DEMO_COURSE_ID, "lesson-no-direct-bookings");
     assert.equal(before.progress.completed, 0);
@@ -257,7 +270,8 @@ describe("Academy local persistence and isolation", () => {
     env.ACADEMY_LOCAL_DEV = "1";
     assert.equal(isAcademyLocalEnabled(), false);
     assert.equal(shouldPersistAcademyFixtures(), false);
-    env.NODE_ENV = previousNode;
+    if (previousNode === undefined) delete env.NODE_ENV;
+    else env.NODE_ENV = previousNode;
     if (previousFlag === undefined) delete env.ACADEMY_LOCAL_DEV;
     else env.ACADEMY_LOCAL_DEV = previousFlag;
   });

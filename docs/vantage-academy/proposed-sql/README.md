@@ -16,3 +16,5 @@ These files are **not** active migrations.
 | `future-deferred.sql` | Separate later proposals: examinations, certificates, accreditation, badges, passport, agreements, rate cards, subscriptions |
 
 Phase 2 may apply `001` only after explicit owner approval.
+
+The complete shareable review copy is `PHASE-2A-COMPLETE-REVIEW.sql`. It is still proposed SQL, not an active migration.

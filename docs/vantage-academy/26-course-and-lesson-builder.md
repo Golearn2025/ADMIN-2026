@@ -68,7 +68,7 @@ Cursul demonstrativ include lecții reale pentru template-urile 05–08 în modu
 - assessment-ul final și certificatul așteaptă reguli de business aprobate
 - media folosește fotografia temporară partajată
 - după un snapshot local, preview-ul șofer folosește draftul nou, cu identificatori de lecție clonați
-- checklist-ul cere bifarea în interfața șofer; starea bifelor nu este persistată separat pe server
+- checklist-ul cere bifarea itemilor obligatorii și pe server; starea bifelor nu este persistată separat după completare
 - verificarea vizuală autentificată a ecranelor Admin rămâne blocată până când owner-ul se autentifică în browserul local
 
 ## 6. Validare locală Phase 1B.1

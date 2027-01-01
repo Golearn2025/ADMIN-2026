@@ -124,10 +124,19 @@ export function submitPlayerAnswer(courseId: string, lessonId: string, answerId:
   return feedback;
 }
 
-export function completePlayerLesson(courseId: string, lessonId: string) {
+export function completePlayerLesson(courseId: string, lessonId: string, checkedItemIds?: unknown) {
   const { snapshot, version, enrolment } = requireEnrolment(courseId);
   const lesson = snapshot.lessons.find((item) => item.id === lessonId && item.courseVersionId === version.id);
   if (!lesson) throw new AcademyServiceError("Lesson not found.", 404);
+  const requiredChecks = (lesson.content.checklist?.items ?? []).filter((item) => item.required).map((item) => item.id);
+  if (requiredChecks.length > 0) {
+    const checked = Array.isArray(checkedItemIds)
+      ? checkedItemIds.filter((item): item is string => typeof item === "string")
+      : [];
+    if (requiredChecks.some((id) => !checked.includes(id))) {
+      throw new AcademyServiceError("Complete every required checklist item before continuing.", 400);
+    }
+  }
   if (lesson.content.practice) {
     const row = snapshot.progress.find((item) => item.enrolmentId === enrolment.id && item.lessonId === lesson.id);
     if (!row?.selectedAnswerId) {

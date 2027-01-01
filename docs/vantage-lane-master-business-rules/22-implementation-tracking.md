@@ -18,7 +18,7 @@
 **Versiune de lucru:** `2026-12-30-v1.17`  
 **Diff Driver App Faza 1:** `24-phase-1-driver-app-diff.md`  
 **Producție:** VL NEW actualizată la 30/12/2026 pentru migrări, import OCR permis și coloane goale. VL-DEC-005 nu cere scriere nouă în DB: `required_documents` păstrează pozele ca opționale, iar Exterior Side nu există în inventarul live.  
-**Git:** dezvoltarea se face pe următorul branch versionat, niciodată direct pe `main`. `main` este rezervat integrării versiunilor validate pentru producție. Vezi `AGENTS.md` și `docs/git-workflow.md`.
+**Git:** dezvoltarea se face pe branch-ul asignat, niciodată direct pe `main`. Academy rămâne pe `2026-12-31-v1.22`. Admin, Compliance și Eligibility rămân pe `2027-01-01-v1.23`. `main` este rezervat release-urilor de producție validate. Vezi `AGENTS.md` și `docs/git-workflow.md`.
 
 ## Decizii
 

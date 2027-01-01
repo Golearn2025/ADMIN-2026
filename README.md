@@ -270,11 +270,14 @@ docs: Update README with setup instructions
 ```
 
 ### Branch Strategy
-- Dezvoltarea se face pe următorul branch versionat (`YYYY-MM-DD-vX.Y`), niciodată direct pe `main`.
-- `main` este rezervat integrării versiunilor validate pentru producție.
-- După validare, branch-ul versionat se integrează în `main` și rămâne pe GitHub pentru istoric.
+- Dezvoltarea se face pe branch-ul asignat, în worktree-ul izolat asignat, niciodată direct pe `main`.
+- `2026-12-31-v1.22` este Vantage Academy, worktree `/Users/kkk/CascadeProjects/ADMIN-2026-v1.22`.
+- `2027-01-01-v1.23` este Admin, Compliance și Eligibility, worktree `/Users/kkk/CascadeProjects/ADMIN-2026`.
+- Nu se creează un branch nou pentru fiecare fază, task, feature sau milestone. Se folosesc commit-uri incrementale descriptive pe branch-ul asignat.
+- `main` este rezervat pentru release-uri de producție validate.
+- Un branch nou se creează doar cu aprobarea explicită a owner-ului.
 - Detalii: `AGENTS.md` și `docs/git-workflow.md`.
-- Ultima versiune identificată înainte de regula actuală: `2026-12-28-v1.15`.
+- Această regulă nu autorizează push, merge, deploy sau modificări ale bazei de date de producție.
 
 ## 🤝 Contributing
 

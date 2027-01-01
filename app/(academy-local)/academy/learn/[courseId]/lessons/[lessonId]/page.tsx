@@ -45,10 +45,10 @@ export default function LocalChauffeurLessonPage() {
         }
         return body;
       }}
-      onComplete={async () => {
+      onComplete={async (checkedItemIds) => {
         const response = await apiFetch(`/api/admin/academy/player/${params.courseId}/lessons/${params.lessonId}`, {
           method: "POST",
-          body: JSON.stringify({ action: "complete" }),
+          body: JSON.stringify({ action: "complete", checkedItemIds: checkedItemIds ?? [] }),
         });
         if (!response.ok) return;
         router.push(`/academy/learn/${params.courseId}`);

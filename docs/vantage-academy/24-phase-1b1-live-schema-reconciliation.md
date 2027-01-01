@@ -4,6 +4,8 @@
 
 **Data verificării:** 31 decembrie 2026, Europe/Bucharest.
 
+**Reverificare Phase 2A:** 1 ianuarie 2027, Europe/Bucharest. Aceleași constatări de identitate, absență `academy_*` și questionnaire `v1`. Detaliile curente sunt în `ACADEMY-PROJECT-STATUS.md`.
+
 ## 1. Identitate proiect
 
 | Câmp | Valoare verificată |

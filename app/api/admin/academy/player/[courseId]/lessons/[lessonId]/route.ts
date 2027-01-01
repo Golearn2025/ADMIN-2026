@@ -26,7 +26,7 @@ export async function POST(
     const { courseId, lessonId } = await context.params;
     const body = await request.json();
     if (body?.action === "complete") {
-      return NextResponse.json(completePlayerLesson(courseId, lessonId));
+      return NextResponse.json(completePlayerLesson(courseId, lessonId, body?.checkedItemIds));
     }
     return NextResponse.json(submitPlayerAnswer(courseId, lessonId, body?.answerId));
   } catch (error) {

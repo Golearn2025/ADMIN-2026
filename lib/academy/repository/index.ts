@@ -1,6 +1,7 @@
 import { shouldPersistAcademyFixtures } from "../gate";
 import { createMemoryAcademyRepository } from "./memory";
-import type { AcademyRepository } from "./types";
+import { getEnabledSupabaseAcademyRepository } from "./supabase";
+import type { AcademyAsyncRepository, AcademyRepository } from "./types";
 
 let runtimeRepository: AcademyRepository | null = null;
 let testRepository: AcademyRepository | null = null;
@@ -16,3 +17,9 @@ export function getAcademyRepository(): AcademyRepository {
   }
   return runtimeRepository;
 }
+
+export function getAcademyAsyncRepository(): AcademyAsyncRepository | null {
+  return getEnabledSupabaseAcademyRepository();
+}
+
+export { isAcademySupabaseRepositoryEnabled } from "../gate";

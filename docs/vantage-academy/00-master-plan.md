@@ -1,12 +1,12 @@
 # Vantage Lane Chauffeur Programme — Master plan
 
-**Status Phase 1A.2:** Concept C, Vantage Lane Signature, este direcția vizuală implicită a prototipului izolat. Phase 1B nu a început.  
+**Status:** Phase 1B și Phase 1B.1 sunt implementate local pe `2026-12-31-v1.22`. Phase 2A a finalizat local modelul minim de bază de date și repository-ul viitor, dezactivat. Migrările nu sunt aplicate.  
 **Nu este aprobare de implementare în producție.**  
-**Branch:** `2026-12-31-v1.19`  
-**Worktree:** `ADMIN-2026-academy`  
-**Bază Git actuală:** `origin/main` @ `c8d551d` (v1.17 acceptat)  
-**Sesiune concurentă:** `ADMIN-2026` pe `2026-12-31-v1.18` — neatinsă  
-**Data:** 31/12/2026
+**Branch curent:** `2026-12-31-v1.22`  
+**Worktree curent:** `ADMIN-2026-v1.22`  
+**Worktree istoric:** `ADMIN-2026-academy` pe `2026-12-31-v1.19`  
+**Continuare:** citește `ACADEMY-PROJECT-STATUS.md` și verifică Git înainte de reluare.  
+**Data actualizării:** 01/01/2027
 
 Produsul de ansamblu se numește **Vantage Lane Chauffeur Programme**.  
 **Vantage Academy** este componenta de training profesional și certificare din acest programme.
@@ -254,8 +254,8 @@ Parcursul trebuie să suporte: progres vizibil, salvare și reluare, navigare î
 - Chestionar profesional cu 20 de întrebări, versiune `v1`, tabele `chauffeur_*`.
 - Prices Admin conține tarife client și factori/bonusuri de payout șofer.
 - Job eligibility și compliance sunt domenii operaționale separate. Enforcement rămâne oprit.
-- Nu există tabele, rute sau ecrane Academy de producție.
-- Phase 1A adaugă doar documentație și un prototip local cu date fictive.
+- Nu există tabele Academy live. Phase 1B/1B.1 au rute și ecrane Academy locale, oprite în producție.
+- Phase 1A rămâne documentație și prototip istoric. Continuarea: `ACADEMY-PROJECT-STATUS.md`.
 
 ## Ce nu face Phase 1A
 
@@ -267,4 +267,4 @@ Parcursul trebuie să suporte: progres vizibil, salvare și reluare, navigare î
 
 ## Următorul pas
 
-Review owner pe Concept C, pe galeria Phase 1A.2 și pe fotografiile generate. Implementarea de producție și Phase 1B încep numai după aprobare explicită.
+Citește `ACADEMY-PROJECT-STATUS.md` și verifică Git înainte de reluare. Phase 2A s-a oprit la modelul local, SQL propus și repository dezactivat. Migrările, publish-ul de producție și Driver App rămân neaprobate.

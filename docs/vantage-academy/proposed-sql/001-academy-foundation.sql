@@ -1,10 +1,13 @@
 -- PROPOSED ONLY. Do not execute. Not an applied migration.
--- Target after approval: VL NEW (ruskhucrvjvuuzwlboqn)
+-- Phase 2A finalised foundation. Target after approval: VL NEW (ruskhucrvjvuuzwlboqn)
 -- Scope: smallest Academy foundation for catalog, versioning, structured lessons,
 -- optional media, enrolments, progress and essential audit.
 -- Reuses organizations, organization_members and drivers.
 -- Does not create duplicate user, driver, organisation or vehicle identities.
 -- Does not touch chauffeur_*, eligibility, pricing, bookings or questionnaire v1.
+-- Completion of enrolment/progress is learning completion, not accreditation.
+-- Certificates, examinations and accreditation remain in future-deferred.sql.
+-- Local fixture IDs are not UUIDs and must not be copied into these tables.
 
 begin;
 
@@ -54,7 +57,7 @@ create table if not exists public.academy_course_versions (
   unique (course_id, version_number),
   check (
     (status = 'draft' and published_at is null)
-    or (status <> 'draft')
+    or (status <> 'draft' and published_at is not null and content_hash is not null)
   )
 );
 
@@ -74,7 +77,7 @@ create table if not exists public.academy_modules (
   title text not null,
   summary text not null default '',
   sort_order integer not null check (sort_order >= 1),
-  unique (course_version_id, sort_order)
+  unique (course_version_id, sort_order) deferrable initially deferred
 );
 
 create table if not exists public.academy_lessons (
@@ -100,11 +103,12 @@ create table if not exists public.academy_lessons (
   content jsonb not null default '{}'::jsonb,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  unique (module_id, sort_order)
+  unique (module_id, sort_order) deferrable initially deferred
 );
 
--- Future external learners stay outside operational driver identity.
--- This table is included now so enrolments are not forced onto drivers.id.
+-- Learners stay outside operational driver identity.
+-- VL chauffeurs enrol on drivers.id. Local preview and future external learners use academy_learners.
+-- Owner still approves whether this table is applied in the first live migration.
 create table if not exists public.academy_learners (
   id uuid primary key default gen_random_uuid(),
   organization_id uuid not null references public.organizations(id) on delete restrict,
@@ -221,17 +225,17 @@ $$;
 drop trigger if exists academy_course_versions_immutable on public.academy_course_versions;
 create trigger academy_course_versions_immutable
   before update or delete on public.academy_course_versions
-  for each row execute procedure public.academy_prevent_published_mutation();
+  for each row execute function public.academy_prevent_published_mutation();
 
 drop trigger if exists academy_modules_immutable on public.academy_modules;
 create trigger academy_modules_immutable
   before insert or update or delete on public.academy_modules
-  for each row execute procedure public.academy_prevent_published_mutation();
+  for each row execute function public.academy_prevent_published_mutation();
 
 drop trigger if exists academy_lessons_immutable on public.academy_lessons;
 create trigger academy_lessons_immutable
   before insert or update or delete on public.academy_lessons
-  for each row execute procedure public.academy_prevent_published_mutation();
+  for each row execute function public.academy_prevent_published_mutation();
 
 alter table public.academy_media enable row level security;
 alter table public.academy_courses enable row level security;
