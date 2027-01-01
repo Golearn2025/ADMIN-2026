@@ -5,6 +5,33 @@
 -- Function signatures stay the same for the installed Driver App.
 -- Rollback: supabase/migrations/rollback/20270101140000_phase6f_rc_ssot_lifecycle_rpc_rollback.sql
 
+CREATE OR REPLACE FUNCTION public.vehicle_matches_commercial_catalogue(
+  p_model_id text,
+  p_category_id text
+)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+AS $$
+  SELECT p_model_id IS NOT NULL
+    AND p_category_id IS NOT NULL
+    AND EXISTS (
+      SELECT 1
+      FROM public.vehicle_models m
+      WHERE m.id = p_model_id
+        AND coalesce(m.is_active, true) = true
+        AND m.category_id = p_category_id
+    );
+$$;
+
+CREATE OR REPLACE FUNCTION public.has_valid_profile_photo_file(p_url text)
+RETURNS boolean
+LANGUAGE sql
+IMMUTABLE
+AS $$
+  SELECT nullif(btrim(coalesce(p_url, '')), '') IS NOT NULL;
+$$;
+
 CREATE OR REPLACE FUNCTION public.normalize_licence_authority(p_value text)
  RETURNS text
  LANGUAGE plpgsql
@@ -103,8 +130,10 @@ DECLARE
   photo_pending integer := 0;
   photo_ready boolean := false;
   commercial_ready boolean := false;
-  year_ok boolean := true;
+  year_ok boolean := false;
   booking_match boolean := true;
+  catalogue_ok boolean := false;
+  profile_photo_ok boolean := false;
   mot_result text;
   insurance_hr text;
   alt jsonb;
@@ -464,7 +493,7 @@ BEGIN
       reasons := reasons || jsonb_build_array(jsonb_build_object('code', 'AUTHORITY_NEEDS_CHECK', 'severity', 'review', 'message', 'Driver or vehicle licensing authority could not be normalised and must be verified.'));
     END IF;
 
-    year_ok := vehicle_row.year IS NULL OR public.vehicle_year_is_accepted(vehicle_row.year, as_of);
+    year_ok := vehicle_row.year IS NOT NULL AND public.vehicle_year_is_accepted(vehicle_row.year, as_of);
     IF year_ok IS NOT TRUE THEN
       reasons := reasons || jsonb_build_array(jsonb_build_object('code', 'VEHICLE_YEAR_POLICY', 'severity', 'block', 'message', 'Vehicle year is outside the accepted age policy.'));
     END IF;
@@ -508,7 +537,9 @@ BEGIN
       )
     INTO photo_ready;
 
-    IF driver_row.profile_photo_url IS NULL OR coalesce(driver_row.profile_photo_status, '') <> 'approved' THEN
+    profile_photo_ok := public.has_valid_profile_photo_file(driver_row.profile_photo_url)
+      AND coalesce(driver_row.profile_photo_status, '') = 'approved';
+    IF profile_photo_ok IS NOT TRUE THEN
       reasons := reasons || jsonb_build_array(jsonb_build_object('code', 'PROFILE_PHOTO_UNAPPROVED', 'severity', 'review', 'message', 'The profile photograph is not approved.'));
     END IF;
     IF photo_ready IS NOT TRUE THEN
@@ -520,12 +551,18 @@ BEGIN
       blocking := true;
     END IF;
 
-    booking_match := p_leg_id IS NULL OR public.driver_vehicle_matches_booking(leg_model, leg_category, vehicle_row.model_id, vehicle_row.category_id);
-    IF booking_match IS NOT TRUE THEN
+    catalogue_ok := public.vehicle_matches_commercial_catalogue(vehicle_row.model_id, vehicle_row.category_id);
+    IF catalogue_ok IS NOT TRUE THEN
+      reasons := reasons || jsonb_build_array(jsonb_build_object('code', 'VEHICLE_MODEL_MISMATCH', 'severity', 'block', 'message', 'Vehicle model or category is not in the approved commercial catalogue.'));
+      blocking := true;
+    END IF;
+
+    booking_match := catalogue_ok AND (p_leg_id IS NULL OR public.driver_vehicle_matches_booking(leg_model, leg_category, vehicle_row.model_id, vehicle_row.category_id));
+    IF p_leg_id IS NOT NULL AND catalogue_ok IS TRUE AND public.driver_vehicle_matches_booking(leg_model, leg_category, vehicle_row.model_id, vehicle_row.category_id) IS NOT TRUE THEN
       reasons := reasons || jsonb_build_array(jsonb_build_object('code', 'VEHICLE_BOOKING_MISMATCH', 'severity', 'block', 'message', 'Selected vehicle does not match the booking model or category.'));
       blocking := true;
     END IF;
-    commercial_ready := photo_ready AND coalesce(driver_row.profile_photo_status, '') = 'approved' AND year_ok AND booking_match;
+    commercial_ready := photo_ready AND profile_photo_ok AND year_ok AND booking_match;
   END IF;
 
   IF p_leg_id IS NOT NULL AND v_scheduled_at IS NOT NULL THEN
@@ -1018,6 +1055,8 @@ DECLARE
   jwt_role text := coalesce(auth.role(), '');
   driver_org uuid;
   leg_org uuid;
+  chosen_vehicle uuid;
+  vehicle_owner uuid;
 BEGIN
   SELECT id INTO auth_driver_id
   FROM drivers
@@ -1096,10 +1135,24 @@ BEGIN
     );
   END IF;
 
+  chosen_vehicle := NULLIF(eligibility ->> 'vehicle_id', '')::uuid;
+  SELECT v.driver_id INTO vehicle_owner
+  FROM vehicles v
+  WHERE v.id = chosen_vehicle
+    AND v.status = 'active'
+    AND v.deleted_at IS NULL;
+  IF chosen_vehicle IS NULL OR vehicle_owner IS DISTINCT FROM driver_id THEN
+    RETURN jsonb_build_object(
+      'success', false,
+      'error', 'Eligible vehicle is not associated with this driver'
+    );
+  END IF;
+
   UPDATE booking_legs
   SET
     status = 'ASSIGNED'::leg_status,
     assigned_driver_id = driver_id,
+    assigned_vehicle_id = chosen_vehicle,
     assigned_at = NOW()
   WHERE id = p_leg_id
     AND status = 'PENDING'::leg_status
@@ -1123,6 +1176,7 @@ BEGIN
     'job_id', id,
     'status', status,
     'assigned_driver_id', assigned_driver_id,
+    'assigned_vehicle_id', assigned_vehicle_id,
     'assigned_at', assigned_at
   ) INTO job_data
   FROM booking_legs
@@ -1148,6 +1202,7 @@ DECLARE
     jwt_role text := coalesce(auth.role(), '');
     driver_org uuid;
     leg_org uuid;
+    chosen_vehicle uuid;
 BEGIN
     SELECT id INTO v_auth_driver
     FROM drivers
@@ -1188,10 +1243,22 @@ BEGIN
         RETURN FALSE;
     END IF;
 
+    chosen_vehicle := coalesce(p_vehicle_id, NULLIF(eligibility ->> 'vehicle_id', '')::uuid);
+    IF chosen_vehicle IS NULL OR NOT EXISTS (
+      SELECT 1
+      FROM vehicles v
+      WHERE v.id = chosen_vehicle
+        AND v.driver_id = p_driver_id
+        AND v.status = 'active'
+        AND v.deleted_at IS NULL
+    ) THEN
+        RETURN FALSE;
+    END IF;
+
     UPDATE booking_legs
     SET
         assigned_driver_id = p_driver_id,
-        assigned_vehicle_id = p_vehicle_id,
+        assigned_vehicle_id = chosen_vehicle,
         status = 'ACCEPTED',
         assigned_at = NOW()
     WHERE id = p_booking_leg_id
@@ -1318,9 +1385,14 @@ BEGIN
     );
   END IF;
 
+  IF vehicle_id IS NULL THEN
+    vehicle_id := NULLIF(eligibility ->> 'vehicle_id', '')::uuid;
+  END IF;
+
   UPDATE booking_legs
   SET
     status = upper(p_status)::leg_status,
+    assigned_vehicle_id = coalesce(assigned_vehicle_id, vehicle_id),
     updated_at = NOW(),
     started_at = CASE
       WHEN upper(p_status) IN ('EN_ROUTE', 'STARTED') AND started_at IS NULL THEN NOW()
@@ -1382,6 +1454,174 @@ END;
 $function$;
 
 
+CREATE UNIQUE INDEX IF NOT EXISTS audit_logs_incident_resolved_uidx
+  ON public.audit_logs ((new_value ->> 'incident_id'))
+  WHERE action = 'job_eligibility_incident_resolved' AND new_value ? 'incident_id';
+
+CREATE OR REPLACE FUNCTION public.staff_can_resolve_job_eligibility_incident(
+  p_organization_id uuid,
+  p_staff_user_id uuid DEFAULT NULL
+)
+RETURNS boolean
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path TO 'public'
+AS $function$
+DECLARE
+  jwt_role text := coalesce(auth.role(), '');
+  staff_id uuid;
+BEGIN
+  IF p_organization_id IS NULL THEN
+    RETURN false;
+  END IF;
+
+  IF jwt_role = 'service_role' OR current_user IN ('postgres', 'service_role') THEN
+    staff_id := coalesce(p_staff_user_id, auth.uid());
+    IF staff_id IS NULL THEN
+      RETURN false;
+    END IF;
+    IF to_regclass('public.organization_members') IS NULL THEN
+      RETURN true;
+    END IF;
+    RETURN EXISTS (
+      SELECT 1
+      FROM public.organization_members m
+      WHERE m.user_id = staff_id
+        AND m.organization_id = p_organization_id
+        AND m.role IN ('root', 'owner', 'admin')
+    ) OR EXISTS (
+      SELECT 1
+      FROM public.organization_members m
+      WHERE m.user_id = staff_id
+        AND m.role = 'root'
+    );
+  END IF;
+
+  IF jwt_role IS DISTINCT FROM 'authenticated' OR auth.uid() IS NULL THEN
+    RETURN false;
+  END IF;
+  IF to_regclass('public.organization_members') IS NULL THEN
+    RETURN false;
+  END IF;
+  RETURN EXISTS (
+    SELECT 1
+    FROM public.organization_members m
+    WHERE m.user_id = auth.uid()
+      AND m.role IN ('root', 'owner', 'admin')
+      AND (m.organization_id = p_organization_id OR m.role = 'root')
+  );
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.resolve_job_eligibility_incident(
+  p_incident_id uuid,
+  p_resolution text,
+  p_organization_id uuid,
+  p_staff_user_id uuid DEFAULT NULL,
+  p_staff_name text DEFAULT NULL
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'public'
+AS $function$
+DECLARE
+  incident_row public.job_eligibility_incidents%ROWTYPE;
+  leg_org uuid;
+  staff_id uuid;
+  resolved_ts timestamptz := now();
+  resolution_text text := btrim(coalesce(p_resolution, ''));
+  jwt_role text := coalesce(auth.role(), '');
+BEGIN
+  IF p_incident_id IS NULL THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'Incident is required');
+  END IF;
+  IF resolution_text = '' THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'Resolution is required');
+  END IF;
+  IF public.staff_can_resolve_job_eligibility_incident(p_organization_id, p_staff_user_id) IS NOT TRUE THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'Staff authorization is required');
+  END IF;
+
+  staff_id := CASE
+    WHEN jwt_role = 'authenticated' THEN auth.uid()
+    ELSE coalesce(p_staff_user_id, auth.uid())
+  END;
+  IF staff_id IS NULL THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'Staff authorization is required');
+  END IF;
+
+  SELECT * INTO incident_row
+  FROM public.job_eligibility_incidents
+  WHERE id = p_incident_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'Incident not found');
+  END IF;
+
+  SELECT organization_id INTO leg_org
+  FROM public.booking_legs
+  WHERE id = incident_row.booking_leg_id;
+
+  IF coalesce(incident_row.organization_id, leg_org) IS DISTINCT FROM p_organization_id
+     OR leg_org IS DISTINCT FROM p_organization_id THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'Incident not found');
+  END IF;
+
+  IF incident_row.resolved_at IS NOT NULL THEN
+    RETURN jsonb_build_object(
+      'ok', true,
+      'idempotent', true,
+      'incident', to_jsonb(incident_row)
+    );
+  END IF;
+
+  UPDATE public.job_eligibility_incidents
+  SET
+    status = 'resolved',
+    resolution = resolution_text,
+    resolved_at = resolved_ts,
+    resolved_by = staff_id,
+    resolved_by_name = nullif(btrim(coalesce(p_staff_name, '')), ''),
+    escalated = false
+  WHERE id = p_incident_id
+    AND job_eligibility_incidents.resolved_at IS NULL
+  RETURNING * INTO incident_row;
+
+  IF NOT FOUND THEN
+    SELECT * INTO incident_row
+    FROM public.job_eligibility_incidents
+    WHERE id = p_incident_id;
+    RETURN jsonb_build_object(
+      'ok', true,
+      'idempotent', true,
+      'incident', to_jsonb(incident_row)
+    );
+  END IF;
+
+  INSERT INTO public.audit_logs (action, entity_type, entity_id, performed_by, new_value)
+  VALUES (
+    'job_eligibility_incident_resolved',
+    'booking_leg',
+    incident_row.booking_leg_id::text,
+    staff_id,
+    jsonb_build_object(
+      'incident_id', p_incident_id,
+      'resolution', resolution_text,
+      'resolved_at', resolved_ts
+    )
+  );
+
+  RETURN jsonb_build_object(
+    'ok', true,
+    'idempotent', false,
+    'incident', to_jsonb(incident_row)
+  );
+END;
+$function$;
+
 REVOKE ALL ON FUNCTION public.driver_accept_job(uuid, uuid) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.driver_accept_job(uuid, uuid, uuid) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.driver_update_job_status(uuid, text) FROM PUBLIC, anon;
@@ -1402,5 +1642,13 @@ GRANT EXECUTE ON FUNCTION public.job_eligibility_has_legal_blocker(jsonb) TO ser
 GRANT EXECUTE ON FUNCTION public.job_eligibility_has_commercial_blocker(jsonb) TO service_role;
 GRANT EXECUTE ON FUNCTION public.job_eligibility_has_pickup_blocker(jsonb) TO service_role;
 GRANT EXECUTE ON FUNCTION public.record_job_eligibility_incident(uuid, uuid, uuid, text, text, jsonb) TO service_role;
+REVOKE ALL ON FUNCTION public.vehicle_matches_commercial_catalogue(text, text) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.has_valid_profile_photo_file(text) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.staff_can_resolve_job_eligibility_incident(uuid, uuid) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.resolve_job_eligibility_incident(uuid, text, uuid, uuid, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.vehicle_matches_commercial_catalogue(text, text) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.has_valid_profile_photo_file(text) TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.staff_can_resolve_job_eligibility_incident(uuid, uuid) TO service_role;
+GRANT EXECUTE ON FUNCTION public.resolve_job_eligibility_incident(uuid, text, uuid, uuid, text) TO authenticated, service_role;
 
 NOTIFY pgrst, 'reload schema';

@@ -1402,4 +1402,10 @@ GRANT SELECT, INSERT, UPDATE ON TABLE public.job_eligibility_incidents TO servic
 COMMENT ON TABLE public.job_eligibility_incidents IS
   'Retained after Phase 6F RC rollback. Operational incident history is preserved and is not deleted by rollback.';
 
+DROP FUNCTION IF EXISTS public.resolve_job_eligibility_incident(uuid, text, uuid, uuid, text);
+DROP FUNCTION IF EXISTS public.staff_can_resolve_job_eligibility_incident(uuid, uuid);
+DROP FUNCTION IF EXISTS public.vehicle_matches_commercial_catalogue(text, text);
+DROP FUNCTION IF EXISTS public.has_valid_profile_photo_file(text);
+DROP INDEX IF EXISTS public.audit_logs_incident_resolved_uidx;
+
 NOTIFY pgrst, 'reload schema';

@@ -199,14 +199,38 @@ export async function POST(
         );
       }
 
+      const eligibleVehicleId = eligibility.vehicle_id;
+      if (!eligibleVehicleId) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: "Eligible vehicle could not be confirmed for this assignment.",
+            code: "NOT_ELIGIBLE",
+            eligibility,
+          },
+          { status: 409 }
+        );
+      }
+
       const { data: vehicle } = await admin
         .from("vehicles")
-        .select("id, plate, make, model")
+        .select("id, plate, make, model, driver_id, status")
+        .eq("id", eligibleVehicleId)
         .eq("driver_id", driverId)
         .eq("status", "active")
         .is("deleted_at", null)
-        .limit(1)
         .maybeSingle();
+      if (!vehicle) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: "Eligible vehicle is not associated with this driver.",
+            code: "NOT_ELIGIBLE",
+            eligibility,
+          },
+          { status: 409 }
+        );
+      }
 
       const fromDriverId = mainLeg?.assigned_driver_id ?? null;
       const actionType = fromDriverId && fromDriverId !== driverId ? "driver_reassign" : "driver_assign";
@@ -218,7 +242,7 @@ export async function POST(
           .from("booking_legs")
           .update({
             assigned_driver_id: driverId,
-            assigned_vehicle_id: vehicle?.id ?? leg.assigned_vehicle_id ?? null,
+            assigned_vehicle_id: vehicle.id,
             status: "ASSIGNED",
             updated_at: new Date().toISOString(),
           })
