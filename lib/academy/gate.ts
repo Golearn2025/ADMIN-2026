@@ -1,8 +1,9 @@
 /**
- * Academy remains unfinished. Local fixtures stay isolated from production.
+ * Academy Admin remains unfinished. Driver and external learner activation stay off.
  * Production builds and production runtime never expose Academy routes,
- * navigation, APIs or local JSON fixture storage.
- * Database persistence is an explicit local-only flag and never uses hosted Supabase.
+ * navigation, APIs or fixture storage.
+ * Normal development persistence uses the already-applied VL NEW Academy schema
+ * through the existing server-side Admin credentials.
  */
 
 export function isAcademyLocalEnabled(): boolean {
@@ -13,7 +14,7 @@ export function isAcademyLocalEnabled(): boolean {
 }
 
 export function shouldPersistAcademyFixtures(): boolean {
-  return isAcademyLocalEnabled() && process.env.NODE_ENV !== "production";
+  return isAcademyLocalEnabled() && process.env.NODE_ENV !== "production" && !isAcademyHostedRepositoryEnabled();
 }
 
 export function isAcademyLocalDatabaseEnabled(): boolean {
@@ -23,9 +24,26 @@ export function isAcademyLocalDatabaseEnabled(): boolean {
 }
 
 /**
+ * Hosted command repository against the already-applied VL NEW schema.
+ * Historical ACADEMY_SUPABASE_REPOSITORY snapshot flags never open this path.
+ */
+export function isAcademyHostedRepositoryEnabled(): boolean {
+  if (process.env.NODE_ENV === "production") return false;
+  if (!isAcademyLocalEnabled()) return false;
+  if (isAcademyLocalDatabaseEnabled()) return false;
+  try {
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
+    const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+    if (!url || !key) return false;
+    return new URL(url).host.toLowerCase() === "ruskhucrvjvuuzwlboqn.supabase.co";
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Phase 2A snapshot repository remains disabled.
- * Local Phase 2B persistence uses ACADEMY_LOCAL_DATABASE and ACADEMY_DATABASE_URL.
- * The historical flags never open the shared Admin Supabase client.
+ * The historical flags never open a whole-snapshot write path.
  */
 export function isAcademySupabaseRepositoryEnabled(): boolean {
   if (process.env.NODE_ENV === "production") return false;
@@ -35,5 +53,5 @@ export function isAcademySupabaseRepositoryEnabled(): boolean {
 
 export function isAcademyLocalSimulationEnabled(): boolean {
   if (!isAcademyLocalEnabled()) return false;
-  return process.env.ACADEMY_LOCAL_SIMULATION === "1";
+  return process.env.ACADEMY_LOCAL_SIMULATION === "1" && isAcademyLocalDatabaseEnabled();
 }

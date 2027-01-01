@@ -21,7 +21,7 @@ export default function LocalChauffeurCoursePage() {
   }, [params.courseId]);
 
   if (!course) {
-    return <p className="p-6 text-sm text-[#756961]">Loading local Academy journey…</p>;
+    return <p className="p-6 text-sm text-[#756961]">Loading Academy journey…</p>;
   }
 
   return (

@@ -8,7 +8,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { apiFetch } from "@/lib/api/apiClient";
 import type { OverviewView } from "@/lib/academy/contracts";
-import { DEMO_COURSE_ID } from "@/lib/academy/content/demo-course";
 
 export default function AcademyOverviewPage() {
   const [data, setData] = useState<OverviewView | null>(null);
@@ -36,13 +35,17 @@ export default function AcademyOverviewPage() {
     <div className="flex flex-1 flex-col">
       <PageHeader
         title="Vantage Academy"
-        subtitle="Local development foundation. Production publishing is disabled."
+        subtitle="Academy catalogue on the existing Admin database. Driver and learner activation stays off."
         actions={
-          <Button asChild>
-            <Link href={data?.courses[0] ? `/academy/courses/${data.courses[0].id}` : `/academy/courses/${DEMO_COURSE_ID}`}>
-              Open demonstration course
-            </Link>
-          </Button>
+          data?.courses[0] ? (
+            <Button asChild>
+              <Link href={`/academy/courses/${data.courses[0].id}`}>Open course</Link>
+            </Button>
+          ) : (
+            <Button asChild>
+              <Link href="/academy/courses">Create course</Link>
+            </Button>
+          )
         }
       />
       <div className="space-y-6 px-4 py-6 sm:px-6 md:px-8">
@@ -56,7 +59,7 @@ export default function AcademyOverviewPage() {
           </div>
         ) : null}
         {!loading && !error && (data?.courses.length ?? 0) === 0 ? (
-          <p className="text-sm text-muted-foreground">No local courses yet.</p>
+          <p className="text-sm text-muted-foreground">No Academy courses yet.</p>
         ) : null}
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <StatCard title="Courses" value={data?.courseCount ?? "—"} icon={BookOpen} />
@@ -69,7 +72,7 @@ export default function AcademyOverviewPage() {
           />
         </div>
         <section className="space-y-3">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Local courses</h2>
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Courses</h2>
           <div className="space-y-2">
             {(data?.courses ?? []).map((course) => (
               <Link

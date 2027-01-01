@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { isAcademyLocalDatabaseEnabled, isAcademyLocalEnabled, isAcademySupabaseRepositoryEnabled } from "./gate";
+import {
+  isAcademyHostedRepositoryEnabled,
+  isAcademyLocalDatabaseEnabled,
+  isAcademyLocalEnabled,
+  isAcademySupabaseRepositoryEnabled,
+} from "./gate";
 import { assertSafeAcademyDatabaseUrl } from "./local-db";
 import { createExternalLearner, listLearners } from "./services/learners";
 import { completePreviewLesson, getPreviewCourse, getPreviewLesson } from "./services/preview";
@@ -51,6 +56,7 @@ describe("Academy local database safety", () => {
     env.ACADEMY_LOCAL_DATABASE = "1";
     assert.equal(isAcademyLocalEnabled(), false);
     assert.equal(isAcademyLocalDatabaseEnabled(), false);
+    assert.equal(isAcademyHostedRepositoryEnabled(), false);
     if (previousNode === undefined) delete env.NODE_ENV;
     else env.NODE_ENV = previousNode;
     if (previousFlag === undefined) delete env.ACADEMY_LOCAL_DEV;

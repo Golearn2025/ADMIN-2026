@@ -195,11 +195,11 @@ export default function CourseBuilderPage() {
   }
 
   async function createSnapshot() {
-    if (!window.confirm("Create an immutable local snapshot of this draft? Production publishing stays disabled.")) return;
+    if (!window.confirm("Create an immutable snapshot of this draft? Driver and learner activation stays off.")) return;
     const response = await apiFetch(`/api/admin/academy/courses/${params.courseId}/snapshot`, { method: "POST" });
     const body = await response.json();
     if (!response.ok) {
-      setError(body.error || "Unable to create local snapshot.");
+      setError(body.error || "Unable to create snapshot.");
       return;
     }
     applyBuilder(body);
@@ -209,7 +209,7 @@ export default function CourseBuilderPage() {
     <div className="flex flex-1 flex-col">
       <PageHeader
         title={data?.course.title ?? "Course builder"}
-        subtitle="Draft editing stays local. A published snapshot is immutable and is not sent to production."
+        subtitle="Draft editing stays in Academy Admin. A published snapshot is immutable. Drivers and learners stay inactive."
         actions={
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" asChild>
@@ -219,7 +219,7 @@ export default function CourseBuilderPage() {
               Duplicate course
             </Button>
             <Button variant="outline" onClick={createSnapshot} disabled={!data?.canEdit}>
-              Create local snapshot
+              Create snapshot
             </Button>
             <Button onClick={saveCourse} disabled={saving || !data?.canEdit}>
               Save draft
@@ -326,7 +326,7 @@ export default function CourseBuilderPage() {
           <section className="space-y-2">
             <h3 className="text-sm font-semibold">Version history</h3>
             {(data?.versions ?? []).length === 0 ? (
-              <p className="text-sm text-muted-foreground">No local snapshots yet.</p>
+              <p className="text-sm text-muted-foreground">No snapshots yet.</p>
             ) : (
               <ul className="space-y-2 text-sm">
                 {(data?.versions ?? []).map((version) => (

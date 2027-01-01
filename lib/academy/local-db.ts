@@ -1,6 +1,7 @@
 /**
- * Academy persistence talks only to a disposable local PostgreSQL URL.
- * The shared Admin Supabase client and machine production env vars are never used.
+ * Disposable local PostgreSQL URL guard for Academy tests only.
+ * Normal development persistence uses the hosted VL NEW command repository.
+ * Hosted database URLs remain blocked on this local path.
  */
 
 const BLOCKED_HOST_MARKERS = [

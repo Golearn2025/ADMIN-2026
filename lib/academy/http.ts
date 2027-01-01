@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { requireAdminAccess } from "@/lib/auth/require-admin";
-import { isAcademyLocalDatabaseEnabled, isAcademyLocalEnabled } from "./gate";
+import { isAcademyLocalEnabled } from "./gate";
 import { isUuid } from "./identity";
+import { academyUsesDatabase } from "./runtime";
 import { AcademyServiceError } from "./services/helpers";
 
 export async function requireAcademyAdmin() {
@@ -12,7 +13,7 @@ export async function requireAcademyAdmin() {
   if (!access) {
     return { error: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) };
   }
-  if (isAcademyLocalDatabaseEnabled()) {
+  if (academyUsesDatabase()) {
     const organizationId = access.role.orgId;
     if (!organizationId || !isUuid(organizationId)) {
       return { error: NextResponse.json({ error: "Not found" }, { status: 404 }) };

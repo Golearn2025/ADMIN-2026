@@ -30,7 +30,7 @@ export default function AcademySettingsPage() {
     <div className="flex flex-1 flex-col">
       <PageHeader
         title="Academy settings"
-        subtitle="Professional Profile V2 is defined locally and is not active in production."
+        subtitle="Professional Profile V2 is defined and is not active for drivers or learners."
       />
       <div className="space-y-6 px-4 py-6 sm:px-6 md:px-8">
         <div className="flex flex-wrap items-center gap-2">

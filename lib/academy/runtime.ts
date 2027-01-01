@@ -1,20 +1,30 @@
-import { isAcademyLocalDatabaseEnabled } from "./gate";
+import { isAcademyHostedRepositoryEnabled, isAcademyLocalDatabaseEnabled } from "./gate";
 import { getSafeAcademyLocalDatabaseConfig } from "./local-db";
-import { createAcademyCommandContext } from "./repository/postgres";
-import { createPostgresAcademyCommandRepository } from "./repository/postgres";
+import { createAcademyCommandContext, createPostgresAcademyCommandRepository } from "./repository/postgres";
+import { createSupabaseAcademyCommandRepository } from "./repository/supabase-commands";
 import type { AcademyCommandContext, AcademyCommandRepository } from "./repository/commands";
 
 export function academyUsesLocalDatabase(): boolean {
-  if (!isAcademyLocalDatabaseEnabled()) return false;
-  getSafeAcademyLocalDatabaseConfig();
-  return true;
+  return academyUsesDatabase();
+}
+
+export function academyUsesDatabase(): boolean {
+  if (isAcademyLocalDatabaseEnabled()) {
+    getSafeAcademyLocalDatabaseConfig();
+    return true;
+  }
+  return isAcademyHostedRepositoryEnabled();
 }
 
 export function getAcademyCommandRepository(): AcademyCommandRepository {
-  if (!academyUsesLocalDatabase()) {
-    throw new Error("Academy local database persistence is disabled.");
+  if (isAcademyLocalDatabaseEnabled()) {
+    getSafeAcademyLocalDatabaseConfig();
+    return createPostgresAcademyCommandRepository();
   }
-  return createPostgresAcademyCommandRepository();
+  if (isAcademyHostedRepositoryEnabled()) {
+    return createSupabaseAcademyCommandRepository();
+  }
+  throw new Error("Academy database persistence is disabled.");
 }
 
 export function academyCommandContext(organizationId: string, actorUserId: string | null): AcademyCommandContext {

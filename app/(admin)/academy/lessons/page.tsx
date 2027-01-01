@@ -79,7 +79,7 @@ export default function AcademyLessonsPage() {
 
   return (
     <div className="flex flex-1 flex-col">
-      <PageHeader title="Lessons" subtitle="Open a lesson to edit structured local content." />
+      <PageHeader title="Lessons" subtitle="Open a lesson to edit structured Academy content." />
       <div className="space-y-4 px-4 py-6 sm:px-6 md:px-8">
         {error ? (
           <div className="flex flex-wrap items-center gap-2">
@@ -102,7 +102,7 @@ export default function AcademyLessonsPage() {
           onPageChange={setPage}
           onPageSizeChange={setPageSize}
           emptyIcon={GraduationCap}
-          emptyTitle="No local lessons"
+          emptyTitle="No Academy lessons"
           emptyDescription="Create a lesson from the course builder."
           onRowClick={(row) => router.push(`/academy/lessons/${row.id}`)}
         />

@@ -21,7 +21,7 @@ export default function AcademyCoursesPage() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
   const [creating, setCreating] = useState(false);
-  const [newTitle, setNewTitle] = useState("New local course");
+  const [newTitle, setNewTitle] = useState("New course");
   const [error, setError] = useState<string | null>(null);
 
   function load() {
@@ -94,7 +94,7 @@ export default function AcademyCoursesPage() {
     <div className="flex flex-1 flex-col">
       <PageHeader
         title="Courses"
-        subtitle="Local course catalogue. Production publishing is disabled."
+        subtitle="Academy course catalogue. Driver and learner activation stays off."
         actions={
           <Button variant="outline" onClick={() => router.push("/academy")}>
             Back to overview
@@ -134,8 +134,8 @@ export default function AcademyCoursesPage() {
           onPageChange={setPage}
           onPageSizeChange={setPageSize}
           emptyIcon={BookOpen}
-          emptyTitle="No local courses"
-          emptyDescription="The local demonstration catalogue is empty."
+          emptyTitle="No Academy courses"
+          emptyDescription="The Academy catalogue is empty."
           onRowClick={(row) => router.push(`/academy/courses/${row.id}`)}
         />
       </div>
