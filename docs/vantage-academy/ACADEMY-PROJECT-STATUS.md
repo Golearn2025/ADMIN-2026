@@ -4,7 +4,7 @@
 
 ## Programul Foundation (ianuarie 2027)
 
-Implementat pe `2026-12-31-v1.22`: import/export, 92 de lecții + examen + certificat, 132 de întrebări, simulare examen, certificat eșantion, preview complet și ecran de review. Detalii în `foundation-programme.md`. Pachetul așteaptă importul de către owner. Migrarea etapei 1 `proposed-sql/005-academy-content-import*.sql` este validată într-o tranzacție anulată și rămâne neaplicată; până la aplicare importul pe VL NEW este oprit. Secțiunile de mai jos descriu etape anterioare.
+Implementat pe `2026-12-31-v1.22`: import/export, 92 de lecții + examen + certificat, 132 de întrebări, simulare examen, certificat eșantion, preview complet și ecran de review. Detalii în `foundation-programme.md`. Migrarea etapei 1 `20270102053748_academy_content_import` este aplicată pe VL NEW, iar pachetul este importat în draftul VL-CF-001 v1 și așteaptă review-ul editorial. Secțiunile de mai jos descriu etape anterioare.
 
 ## Cum se reia
 

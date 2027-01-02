@@ -8,6 +8,7 @@ These files are **not** active migrations.
 - Phase 2A is not approved. Phase 2B is not authorised.
 - `003-*` files remain the review copies. The applied history file is `supabase/migrations/20270101160238_academy_atomic_draft_course.sql` and must not be executed again.
 - `004-*` files remain the review copies. The applied history file is `supabase/migrations/20270101200650_academy_media_library.sql` and must not be executed again.
+- `005-*` files remain the review copies. The applied history file is `supabase/migrations/20270102053748_academy_content_import.sql` and must not be executed again.
 
 ## Contents
 

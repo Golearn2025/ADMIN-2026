@@ -10,9 +10,9 @@
 | Persistence and admin simulation | `lib/academy/services/programme.ts` |
 | API | `app/api/admin/academy/courses/[courseId]/programme/` |
 | UI | `components/academy/programme/`, `/academy/courses/[courseId]/programme/[section]` |
-| Proposed schema | `docs/vantage-academy/proposed-sql/005-academy-content-import*.sql` (not applied) |
+| Schema | `supabase/migrations/20270102053748_academy_content_import.sql` (applied on VL NEW) |
 
-## Storage (migration 005, proposed)
+## Storage (migration 005)
 
 All eleven templates are stored natively in `academy_lessons.template`. Extensions live in `content`: `meta` (stable content ID, temporary photo, review points), `objective` and per-answer `feedback`.
 
