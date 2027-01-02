@@ -1,5 +1,6 @@
 "use client";
 
+import { AcademyButton } from "@/components/academy/AcademySpinner";
 import { useState } from "react";
 import Link from "next/link";
 import { examPool, examProblems, requiredCorrect } from "@/lib/academy/programme/exam";
@@ -47,7 +48,7 @@ function QuestionForm({ initial, w, edit, saving, onDone }: PanelProps & { initi
       </div>
       {q.practice ? <p className="academy-hint">This question is shared with its module knowledge check. Changes here appear there too. Unticking practice removes it from that lesson.</p> : null}
       <div className="academy-actions">
-        <button type="button" className="academy-primary-btn" disabled={saving} onClick={async () => { if (await edit({ action: "question", question: q })) onDone(); }}>Save question</button>
+        <AcademyButton className="academy-primary-btn" disabled={saving} onClick={async () => { if (await edit({ action: "question", question: q })) onDone(); }}>Save question</AcademyButton>
         <button type="button" className="academy-outline-btn" onClick={onDone}>Cancel</button>
       </div>
     </Card>
@@ -90,7 +91,7 @@ export function QuestionsPanel(props: PanelProps) {
         <Select label="Filter by type" value={kind} onChange={setKind} options={[["", "All types"], ["draft", "Draft"], ["approved", "Approved"], ["exam", "Exam pool"], ["practice", "Practice"], ["critical", "Critical"]]} />
         {w.canEdit ? <>
           <button type="button" className="academy-primary-btn academy-primary-btn-compact" onClick={create}>New question</button>
-          <button type="button" className="academy-outline-btn" disabled={!drafts.length || saving} onClick={() => window.confirm(`Approve ${drafts.length} questions?`) && void edit({ action: "approve-questions", ids: drafts.map((q) => q.id) })}>Approve {drafts.length} shown</button>
+          <AcademyButton className="academy-outline-btn" disabled={!drafts.length || saving} onClick={() => window.confirm(`Approve ${drafts.length} questions?`) && edit({ action: "approve-questions", ids: drafts.map((q) => q.id) })}>Approve {drafts.length} shown</AcademyButton>
         </> : null}
       </div>
       <p className="academy-hint">{shown.length} shown. Practice questions appear in module knowledge checks and are kept out of exams.</p>
@@ -105,8 +106,8 @@ export function QuestionsPanel(props: PanelProps) {
                 <p className="ap-text">{q.explanation}</p>
                 {w.canEdit ? <div className="academy-actions">
                   <button type="button" className="academy-outline-btn" onClick={() => { setEditing(q); window.scrollTo({ top: 0 }); }}>Edit</button>
-                  <button type="button" className="academy-outline-btn" disabled={saving} onClick={() => void edit({ action: "approve-questions", ids: [q.id], approved: q.status !== "approved" })}>{q.status === "approved" ? "Return to draft" : "Approve"}</button>
-                  <button type="button" className="academy-ghost-btn" disabled={saving} onClick={() => window.confirm(q.practice ? "Delete this question from the draft and from its knowledge check?" : "Delete this question from the draft?") && void edit({ action: "delete-question", id: q.id })}>Delete</button>
+                  <AcademyButton className="academy-outline-btn" disabled={saving} onClick={() => edit({ action: "approve-questions", ids: [q.id], approved: q.status !== "approved" })}>{q.status === "approved" ? "Return to draft" : "Approve"}</AcademyButton>
+                  <AcademyButton className="academy-ghost-btn" disabled={saving} onClick={() => window.confirm(q.practice ? "Delete this question from the draft and from its knowledge check?" : "Delete this question from the draft?") && edit({ action: "delete-question", id: q.id })}>Delete</AcademyButton>
                 </div> : null}
               </div>
             </details>
@@ -126,7 +127,7 @@ export function IntroCard({ lesson, w, edit, saving }: PanelProps & { lesson: Wo
         <Field id="intro-s" label="Key message" value={statement} onChange={setStatement} />
         <Field id="intro-b" label="Text" multiline value={body} onChange={setBody} />
       </fieldset>
-      {w.canEdit ? <button type="button" className="academy-outline-btn w-fit" disabled={saving} onClick={() => void edit({ action: "intro", lessonId: lesson.id, statement, body })}>Save introduction</button> : null}
+      {w.canEdit ? <AcademyButton className="academy-outline-btn w-fit" disabled={saving} onClick={() => edit({ action: "intro", lessonId: lesson.id, statement, body })}>Save introduction</AcademyButton> : null}
     </Card>
   );
 }
@@ -161,7 +162,7 @@ export function AssessmentPanel(props: PanelProps) {
         {errors.length ? null : <p className="ap-text"><strong>{requiredCorrect(config)} of {config.questionCount}</strong> correct answers needed to pass.</p>}
         {problems.map((p) => <p key={p} className="academy-notice">{p}</p>)}
         <div className="academy-actions">
-          {w.canEdit ? <button type="button" className="academy-primary-btn" disabled={saving || errors.length > 0} onClick={() => void edit({ action: "config", config })}>Save rules</button> : null}
+          {w.canEdit ? <AcademyButton className="academy-primary-btn" disabled={saving || errors.length > 0} onClick={() => edit({ action: "config", config })}>Save rules</AcademyButton> : null}
           <Link className="academy-outline-btn" href={page(w.courseId, "learn", `source=${w.source}&go=exam`)}>Try the simulation</Link>
         </div>
       </Card>

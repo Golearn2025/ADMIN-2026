@@ -61,11 +61,11 @@ export function LessonLivePreview({ draft, context, onExit }: LessonPreviewState
         lesson={lesson}
         onBack={onExit}
         onExit={onExit}
-        onSubmitAnswer={async (id) => {
+        onSubmitAnswer={(id) => {
           setAnswerId(id);
           return draftFeedback(draft, id);
         }}
-        onComplete={async () => {
+        onComplete={() => {
           reset();
           setFinished(true);
         }}

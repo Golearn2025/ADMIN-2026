@@ -1,5 +1,6 @@
 "use client";
 
+import { AcademyButton } from "@/components/academy/AcademySpinner";
 import { useState } from "react";
 import { BADGES, certificateState, formatDate, RECERTIFICATION, registerCertificate, reminderSchedule, replaceCertificate, revokeCertificate, SAMPLE_NAME, sampleCertificate, startRenewalCycle, type CertificateRegister, type Cycle } from "@/lib/academy/programme/certificates";
 import type { CertificateSettings } from "@/lib/academy/programme/types";
@@ -95,13 +96,13 @@ export function CertificatePanel(props: PanelProps) {
             <Check label="I approve this certificate" checked={s.approved} onChange={(approved) => set({ approved })} />
           </fieldset>
           {errors.map((e) => <p key={e.field} className="academy-error">{e.message}</p>)}
-          {w.canEdit ? <button type="button" className="academy-primary-btn w-fit" disabled={saving || errors.length > 0} onClick={() => void edit({ action: "certificate", certificate: s })}>Save settings</button> : null}
+          {w.canEdit ? <AcademyButton className="academy-primary-btn w-fit" disabled={saving || errors.length > 0} onClick={() => edit({ action: "certificate", certificate: s })}>Save settings</AcademyButton> : null}
           <p className="ap-text"><strong>Verification:</strong> not available. A QR code will be added only when a protected verification service exists.</p>
         </Card>
         <Card title="Preview">
           <CertificateView c={sampleCertificate(safe, now, name || SAMPLE_NAME)} />
           <Field id="c-name" label="Sample name" maxLength={80} value={name} onChange={setName} />
-          <button type="button" className="academy-outline-btn w-fit" disabled={errors.length > 0} onClick={() => { setError(null); downloadCertificate(w, s, name).catch((e: Error) => setError(e.message)); }}>Download sample PDF</button>
+          <AcademyButton className="academy-outline-btn w-fit" disabled={errors.length > 0} onClick={() => { setError(null); return downloadCertificate(w, s, name).catch((e: Error) => setError(e.message)); }}>Download sample PDF</AcademyButton>
           {error ? <p className="academy-error" role="alert">{error}</p> : null}
         </Card>
       </div>

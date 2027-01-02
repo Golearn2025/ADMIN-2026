@@ -1,5 +1,6 @@
 "use client";
 
+import { usePendingNavigation } from "@/components/academy/AcademySpinner";
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { AcademyDevicePreview, type AcademyPreviewDevice } from "@/components/academy/admin/AcademyDevicePreview";
@@ -13,6 +14,7 @@ import "@/components/academy/chauffeur/concept-c.css";
 export default function CoursePreviewPage() {
   const params = useParams<{ courseId: string }>();
   const router = useRouter();
+  const navigation = usePendingNavigation(router.push);
   const { setChrome } = useAcademyStudioChrome();
   const [course, setCourse] = useState<PlayerCourseView | null>(null);
   const [lesson, setLesson] = useState<PlayerLessonView | null>(null);
@@ -52,7 +54,7 @@ export default function CoursePreviewPage() {
   const home = course ? (
     <AcademyCoursePlayer
       course={course}
-      onOpenLesson={(lessonId) => router.push(`/academy/learn/${params.courseId}/lessons/${lessonId}`)}
+      pending={navigation.target} onOpenLesson={(lessonId, source) => navigation.go(`/academy/learn/${params.courseId}/lessons/${lessonId}`, source)}
     />
   ) : (
     <p className="p-6 text-sm text-[#716e68]">Loading preview…</p>
@@ -90,14 +92,15 @@ export default function CoursePreviewPage() {
             <AcademyLessonPlayer
               lesson={lesson}
               onBack={() => setPreviewSurface("home")}
-              onExit={() => router.push(`/academy/courses/${params.courseId}`)}
-              onSubmitAnswer={async () => ({
+              navigating={navigation.target === "exit" ? "exit" : null}
+              onExit={() => navigation.go(`/academy/courses/${params.courseId}`, "exit")}
+              onSubmitAnswer={() => ({
                 correct: false,
                 title: "Preview only",
                 body: "Preview answers are not saved and do not award completion credit.",
                 approvedReply: null,
               })}
-              onComplete={async () => undefined}
+              onComplete={() => undefined}
             />
           ) : (
             <div className="academy-c academy-c-phone p-6">

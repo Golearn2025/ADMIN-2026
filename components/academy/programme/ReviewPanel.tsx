@@ -1,5 +1,6 @@
 "use client";
 
+import { AcademyButton } from "@/components/academy/AcademySpinner";
 import { useState } from "react";
 import Link from "next/link";
 import { formatMinutes, reviewWorkspace, type Workspace, type WorkspaceLesson } from "@/lib/academy/programme/workspace";
@@ -23,7 +24,7 @@ function ReviewRow({ item, w, edit, saving, onPeek }: PanelProps & { item: Retur
       <p className="ap-text">{item.note}</p>
       {w.canEdit ? <input className="academy-input" aria-label={`Decision for ${item.lesson.title}`} placeholder="Decision or source checked (optional)" value={note} onChange={(e) => setNote(e.target.value)} /> : item.resolution ? <p className="academy-hint">{item.resolution}</p> : null}
       <div className="academy-actions">
-        {w.canEdit ? <button type="button" className="academy-outline-btn" disabled={saving} onClick={() => void edit({ action: "review", lessonId: item.lesson.id, reviewId: item.id, confirmed: !done, resolution: note })}>{done ? "Reopen" : "Mark as confirmed"}</button> : null}
+        {w.canEdit ? <AcademyButton className="academy-outline-btn" disabled={saving} onClick={() => edit({ action: "review", lessonId: item.lesson.id, reviewId: item.id, confirmed: !done, resolution: note })}>{done ? "Reopen" : "Mark as confirmed"}</AcademyButton> : null}
         <button type="button" className="academy-link" onClick={onPeek}>Preview lesson</button>
         {w.canEdit ? <Link className="academy-link" href={editHref(w, item.lesson)}>Edit lesson</Link> : null}
       </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { PlayerLessonView, PracticeFeedbackView } from "@/lib/academy/contracts";
 import { AcademyAnswerOption } from "./AcademyAnswerOption";
 import { AcademyFeedback } from "./AcademyFeedback";
@@ -17,12 +17,16 @@ type AcademyLessonPlayerProps = {
   lesson: PlayerLessonView;
   onBack: () => void;
   onExit: () => void;
-  onSubmitAnswer: (answerId: string) => Promise<PracticeFeedbackView>;
-  onComplete: (checkedItemIds?: string[]) => Promise<void>;
+  onSubmitAnswer: (answerId: string) => PracticeFeedbackView | Promise<PracticeFeedbackView>;
+  onComplete: (checkedItemIds?: string[]) => void | Promise<void>;
   exitLabel?: string;
   /** Extra content above the dock, used for assessment and certificate lessons. */
   children?: ReactNode;
   hideContinue?: boolean;
+  /** Header navigation that is still loading. */
+  navigating?: "back" | "exit" | null;
+  /** True while the page after Continue is loading. */
+  leaving?: boolean;
   /** Authoring preview: lets the editor show feedback live. */
   preview?: { feedback: PracticeFeedbackView | null; onFeedback: (feedback: PracticeFeedbackView | null) => void };
 };
@@ -37,12 +41,25 @@ export function AcademyLessonPlayer({
   exitLabel,
   children,
   hideContinue,
+  navigating,
+  leaving,
 }: AcademyLessonPlayerProps) {
   const [selected, setSelected] = useState<string | null>(null);
   const [ownFeedback, setOwnFeedback] = useState<PracticeFeedbackView | null>(null);
   const feedback = preview ? preview.feedback : ownFeedback;
   const setFeedback = preview ? preview.onFeedback : setOwnFeedback;
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const lock = useRef(false);
+  const root = useRef<HTMLDivElement>(null);
+  const authoring = Boolean(preview);
+  useEffect(() => {
+    const element = root.current;
+    if (!element || authoring) return;
+    const screen = element.closest(".academy-device-screen");
+    if (screen) screen.scrollTop = 0;
+    else window.scrollTo({ top: 0 });
+  }, [lesson.id, authoring]);
   const [checkedItems, setCheckedItems] = useState<Record<string, boolean>>({});
   const [step, setStep] = useState(0);
   const questionRef = useRef<HTMLDivElement>(null);
@@ -59,14 +76,27 @@ export function AcademyLessonPlayer({
   const checklistComplete = requiredChecks.every((id) => checkedItems[id]);
   const canContinue = (!needsAnswer || Boolean(feedback?.correct)) && checklistComplete;
 
-  async function checkAnswer() {
-    if (!selected) return;
-    setBusy(true);
+  // Synchronous previews finish at once; only pending work shows the spinner.
+  async function run<T>(action: () => T | Promise<T>, done?: (value: T) => void) {
+    if (lock.current) return;
+    setFailed(false);
     try {
-      setFeedback(await onSubmitAnswer(selected));
+      const result = action();
+      if (!(result instanceof Promise)) return done?.(result);
+      lock.current = true;
+      setBusy(true);
+      const value = await result;
+      done?.(value);
+    } catch {
+      setFailed(true);
     } finally {
+      lock.current = false;
       setBusy(false);
     }
+  }
+
+  function checkAnswer() {
+    if (selected) void run(() => onSubmitAnswer(selected), setFeedback);
   }
 
   function retryAnswer() {
@@ -74,7 +104,7 @@ export function AcademyLessonPlayer({
     setSelected(null);
   }
 
-  async function continueLesson() {
+  function continueLesson() {
     if (!canContinue) return;
     if (index < series.length - 1) {
       setStep(index + 1);
@@ -82,18 +112,13 @@ export function AcademyLessonPlayer({
       questionRef.current?.scrollIntoView?.({ block: "start" });
       return;
     }
-    setBusy(true);
-    try {
-      await onComplete(Object.keys(checkedItems).filter((id) => checkedItems[id]));
-    } finally {
-      setBusy(false);
-    }
+    void run(() => onComplete(Object.keys(checkedItems).filter((id) => checkedItems[id])));
   }
 
   return (
-    <div className="academy-c academy-c-phone">
+    <div ref={root} className="academy-c academy-c-phone academy-fade-in">
       <div className="academy-c-shell">
-        <AcademyHeader variant="lesson" onBack={onBack} onExit={onExit} exitLabel={exitLabel ?? (preview ? "Exit" : undefined)} />
+        <AcademyHeader variant="lesson" onBack={onBack} onExit={onExit} pending={navigating} exitLabel={exitLabel ?? (preview ? "Exit" : undefined)} />
         <AcademySegmentedProgress current={lesson.number} total={lesson.totalLessons} />
         <p className="kicker">
           {lesson.moduleTitle} · {lesson.minutes} min
@@ -206,8 +231,9 @@ export function AcademyLessonPlayer({
         ) : null}
         {feedback ? <AcademyFeedback feedback={feedback} /> : null}
         {hideContinue ? null : <div className="academy-c-dock">
+          {failed ? <p className="academy-c-error" role="alert">That did not work. Please try again.</p> : null}
           {question && !feedback ? (
-            <AcademyPrimaryButton disabled={!selected || busy} onClick={checkAnswer}>
+            <AcademyPrimaryButton disabled={!selected || Boolean(navigating)} loading={busy} onClick={checkAnswer}>
               Check answer
             </AcademyPrimaryButton>
           ) : feedback && !feedback.correct ? (
@@ -215,7 +241,7 @@ export function AcademyLessonPlayer({
               Try again
             </AcademyPrimaryButton>
           ) : (
-            <AcademyPrimaryButton disabled={!canContinue || busy} onClick={continueLesson}>
+            <AcademyPrimaryButton disabled={!canContinue || Boolean(navigating)} loading={busy || Boolean(leaving)} onClick={continueLesson}>
               {index < series.length - 1 ? "Next question" : "Continue"}
             </AcademyPrimaryButton>
           )}

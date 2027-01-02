@@ -1,5 +1,6 @@
 "use client";
 
+import { AcademyButton } from "@/components/academy/AcademySpinner";
 import { useRef, useState } from "react";
 import { Crop, ImagePlus, Images, RefreshCw, Trash2, Upload } from "lucide-react";
 import { MEDIA_UNAVAILABLE_MESSAGE, NO_MEDIA, type LessonMediaChoice } from "@/lib/academy/lesson-draft";
@@ -101,20 +102,14 @@ export function AcademyMediaField({
             event.target.value = "";
             if (file) void upload(file);
           }} />
-          {progress !== null ? (
-            <div className="academy-upload-progress" role="status">
-              <progress max={100} value={progress} /> Uploading… {progress}%
-            </div>
-          ) : (
-            <div className="academy-actions">
-              <button type="button" className="academy-outline-btn" onClick={() => input.current?.click()}>
-                <Upload size={15} /> Upload photo
-              </button>
-              <button type="button" className="academy-outline-btn" onClick={() => setPickerOpen(true)}>
-                <Images size={15} /> Choose from Media Library
-              </button>
-            </div>
-          )}
+          <div className="academy-actions">
+            <AcademyButton className="academy-outline-btn" loading={progress !== null} onClick={() => input.current?.click()}>
+              <Upload size={15} /> Upload photo
+            </AcademyButton>
+            <button type="button" className="academy-outline-btn" disabled={progress !== null} onClick={() => setPickerOpen(true)}>
+              <Images size={15} /> Choose from Media Library
+            </button>
+          </div>
           <small className="academy-hint">{ACADEMY_MEDIA_FORMATS}</small>
         </div>
       )}

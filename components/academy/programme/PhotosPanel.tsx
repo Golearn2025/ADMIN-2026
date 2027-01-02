@@ -1,5 +1,6 @@
 "use client";
 
+import { AcademyButton } from "@/components/academy/AcademySpinner";
 import { useState } from "react";
 import { DEFAULT_OBJECT_POSITION } from "@/lib/academy/media-library/framing";
 import { lessonMedia, NEUTRAL_PHOTO, photoStatus, TEMPORARY_PHOTOS, temporaryAsset, temporaryMediaView, type PhotoStatus } from "@/lib/academy/programme/photos";
@@ -24,6 +25,11 @@ function Row({ lesson, module, w, edit, saving }: PanelProps & { lesson: Workspa
   const [framing, setFraming] = useState<string | null>(null);
   const current = lesson.mediaId ? { mediaId: lesson.mediaId, objectPosition: media?.objectPosition ?? DEFAULT_OBJECT_POSITION } : { asset: meta.temporaryPhoto?.asset ?? NEUTRAL_PHOTO, objectPosition: meta.temporaryPhoto?.objectPosition };
   const save = (body: object) => edit({ action: "photo", lessonId: lesson.id, suggestion, ...body });
+  const [replacing, setReplacing] = useState(false);
+  const replace = (body: object) => {
+    setReplacing(true);
+    void save(body).finally(() => setReplacing(false));
+  };
 
   return (
     <li className="academy-studio-card ap-photo">
@@ -36,17 +42,17 @@ function Row({ lesson, module, w, edit, saving }: PanelProps & { lesson: Workspa
           <>
             <Field id={`s-${lesson.id}`} label="Suggested replacement" multiline maxLength={600} value={suggestion} onChange={setSuggestion} />
             <div className="academy-actions">
-              <button type="button" className="academy-primary-btn academy-primary-btn-compact" disabled={saving} onClick={() => { setError(null); setPicker(true); }}>Replace</button>
+              <AcademyButton className="academy-primary-btn academy-primary-btn-compact" loading={replacing} disabled={saving} onClick={() => { setError(null); setPicker(true); }}>Replace</AcademyButton>
               <Select label={`Temporary image for ${lesson.title}`} value={lesson.mediaId ? "" : meta.temporaryPhoto?.asset ?? ""}
                 options={[...(lesson.mediaId || !meta.temporaryPhoto ? [["", "Use a temporary image…"] as [string, string]] : []), ...TEMPORARY_PHOTOS.map((a): [string, string] => [a.key, `Temporary: ${a.label}`])]}
-                onChange={(asset) => asset && void save({ asset })} />
+                onChange={(asset) => asset && !saving && replace({ asset })} />
               {media?.src ? <button type="button" className="academy-outline-btn" onClick={() => setFraming(framing ? null : media.objectPosition ?? DEFAULT_OBJECT_POSITION)}>Adjust framing</button> : null}
-              {suggestion !== (meta.photoSuggestion ?? "") ? <button type="button" className="academy-outline-btn" disabled={saving} onClick={() => void save(current)}>Save suggestion</button> : null}
+              {suggestion !== (meta.photoSuggestion ?? "") ? <AcademyButton className="academy-outline-btn" disabled={saving} onClick={() => save(current)}>Save suggestion</AcademyButton> : null}
             </div>
             {framing && media?.src ? (
               <>
                 <AcademyFramingControls src={media.src} alt={media.alt} objectPosition={framing} onChange={setFraming} />
-                <button type="button" className="academy-outline-btn w-fit" disabled={saving} onClick={async () => { if (await save({ ...current, objectPosition: framing })) setFraming(null); }}>Save framing</button>
+                <AcademyButton className="academy-outline-btn w-fit" disabled={saving} onClick={async () => { if (await save({ ...current, objectPosition: framing })) setFraming(null); }}>Save framing</AcademyButton>
               </>
             ) : null}
             {error ? <p className="academy-error" role="alert">{error}</p> : null}
@@ -58,7 +64,7 @@ function Row({ lesson, module, w, edit, saving }: PanelProps & { lesson: Workspa
           setPicker(false);
           if (!item.durable) return setError("Choose a photograph stored in the Media Library, or upload one.");
           // Keep the framing already chosen for this lesson.
-          void save({ mediaId: item.id, objectPosition: media?.src ? media.objectPosition ?? item.objectPosition : item.objectPosition });
+          replace({ mediaId: item.id, objectPosition: media?.src ? media.objectPosition ?? item.objectPosition : item.objectPosition });
         }} />
       ) : null}
     </li>

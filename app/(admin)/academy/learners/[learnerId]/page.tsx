@@ -1,5 +1,6 @@
 "use client";
 
+import { AcademyButton } from "@/components/academy/AcademySpinner";
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { apiFetch } from "@/lib/api/apiClient";
@@ -85,12 +86,20 @@ export default function AcademyLearnerDetailPage() {
   async function save() {
     if (!data || data.kind !== "learner") return;
     setSaving(true);
-    const response = await apiFetch(`/api/admin/academy/learners/${data.id}`, {
-      method: "PATCH",
-      body: JSON.stringify({ displayName }),
-    });
-    const body = await response.json();
-    setSaving(false);
+    let response: Response;
+    let body;
+    try {
+      response = await apiFetch(`/api/admin/academy/learners/${data.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ displayName }),
+      });
+      body = await response.json();
+    } catch {
+      setError("Unable to save learner. Please try again.");
+      return;
+    } finally {
+      setSaving(false);
+    }
     if (!response.ok) {
       setError(body.error || "Unable to save learner.");
       return;
@@ -227,9 +236,9 @@ export default function AcademyLearnerDetailPage() {
                   }}
                 />
                 {dirty ? <p className="text-sm text-muted-foreground">Unsaved changes</p> : null}
-                <button type="button" className="academy-gold-btn" onClick={save} disabled={saving || !dirty}>
+                <AcademyButton loading={saving} className="academy-gold-btn" onClick={save} disabled={saving || !dirty}>
                   Save learner
-                </button>
+                </AcademyButton>
               </div>
             ) : null}
             {data.kind === "learner" && !data.linkedDriverId ? (

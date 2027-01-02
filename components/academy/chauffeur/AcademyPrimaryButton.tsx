@@ -1,15 +1,18 @@
 "use client";
 
+import { AcademyButton } from "@/components/academy/AcademySpinner";
+
 type AcademyPrimaryButtonProps = {
   children: string;
   disabled?: boolean;
-  onClick?: () => void;
+  loading?: boolean;
+  onClick?: () => unknown;
 };
 
-export function AcademyPrimaryButton({ children, disabled, onClick }: AcademyPrimaryButtonProps) {
+export function AcademyPrimaryButton({ children, disabled, loading, onClick }: AcademyPrimaryButtonProps) {
   return (
-    <button type="button" className="academy-c-primary" disabled={disabled} onClick={onClick}>
+    <AcademyButton className="academy-c-primary" disabled={disabled} loading={loading} onClick={onClick}>
       {children}
-    </button>
+    </AcademyButton>
   );
 }

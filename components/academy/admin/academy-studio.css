@@ -1247,3 +1247,50 @@ textarea.academy-input { resize: vertical; }
 .academy-temp-photo { display: grid; gap: 10px; }
 .academy-temp-photo .academy-c { max-width: 320px; min-height: 0; background: none; }
 .academy-temp-photo .academy-c-hero { margin: 0; }
+
+/* Loading spinner. The label keeps its space, so the button never changes size. */
+.academy-spinner,
+:is(button, a)[data-loading]::after {
+  box-sizing: border-box;
+  display: inline-block;
+  flex: none;
+  width: 17px;
+  height: 17px;
+  border: 2px solid rgba(150, 114, 50, 0.22);
+  border-top-color: #a07a36;
+  border-radius: 50%;
+  animation: academy-spin 0.7s linear infinite;
+}
+.academy-spinner[data-tone="white"],
+:is(button, a)[data-loading]:is(.academy-primary-btn, .academy-gold-btn, .academy-c-primary, [data-tone="white"])::after {
+  border-color: rgba(255, 255, 255, 0.3);
+  border-top-color: #fff;
+}
+/* Deepen the gold while loading so the white ring stays legible. */
+button[data-loading]:is(.academy-primary-btn, .academy-gold-btn, .academy-c-primary) { background: #967232; }
+:is(button, a)[data-loading] {
+  position: relative;
+  opacity: 1 !important;
+  cursor: progress !important;
+  -webkit-text-fill-color: transparent;
+  text-decoration-color: transparent !important;
+}
+:is(button, a)[data-loading] > * { opacity: 0; }
+:is(button, a)[data-loading]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  margin: auto;
+}
+.academy-upload-status { display: inline-flex; align-items: center; gap: 8px; }
+@keyframes academy-spin { to { transform: rotate(360deg); } }
+
+.academy-fade-in { animation: academy-fade-in 200ms ease-out; }
+@keyframes academy-fade-in { from { opacity: 0; } to { opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .academy-spinner,
+  :is(button, a)[data-loading]::after { animation: academy-breathe 1.6s ease-in-out infinite; }
+  .academy-fade-in { animation: none; }
+}
+@keyframes academy-breathe { 50% { opacity: 0.45; } }

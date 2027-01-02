@@ -488,3 +488,4 @@
 .academy-c-progress-slim { margin: 2px 0 10px; }
 .academy-c-asked { margin-top: 16px; }
 .academy-c button:focus-visible, .academy-c input:focus-visible, .academy-c summary:focus-visible { outline: 2px solid var(--c-gold-deep); outline-offset: 2px; }
+.academy-c-error { margin: 0 0 8px; color: #a63a24; font-size: 14px; font-weight: 600; text-align: center; }

@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { usePendingNavigation } from "@/components/academy/AcademySpinner";
+import { useEffect, useState, useTransition } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { AcademyLessonPlayer } from "@/components/academy/chauffeur";
 import { apiFetch } from "@/lib/api/apiClient";
@@ -9,6 +10,8 @@ import type { PlayerLessonView, PracticeFeedbackView } from "@/lib/academy/contr
 export default function LocalChauffeurLessonPage() {
   const params = useParams<{ courseId: string; lessonId: string }>();
   const router = useRouter();
+  const navigation = usePendingNavigation(router.push);
+  const [leaving, startLeaving] = useTransition();
   const [lesson, setLesson] = useState<PlayerLessonView | null>(null);
 
   useEffect(() => {
@@ -26,9 +29,12 @@ export default function LocalChauffeurLessonPage() {
 
   return (
     <AcademyLessonPlayer
+      key={lesson.id}
       lesson={lesson}
-      onBack={() => router.push(`/academy/learn/${params.courseId}`)}
-      onExit={() => router.push(`/academy/courses/${params.courseId}`)}
+      navigating={navigation.target as "back" | "exit" | null}
+      leaving={leaving}
+      onBack={() => navigation.go(`/academy/learn/${params.courseId}`, "back")}
+      onExit={() => navigation.go(`/academy/courses/${params.courseId}`, "exit")}
       onSubmitAnswer={async (answerId) => {
         const response = await apiFetch(
           `/api/admin/academy/player/${params.courseId}/lessons/${params.lessonId}`,
@@ -50,8 +56,8 @@ export default function LocalChauffeurLessonPage() {
           method: "POST",
           body: JSON.stringify({ action: "complete", checkedItemIds: checkedItemIds ?? [] }),
         });
-        if (!response.ok) return;
-        router.push(`/academy/learn/${params.courseId}`);
+        if (!response.ok) throw new Error("The lesson could not be completed.");
+        startLeaving(() => router.push(`/academy/learn/${params.courseId}`));
       }}
     />
   );

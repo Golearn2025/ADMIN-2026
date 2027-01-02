@@ -1,5 +1,6 @@
 "use client";
 
+import { AcademyButton } from "@/components/academy/AcademySpinner";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { CircleCheck } from "lucide-react";
 import { evaluateLessonAnswer } from "@/lib/academy/assessment";
@@ -75,7 +76,7 @@ export function LearnerPreview({ w, go }: { w: Workspace; go?: string | null }) 
   const certificate = settings ? (
     <div className="vl-stack">
       <CertificateView c={sampleCertificate(settings, now)} />
-      <button type="button" className="vl-secondary" onClick={() => { setPdfError(null); downloadCertificate(w).catch((e: Error) => setPdfError(e.message)); }}>Download sample PDF</button>
+      <AcademyButton className="vl-secondary" onClick={() => { setPdfError(null); return downloadCertificate(w).catch((e: Error) => setPdfError(e.message)); }}>Download sample PDF</AcademyButton>
       {pdfError ? <p role="alert">{pdfError}</p> : null}
     </div>
   ) : null;
@@ -115,7 +116,7 @@ export function LearnerPreview({ w, go }: { w: Workspace; go?: string | null }) 
     body = (
       <AcademyLessonPlayer key={current.id} lesson={hideIntro ? { ...view, statement: null, body: null, objective: undefined, instructions: [] } : view} exitLabel="Exit" hideContinue={special}
         onBack={() => nav("courses")} onExit={() => nav("home")}
-        onSubmitAnswer={async (id) => evaluateLessonAnswer(current.content, id)} onComplete={async () => complete(current)}>
+        onSubmitAnswer={(id) => evaluateLessonAnswer(current.content, id)} onComplete={() => complete(current)}>
         {current === examLesson && config ? (
           <>
             {count < learning.length && !exam.attempt && !exam.result ? <p className="vl-box">Learners unlock this after finishing every lesson. In preview you can start now.</p> : null}
@@ -128,7 +129,7 @@ export function LearnerPreview({ w, go }: { w: Workspace; go?: string | null }) 
   } else if (screen.at === "module") {
     const mod = w.modules.find((m) => m.id === screen.id)!;
     body = (
-      <div className="academy-c academy-c-phone"><div className="academy-c-shell vl-stack vl-center">
+      <div className="academy-c academy-c-phone academy-fade-in"><div className="academy-c-shell vl-stack vl-center">
         <AcademyHeader variant="home" />
         <CircleCheck size={56} strokeWidth={1.4} color="#967232" aria-hidden />
         <p className="kicker">Module complete</p>
@@ -185,11 +186,11 @@ export function LearnerPreview({ w, go }: { w: Workspace; go?: string | null }) 
           <button type="button" className="academy-outline-btn" disabled={!lessons.length} onClick={() => open(lessons[0].id)}>Start</button>
           <button type="button" className="academy-outline-btn" onClick={() => setDone(learning.map((l) => l.id))}>Complete all lessons</button>
           {config ? <>
-            <button type="button" className="academy-outline-btn" disabled={exam.busy || !session} onClick={() => void simulate("pass")}>Simulate pass</button>
-            <button type="button" className="academy-outline-btn" disabled={exam.busy || !session} onClick={() => void simulate("fail")}>Simulate fail</button>
+            <AcademyButton className="academy-outline-btn" disabled={exam.busy || !session} onClick={() => simulate("pass")}>Simulate pass</AcademyButton>
+            <AcademyButton className="academy-outline-btn" disabled={exam.busy || !session} onClick={() => simulate("fail")}>Simulate fail</AcademyButton>
           </> : null}
           {certLesson ? <button type="button" className="academy-outline-btn" onClick={() => { setPeekCert(true); setScreen({ at: "lesson", id: certLesson.id }); }}>Sample certificate</button> : null}
-          <button type="button" className="academy-ghost-btn" onClick={() => void reset()}>Reset</button>
+          <AcademyButton className="academy-ghost-btn" onClick={() => reset()}>Reset</AcademyButton>
         </div>
       </div>
       <p className="academy-hint ap-center">Preview only. Progress stays in this browser tab and no learner records are created.</p>

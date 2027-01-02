@@ -1,5 +1,6 @@
 "use client";
 
+import { AcademyButton, AcademySpinner } from "@/components/academy/AcademySpinner";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type { ImportIssue, ImportOutcome, ImportPlan, PlanLesson, PlanStatus } from "@/lib/academy/programme/import";
@@ -31,6 +32,7 @@ export function ImportPanel({ courseId, autoOpen }: { courseId: string; autoOpen
   const [result, setResult] = useState<Result | null>(null);
   const [exportModule, setExportModule] = useState("");
   const lock = useRef(false);
+  const [opening, setOpening] = useState("");
   const url = api(courseId, "/import");
 
   async function guard(run: () => Promise<void>) {
@@ -42,6 +44,7 @@ export function ImportPanel({ courseId, autoOpen }: { courseId: string; autoOpen
   }
 
   const open = (next: Source, targetModuleId = "") => guard(async () => {
+    setOpening("packageId" in next ? next.packageId : "");
     const data = await request<Preview>(url, { ...next, targetModuleId });
     setSource(next);
     setTarget(targetModuleId);
@@ -61,7 +64,7 @@ export function ImportPanel({ courseId, autoOpen }: { courseId: string; autoOpen
   }, [url, autoOpen]);
 
   function readJson(raw: string) {
-    try { void open({ content: JSON.parse(raw) }); } catch { setError("This is not valid JSON. Check the file and try again."); }
+    try { return open({ content: JSON.parse(raw) }); } catch { setError("This is not valid JSON. Check the file and try again."); }
   }
 
   const plan = preview?.plan;
@@ -93,7 +96,7 @@ export function ImportPanel({ courseId, autoOpen }: { courseId: string; autoOpen
       {error ? (
         <div className="academy-actions" role="alert">
           <p className="academy-error">{error}</p>
-          {source && preview ? <button type="button" className="academy-link" onClick={() => void open(source, target)}>Review again</button> : null}
+          {source && preview ? <AcademyButton className="academy-link" onClick={() => open(source, target)}>Review again</AcademyButton> : null}
         </div>
       ) : null}
 
@@ -112,7 +115,7 @@ export function ImportPanel({ courseId, autoOpen }: { courseId: string; autoOpen
             <Link className="academy-primary-btn" href={page(courseId, "review", "source=course")}>Review course</Link>
             <Link className="academy-outline-btn" href={page(courseId, "learn", "source=course")}>Preview as chauffeur</Link>
             <Link className="academy-outline-btn" href={`/academy/courses/${courseId}`}>Open Studio</Link>
-            {result.error && source ? <button type="button" className="academy-outline-btn" onClick={() => void open(source, target)}>Resume import</button> : null}
+            {result.error && source ? <AcademyButton className="academy-outline-btn" onClick={() => open(source, target)}>Resume import</AcademyButton> : null}
           </div>
           <details>
             <summary>Details for each lesson</summary>
@@ -130,7 +133,7 @@ export function ImportPanel({ courseId, autoOpen }: { courseId: string; autoOpen
                 <strong>{p.name}</strong>
                 <p className="academy-hint">{p.matches ? "Prepared for this course. You can review everything before importing." : `Prepared for course ${p.courseCode}.`}</p>
                 <div className="academy-actions">
-                  <button type="button" className="academy-primary-btn" disabled={busy} onClick={() => void open({ packageId: p.id })}>Open package</button>
+                  <AcademyButton className="academy-primary-btn" loading={busy && opening === p.id} disabled={busy} onClick={() => open({ packageId: p.id })}>Open package</AcademyButton>
                   {p.matches ? <Link className="academy-outline-btn" href={page(courseId, "learn", "source=package")}>Preview whole course</Link> : null}
                 </div>
               </div>
@@ -138,7 +141,7 @@ export function ImportPanel({ courseId, autoOpen }: { courseId: string; autoOpen
           </Card>
           <Card title="Import a JSON file">
             <p className="academy-hint">One lesson, several lessons, a module or a whole course. Export a course to see the format.</p>
-            <input type="file" accept=".json,application/json" aria-label="JSON file" onChange={async (e) => {
+            <input type="file" disabled={busy} accept=".json,application/json" aria-label="JSON file" onChange={async (e) => {
               const file = e.target.files?.[0];
               e.target.value = "";
               if (!file) return;
@@ -146,7 +149,7 @@ export function ImportPanel({ courseId, autoOpen }: { courseId: string; autoOpen
               readJson(await file.text());
             }} />
             <textarea className="academy-input" rows={4} aria-label="Paste JSON" placeholder="Or paste JSON here" value={text} onChange={(e) => setText(e.target.value)} />
-            <button type="button" className="academy-outline-btn w-fit" disabled={!text.trim() || busy} onClick={() => readJson(text)}>Check JSON</button>
+            <AcademyButton className="academy-outline-btn w-fit" loading={busy && opening === ""} disabled={!text.trim() || busy} onClick={() => readJson(text)}>Check JSON</AcademyButton>
           </Card>
           <Card title="Export content">
             <p className="academy-hint">Download editable content as JSON. The file includes exam answers, so keep it private.</p>
@@ -185,6 +188,7 @@ export function ImportPanel({ courseId, autoOpen }: { courseId: string; autoOpen
               <button type="button" className="academy-outline-btn" onClick={() => setSelected(new Set(rows.filter((l) => l.status === "new").map((l) => l.contentId)))}>Add missing only</button>
               {rows.some((l) => l.status === "changed") ? <button type="button" className="academy-outline-btn" onClick={() => toggle(rows.filter((l) => l.status === "changed").map((l) => l.contentId), true)}>Also update unedited lessons</button> : null}
               <button type="button" className="academy-ghost-btn" onClick={() => setSelected(new Set())}>Clear selection</button>
+              {busy ? <AcademySpinner /> : null}
               {plan.modules.length === 1 && "content" in source ? (
                 <Select label="Target module" value={target} onChange={(v) => void open(source, v)} options={[["", "Match module automatically"], ...ctx.modules.map((m): [string, string] => [m.id, `Import into ${m.title}`])]} />
               ) : null}
@@ -241,7 +245,7 @@ export function ImportPanel({ courseId, autoOpen }: { courseId: string; autoOpen
                 </p>
                 <div className="academy-actions">
                   <button type="button" className="academy-outline-btn" disabled={busy} onClick={() => setConfirming(false)}>Cancel</button>
-                  <button type="button" className="academy-primary-btn" disabled={busy} onClick={() => void confirm()}>{busy ? "Importing…" : "Confirm import"}</button>
+                  <AcademyButton className="academy-primary-btn" disabled={busy} onClick={() => confirm()}>Confirm import</AcademyButton>
                 </div>
               </>
             ) : (

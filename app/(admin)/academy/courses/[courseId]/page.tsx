@@ -1,5 +1,7 @@
 "use client";
 
+import { AcademyButton } from "@/components/academy/AcademySpinner";
+import { AcademyLink } from "@/components/academy/AcademyLink";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
@@ -177,11 +179,18 @@ function CourseStudioInner() {
   async function addModule() {
     if (!moduleTitle.trim()) return;
     setError(null);
-    const response = await apiFetch(`/api/admin/academy/courses/${courseId}/modules`, {
-      method: "POST",
-      body: JSON.stringify({ title: moduleTitle.trim(), summary: "" }),
-    });
-    const body = await response.json();
+    let response: Response;
+    let body;
+    try {
+      response = await apiFetch(`/api/admin/academy/courses/${courseId}/modules`, {
+        method: "POST",
+        body: JSON.stringify({ title: moduleTitle.trim(), summary: "" }),
+      });
+      body = await response.json();
+    } catch {
+      setError("The module could not be added. Please try again.");
+      return;
+    }
     if (!response.ok) {
       setError(body.errors?.[0]?.message || body.error || "The module could not be added.");
       return;
@@ -213,16 +222,16 @@ function CourseStudioInner() {
             <Images size={16} /> Media Library
           </a>
           {data?.canEdit ? (
-            <Link href={`/academy/courses/${courseId}/programme/import`} className="academy-ghost-btn" onClick={(event) => anyDirty && !confirmDiscard() && event.preventDefault()}>
+            <AcademyLink href={`/academy/courses/${courseId}/programme/import`} className="academy-ghost-btn" onClick={(event) => anyDirty && !confirmDiscard() && event.preventDefault()}>
               <Upload size={16} /> Import Content
-            </Link>
+            </AcademyLink>
           ) : null}
-          <Link href={`/academy/courses/${courseId}/programme/review`} className="academy-ghost-btn" onClick={(event) => anyDirty && !confirmDiscard() && event.preventDefault()}>
+          <AcademyLink href={`/academy/courses/${courseId}/programme/review`} className="academy-ghost-btn" onClick={(event) => anyDirty && !confirmDiscard() && event.preventDefault()}>
             <ClipboardCheck size={16} /> Course review
-          </Link>
-          <Link href={`/academy/courses/${courseId}/programme/learn`} className="academy-ghost-btn" onClick={(event) => anyDirty && !confirmDiscard() && event.preventDefault()}>
+          </AcademyLink>
+          <AcademyLink href={`/academy/courses/${courseId}/programme/learn`} className="academy-ghost-btn" onClick={(event) => anyDirty && !confirmDiscard() && event.preventDefault()}>
             <Eye size={16} /> Preview as chauffeur
-          </Link>
+          </AcademyLink>
         </div>
       </div>
       {error ? <p className="academy-error px-5 py-2" role="alert">{error}</p> : null}
@@ -247,9 +256,9 @@ function CourseStudioInner() {
               {settingsDirty ? "Cancel" : "Close"}
             </button>
             {data.canEdit ? (
-              <button type="button" className={editing ? "academy-outline-btn" : "academy-primary-btn"} disabled={saving || !settingsDirty} onClick={() => void saveSettings()}>
-                {saving ? "Saving…" : "Save course settings"}
-              </button>
+              <AcademyButton loading={saving} className={editing ? "academy-outline-btn" : "academy-primary-btn"} disabled={saving || !settingsDirty} onClick={() => saveSettings()}>
+                Save course settings
+              </AcademyButton>
             ) : null}
           </div>
         </section>
@@ -305,9 +314,9 @@ function CourseStudioInner() {
           </div>
           {!data?.canEdit ? null : addingModule ? (
             <div className="academy-items mt-3">
-              <input className="academy-input" aria-label="New module title" value={moduleTitle} onChange={(event) => setModuleTitle(event.target.value)} placeholder="New module title" onKeyDown={(event) => event.key === "Enter" && void addModule()} />
+              <input className="academy-input" aria-label="New module title" value={moduleTitle} onChange={(event) => setModuleTitle(event.target.value)} placeholder="New module title" onKeyDown={(event) => event.key === "Enter" && addModule()} />
               <div className="academy-actions">
-                <button type="button" className="academy-outline-btn" disabled={!moduleTitle.trim()} onClick={() => void addModule()}>Add module</button>
+                <AcademyButton className="academy-outline-btn" disabled={!moduleTitle.trim()} onClick={() => addModule()}>Add module</AcademyButton>
                 <button type="button" className="academy-ghost-btn" onClick={() => setAddingModule(false)}>Cancel</button>
               </div>
             </div>

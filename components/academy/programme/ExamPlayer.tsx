@@ -1,5 +1,6 @@
 "use client";
 
+import { AcademyButton } from "@/components/academy/AcademySpinner";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CircleCheck, CircleX, Flag } from "lucide-react";
 import { requiredCorrect, type AttemptResult, type AttemptView } from "@/lib/academy/programme/exam";
@@ -121,8 +122,8 @@ function Running({ exam, attempt }: { exam: ExamState; attempt: AttemptView }) {
               <strong>Submit your assessment?</strong>
               <p>{open ? `${open} unanswered questions will be marked incorrect. ` : ""}You cannot change your answers afterwards.</p>
               <div className="vl-pair">
-                <button type="button" className="vl-secondary" onClick={() => setMode("review")}>Keep working</button>
-                <AcademyPrimaryButton disabled={exam.busy} onClick={submit}>Yes, submit</AcademyPrimaryButton>
+                <button type="button" className="vl-secondary" disabled={exam.busy} onClick={() => setMode("review")}>Keep working</button>
+                <AcademyPrimaryButton loading={exam.busy} onClick={submit}>Yes, submit</AcademyPrimaryButton>
               </div>
             </div>
           ) : <AcademyPrimaryButton onClick={() => setMode("confirm")}>Submit assessment</AcademyPrimaryButton>}
@@ -134,11 +135,11 @@ function Running({ exam, attempt }: { exam: ExamState; attempt: AttemptView }) {
 
 export function ExamPlayer({ exam, config, onLesson, onCertificate }: { exam: ExamState; config: AssessmentConfig; onLesson: (contentId: string) => void; onCertificate?: () => void }) {
   const r = exam.result;
-  const start = () => void exam.call("start");
+  const start = () => exam.call("start");
   return (
     <div className="vl-stack">
       <p className="vl-sim">Admin simulation · no official record is created</p>
-      {exam.error ? <div className="vl-box" role="alert"><p>{exam.error}</p><button type="button" className="vl-link" onClick={() => void exam.call("state")}>Reload</button></div> : null}
+      {exam.error ? <div className="vl-box" role="alert"><p>{exam.error}</p><AcademyButton className="vl-link" onClick={() => exam.call("state")}>Reload</AcademyButton></div> : null}
       {exam.attempt ? <Running key={exam.attempt.id} exam={exam} attempt={exam.attempt} /> : r ? (
         <>
           <section className={`academy-c-feedback ${r.passed ? "is-correct" : "is-review"}`} role="status">
@@ -160,7 +161,7 @@ export function ExamPlayer({ exam, config, onLesson, onCertificate }: { exam: Ex
               ))}
             </section>
           ) : null}
-          {r.passed ? <button type="button" className="vl-secondary" disabled={exam.busy} onClick={start}>Run another simulation</button> : <AcademyPrimaryButton disabled={exam.busy} onClick={start}>Try again</AcademyPrimaryButton>}
+          {r.passed ? <AcademyButton className="vl-secondary" disabled={exam.busy} onClick={start}>Run another simulation</AcademyButton> : <AcademyPrimaryButton loading={exam.busy} onClick={start}>Try again</AcademyPrimaryButton>}
         </>
       ) : (
         <>
@@ -171,7 +172,7 @@ export function ExamPlayer({ exam, config, onLesson, onCertificate }: { exam: Ex
             <div><dt>Attempts</dt><dd>{config.maxAttempts}</dd></div>
           </dl>
           {config.requireAllCritical && config.criticalCount ? <p className="vl-box">Some questions cover essential safety and confidentiality. You must answer all of them correctly.</p> : null}
-          <AcademyPrimaryButton disabled={exam.busy} onClick={start}>Start assessment</AcademyPrimaryButton>
+          <AcademyPrimaryButton loading={exam.busy} onClick={start}>Start assessment</AcademyPrimaryButton>
         </>
       )}
       {!exam.attempt && exam.history.length ? (

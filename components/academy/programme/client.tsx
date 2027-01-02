@@ -98,7 +98,7 @@ export function LessonPeek({ w, lesson, onClose }: { w: Workspace; lesson: Works
       <div className="academy-device-single">
         <AcademyDevicePreview device="phone" active>
           <AcademyLessonPlayer key={lesson.id} lesson={toPreviewLesson(w, lesson)} exitLabel="Close" onBack={onClose} onExit={onClose}
-            onSubmitAnswer={async (id) => evaluateLessonAnswer(lesson.content, id)} onComplete={async () => onClose()} />
+            onSubmitAnswer={(id) => evaluateLessonAnswer(lesson.content, id)} onComplete={() => onClose()} />
         </AcademyDevicePreview>
       </div>
     </aside>

@@ -1,5 +1,6 @@
 "use client";
 
+import { usePendingNavigation } from "@/components/academy/AcademySpinner";
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { AcademyCoursePlayer } from "@/components/academy/chauffeur";
@@ -9,6 +10,7 @@ import type { PlayerCourseView } from "@/lib/academy/contracts";
 export default function LocalChauffeurCoursePage() {
   const params = useParams<{ courseId: string }>();
   const router = useRouter();
+  const navigation = usePendingNavigation(router.push);
   const [course, setCourse] = useState<PlayerCourseView | null>(null);
 
   useEffect(() => {
@@ -27,7 +29,7 @@ export default function LocalChauffeurCoursePage() {
   return (
     <AcademyCoursePlayer
       course={course}
-      onOpenLesson={(lessonId) => router.push(`/academy/learn/${params.courseId}/lessons/${lessonId}`)}
+      pending={navigation.target} onOpenLesson={(lessonId, source) => navigation.go(`/academy/learn/${params.courseId}/lessons/${lessonId}`, source)}
     />
   );
 }

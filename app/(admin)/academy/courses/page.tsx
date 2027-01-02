@@ -1,5 +1,6 @@
 "use client";
 
+import { AcademyButton } from "@/components/academy/AcademySpinner";
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -63,12 +64,20 @@ export default function AcademyCoursesPage() {
     }
     setCreating(true);
     setError(null);
-    const response = await apiFetch("/api/admin/academy/courses", {
-      method: "POST",
-      body: JSON.stringify({ title: draftTitle.trim(), moduleTitle: "Module 1" }),
-    });
-    const body = await response.json();
-    setCreating(false);
+    let response: Response;
+    let body;
+    try {
+      response = await apiFetch("/api/admin/academy/courses", {
+        method: "POST",
+        body: JSON.stringify({ title: draftTitle.trim(), moduleTitle: "Module 1" }),
+      });
+      body = await response.json();
+    } catch {
+      setError("Unable to create course. Please try again.");
+      return;
+    } finally {
+      setCreating(false);
+    }
     if (!response.ok) {
       setError(body.error || "Unable to create course.");
       return;
@@ -93,9 +102,9 @@ export default function AcademyCoursesPage() {
             placeholder="New course title"
             aria-label="New course title"
           />
-          <button type="button" className="academy-gold-btn" onClick={createCourse} disabled={creating}>
+          <AcademyButton loading={creating} className="academy-gold-btn" onClick={createCourse} disabled={creating}>
             Create draft
-          </button>
+          </AcademyButton>
         </div>
       ) : null}
       <div className="academy-catalogue-toolbar">

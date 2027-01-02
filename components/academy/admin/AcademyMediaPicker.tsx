@@ -1,5 +1,6 @@
 "use client";
 
+import { AcademyButton } from "@/components/academy/AcademySpinner";
 import { useEffect, useRef, useState } from "react";
 import { Check, Search, Upload, X } from "lucide-react";
 import type { AcademyMediaListItem } from "@/lib/academy/media-library/types";
@@ -95,9 +96,9 @@ export function AcademyMediaPicker({
               event.target.value = "";
               if (file) void upload(file);
             }} />
-            <button type="button" className="academy-outline-btn" disabled={progress !== null} onClick={() => input.current?.click()}>
-              <Upload size={16} /> {progress !== null ? `Uploading ${progress}%` : "Upload photo"}
-            </button>
+            <AcademyButton loading={progress !== null} className="academy-outline-btn" disabled={progress !== null} onClick={() => input.current?.click()}>
+              <Upload size={16} /> Upload photo
+            </AcademyButton>
             <button type="button" className="academy-icon-btn" onClick={onClose} aria-label="Close Media Library">
               <X size={16} />
             </button>
@@ -110,7 +111,7 @@ export function AcademyMediaPicker({
           {error ? (
             <div className="academy-actions">
               <p className="academy-error" role="alert">{error}</p>
-              <button type="button" className="academy-outline-btn" onClick={() => void reload()}>Try again</button>
+              <AcademyButton className="academy-outline-btn" onClick={() => reload()}>Try again</AcademyButton>
             </div>
           ) : loading && items.length === 0 ? (
             <p className="academy-hint">Loading photographs…</p>

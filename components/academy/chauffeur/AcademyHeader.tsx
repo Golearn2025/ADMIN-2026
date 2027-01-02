@@ -1,5 +1,6 @@
 "use client";
 
+import { AcademyButton } from "@/components/academy/AcademySpinner";
 import { ChevronLeft } from "lucide-react";
 import { AcademyBrand } from "@/components/academy/admin/AcademyBrand";
 
@@ -8,9 +9,10 @@ type AcademyHeaderProps = {
   onBack?: () => void;
   onExit?: () => void;
   exitLabel?: string;
+  pending?: "back" | "exit" | null;
 };
 
-export function AcademyHeader({ variant, onBack, onExit, exitLabel }: AcademyHeaderProps) {
+export function AcademyHeader({ variant, onBack, onExit, exitLabel, pending }: AcademyHeaderProps) {
   if (variant === "home") {
     return (
       <header className="academy-c-header academy-c-header-home">
@@ -21,13 +23,13 @@ export function AcademyHeader({ variant, onBack, onExit, exitLabel }: AcademyHea
 
   return (
     <header className="academy-c-header academy-c-header-lesson">
-      <button type="button" className="academy-c-icon-btn" onClick={onBack} aria-label="Back">
+      <AcademyButton className="academy-c-icon-btn" loading={pending === "back"} disabled={Boolean(pending)} onClick={onBack} aria-label="Back">
         <ChevronLeft size={24} strokeWidth={1.7} />
-      </button>
+      </AcademyButton>
       <AcademyBrand stacked />
-      <button type="button" className="academy-c-exit" onClick={onExit}>
+      <AcademyButton className="academy-c-exit" loading={pending === "exit"} disabled={Boolean(pending)} onClick={onExit}>
         {exitLabel ?? "Save & exit"}
-      </button>
+      </AcademyButton>
     </header>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { AcademyButton, AcademySpinner } from "@/components/academy/AcademySpinner";
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { Archive, Crop, ImagePlus, LayoutGrid, List, RefreshCw, Upload, X } from "lucide-react";
@@ -32,6 +33,7 @@ function MediaDetails({ item, categories, onClose, onChanged }: { item: AcademyM
   const categoryValue = (row: AcademyMediaListItem) => row.categoryId ?? categories.find((c) => c.name === row.category)?.id ?? row.category;
   const dirty = editable && (["alt", "caption", "category", "categoryId", "objectPosition"] as const).some((key) => form[key] !== saved[key]);
 
+  const [replacing, setReplacing] = useState(false);
   async function run(action: () => Promise<AcademyMediaListItem>, ok: string) {
     setBusy(true);
     setStatus({});
@@ -119,23 +121,23 @@ function MediaDetails({ item, categories, onClose, onChanged }: { item: AcademyM
       {status.ok ? <p className="academy-hint" role="status">{status.ok}</p> : null}
       {editable ? (
         <div className="academy-actions">
-          <button type="button" className="academy-primary-btn" disabled={busy || !dirty || !form.alt.trim()} onClick={() => void run(() => patchMedia(saved.id, saved.locked ? { categoryId: form.categoryId } : { alt: form.alt, caption: form.caption, ...(stored ? { categoryId: form.categoryId } : { category: form.category }), focalPoint: focalFromObjectPosition(form.objectPosition) }), "Changes saved.")}>
+          <AcademyButton className="academy-primary-btn" disabled={busy || !dirty || !form.alt.trim()} onClick={() => run(() => patchMedia(saved.id, saved.locked ? { categoryId: form.categoryId } : { alt: form.alt, caption: form.caption, ...(stored ? { categoryId: form.categoryId } : { category: form.category }), focalPoint: focalFromObjectPosition(form.objectPosition) }), "Changes saved.")}>
             Save changes
-          </button>
+          </AcademyButton>
           <input ref={input} hidden type="file" accept={ACADEMY_MEDIA_ACCEPT} onChange={(event) => {
             const file = event.target.files?.[0];
             event.target.value = "";
-            if (file) void run(() => uploadMediaFile(`/api/admin/academy/media/${saved.id}/replace`, file), stored ? "Replacement uploaded. Existing lessons keep the previous photograph." : "Photograph replaced.").then(() => setFraming(false));
+            if (file) { setReplacing(true); void run(() => uploadMediaFile(`/api/admin/academy/media/${saved.id}/replace`, file), stored ? "Replacement uploaded. Existing lessons keep the previous photograph." : "Photograph replaced.").then(() => { setReplacing(false); setFraming(false); }); }
           }} />
-          <button type="button" className="academy-outline-btn" disabled={busy || dirty} onClick={() => input.current?.click()}>
+          <AcademyButton loading={replacing} className="academy-outline-btn" disabled={busy || dirty} onClick={() => input.current?.click()}>
             <RefreshCw size={15} /> Replace
-          </button>
-          <button type="button" className="academy-ghost-btn" disabled={busy || dirty} onClick={() => {
+          </AcademyButton>
+          <AcademyButton className="academy-ghost-btn" disabled={busy || dirty} onClick={() => {
             const archive = saved.status !== "archived";
-            void run(() => patchMedia(saved.id, { status: archive ? "archived" : "ready" }), archive ? "Photograph archived." : "Photograph restored.");
+            run(() => patchMedia(saved.id, { status: archive ? "archived" : "ready" }), archive ? "Photograph archived." : "Photograph restored.");
           }}>
             <Archive size={15} /> {saved.status === "archived" ? "Restore" : "Archive"}
-          </button>
+          </AcademyButton>
           {stored ? <a className="academy-link" href={saved.originalUrl}>Download original</a> : null}
           {stored ? <p className="academy-hint">Replacing or archiving keeps this photograph in the lessons that already use it.</p> : null}
           {dirty ? <p className="academy-hint">Save your changes before replacing or archiving.</p> : null}
@@ -181,6 +183,7 @@ export default function AcademyMediaLibraryPage() {
   }
 
   const failed = uploads.filter((row) => row.error);
+  const uploading = uploads.some((row) => !row.done && !row.error);
 
   return (
     <div className="academy-page">
@@ -208,19 +211,20 @@ export default function AcademyMediaLibraryPage() {
           <small className="academy-hint">{ACADEMY_MEDIA_FORMATS}. Added to {target?.name ?? categories.find((c) => c.isDefault)?.name ?? "General"}.</small>
         </span>
         <input ref={input} hidden multiple type="file" accept={ACADEMY_MEDIA_ACCEPT} onChange={(event) => { upload(Array.from(event.target.files ?? [])); event.target.value = ""; }} />
-        <button type="button" className="academy-primary-btn" onClick={() => input.current?.click()}>
+        <AcademyButton loading={uploading} className="academy-primary-btn" onClick={() => input.current?.click()}>
           <Upload size={16} /> Upload photos
-        </button>
+        </AcademyButton>
       </div>
       {uploads.length ? (
         <div className="academy-studio-card academy-items p-4" role="status">
           {uploads.map((row) => (
-            <p key={row.id} className={row.error ? "academy-error" : "text-sm"}>
+            <p key={row.id} className={row.error ? "academy-error" : "academy-upload-status text-sm"}>
+              {row.done || row.error ? null : <AcademySpinner />}
               {row.file.name}: {row.error ?? (row.done ? "Uploaded" : `Uploading… ${row.progress}%`)}
             </p>
           ))}
           <div className="academy-actions">
-            {failed.length ? <button type="button" className="academy-outline-btn" onClick={() => void send(failed)}>Retry failed uploads</button> : null}
+            {failed.length ? <AcademyButton className="academy-outline-btn" onClick={() => send(failed)}>Retry failed uploads</AcademyButton> : null}
             {uploads.every((row) => row.done || row.error) ? <button type="button" className="academy-ghost-btn" onClick={() => setUploads([])}>Dismiss</button> : null}
           </div>
         </div>
@@ -238,7 +242,7 @@ export default function AcademyMediaLibraryPage() {
       {error ? (
         <div className="academy-actions">
           <p className="academy-error" role="alert">{error}</p>
-          <button type="button" className="academy-outline-btn" onClick={() => void reload()}>Retry</button>
+          <AcademyButton className="academy-outline-btn" onClick={() => reload()}>Retry</AcademyButton>
         </div>
       ) : loading && !items.length ? (
         <p className="academy-hint">Loading photographs…</p>

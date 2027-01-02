@@ -1,5 +1,6 @@
 "use client";
 
+import { AcademyButton } from "@/components/academy/AcademySpinner";
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -85,7 +86,7 @@ export function ProgrammeWorkspace({ courseId, section, source, go, pkg }: { cou
           </div>
         )
       ) : null}
-      {error ? <div className="academy-actions ap-toast" role="alert"><p className="academy-error">{error}</p><button type="button" className="academy-link" onClick={load}>Reload</button></div> : null}
+      {error ? <div className="academy-actions ap-toast" role="alert"><p className="academy-error">{error}</p><AcademyButton className="academy-link" onClick={load}>Reload</AcademyButton></div> : null}
       {saved ? <p className="ap-saved ap-toast" role="status">Saved</p> : null}
       {!entry ? <Link className="academy-link" href={page(courseId, "review")}>Open course review</Link>
         : section === "import" ? <ImportPanel courseId={courseId} autoOpen={pkg} />

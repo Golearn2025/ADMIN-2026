@@ -1,5 +1,6 @@
 "use client";
 
+import { AcademyButton } from "@/components/academy/AcademySpinner";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { apiFetch } from "@/lib/api/apiClient";
 import type { CourseBuilderView, LessonBuilderView } from "@/lib/academy/contracts";
@@ -419,9 +420,9 @@ export function LessonEditorForm({
             </button>
           ) : null}
           {canEdit && !locked ? (
-            <button type="button" className="academy-primary-btn" disabled={saving} onClick={() => void save()}>
-              {saving ? "Saving…" : "Save Lesson"}
-            </button>
+            <AcademyButton loading={saving} className="academy-primary-btn" disabled={saving} onClick={() => save()}>
+              Save Lesson
+            </AcademyButton>
           ) : null}
         </div>
       </div>

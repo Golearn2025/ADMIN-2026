@@ -13,7 +13,9 @@ import { AcademyProgress } from "./AcademyProgress";
 
 type AcademyCoursePlayerProps = {
   course: PlayerCourseView;
-  onOpenLesson: (lessonId: string) => void;
+  onOpenLesson: (lessonId: string, source: string) => void;
+  /** The control whose navigation is pending. */
+  pending?: string | null;
 };
 
 function coverOrFallback(course: PlayerCourseView) {
@@ -21,7 +23,7 @@ function coverOrFallback(course: PlayerCourseView) {
   return { kind: "presentation" as const };
 }
 
-export function AcademyCoursePlayer({ course, onOpenLesson }: AcademyCoursePlayerProps) {
+export function AcademyCoursePlayer({ course, onOpenLesson, pending }: AcademyCoursePlayerProps) {
   const [tab, setTab] = useState<AcademyLearnerTab>("home");
   const lessons = useMemo(() => course.modules.flatMap((module) => module.lessons), [course.modules]);
   const nextLesson = lessons.find((lesson) => lesson.status !== "completed") ?? lessons[0] ?? null;
@@ -57,7 +59,7 @@ export function AcademyCoursePlayer({ course, onOpenLesson }: AcademyCoursePlaye
             <AcademyProgress percent={course.progress.percent} label={course.progress.label} />
             <p className="academy-c-progress-label">{course.progress.percent}% complete</p>
             {nextLesson ? (
-              <AcademyPrimaryButton onClick={() => onOpenLesson(nextLesson.id)}>Continue learning</AcademyPrimaryButton>
+              <AcademyPrimaryButton loading={pending === "next"} disabled={Boolean(pending)} onClick={() => onOpenLesson(nextLesson.id, "next")}>Continue learning</AcademyPrimaryButton>
             ) : (
               <p className="support">This course has no lessons yet.</p>
             )}
@@ -68,7 +70,7 @@ export function AcademyCoursePlayer({ course, onOpenLesson }: AcademyCoursePlaye
                   title={nextLesson.title}
                   minutes={nextLesson.minutes}
                   status={nextLesson.status}
-                  onClick={() => onOpenLesson(nextLesson.id)}
+                  loading={pending === "up-next"} disabled={Boolean(pending)} onClick={() => onOpenLesson(nextLesson.id, "up-next")}
                 />
               ) : (
                 <p className="support">Lessons will appear here.</p>
@@ -85,7 +87,7 @@ export function AcademyCoursePlayer({ course, onOpenLesson }: AcademyCoursePlaye
                         title={lesson.title}
                         minutes={lesson.minutes}
                         status={lesson.status}
-                        onClick={() => onOpenLesson(lesson.id)}
+                        loading={pending === lesson.id} disabled={Boolean(pending)} onClick={() => onOpenLesson(lesson.id, lesson.id)}
                       />
                     ))}
                   </section>
