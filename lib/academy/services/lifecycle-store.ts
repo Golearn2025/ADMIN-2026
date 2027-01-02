@@ -12,7 +12,7 @@ import { enrolCourses, indexLearning, isLearningLesson, people } from "../learni
 import { checkQuestions } from "../programme/bank";
 import { getAcademyRepository } from "../repository";
 import { buildDraftChanges } from "../repository/draft-changes";
-import { hostedLifecycleCommand, hostedLifecycleReady } from "../repository/supabase-commands";
+import { hostedLifecycleCommand, hostedLifecycleReady, readHostedLearnerSnapshot } from "../repository/supabase-commands";
 import { academyCommandContext, academyUsesDatabase, getAcademyCommandRepository } from "../runtime";
 import { AcademyServiceError, appendAudit, lessonsForVersion } from "./helpers";
 
@@ -26,6 +26,8 @@ export type EnrolResult = { person_id: string; enrolment_id: string; outcome: "e
 export type LifecycleStore = {
   scoped: boolean;
   read(): Promise<AcademyStoreSnapshot>;
+  /** Rows needed by one learner. */
+  readFor(personId: string): Promise<AcademyStoreSnapshot>;
   unavailable(): Promise<string | null>;
   publish(s: AcademyStoreSnapshot, courseId: string, versionId: string): Promise<unknown>;
   newDraft(courseId: string, sourceId: string): Promise<unknown>;
@@ -52,6 +54,7 @@ export function lifecycleStore(organizationId: string, actor: string | null): Li
   return {
     scoped: true,
     read: () => repo.readSnapshot(ctx),
+    readFor: (personId) => (hosted ? readHostedLearnerSnapshot(organizationId, personId) : repo.readSnapshot(ctx)),
     unavailable,
     publish: (s, courseId, versionId) => admin("academy_publish_version", {
       p_course_id: courseId, p_version_id: versionId,
@@ -87,6 +90,7 @@ function fixtureStore(actor: string): LifecycleStore {
   return {
     scoped: false,
     read: async () => structuredClone(repo.read()),
+    readFor: async () => structuredClone(repo.read()),
     unavailable: async () => null,
     publish: (seen, courseId, versionId) => tx((s, log, now) => {
       const c = courseOf(s, courseId);

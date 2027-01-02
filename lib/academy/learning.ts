@@ -77,7 +77,12 @@ export function indexLearning(s: AcademyStoreSnapshot) {
     const k = personOf(e);
     enrolments.set(k, [...(enrolments.get(k) ?? []), e]);
   }
-  return { s, versions, byModule, progress, enrolments, personOf };
+  const audit = new Map<string, typeof s.audit>();
+  for (const a of s.audit) {
+    const list = audit.get(a.objectId);
+    if (list) list.push(a); else audit.set(a.objectId, [a]);
+  }
+  return { s, versions, byModule, progress, enrolments, personOf, audit };
 }
 type Index = ReturnType<typeof indexLearning>;
 
@@ -159,7 +164,7 @@ export function enrolmentDetail(ix: Index, e: EnrolmentRecord, now = Date.now())
     return [{ id: m.id, title: m.title.replace(/^\d+\s/, ""), completed: progress.completed === progress.total, progress,
       lessons: lessons.map((l) => ({ id: l.id, title: l.title, status: byLesson.get(l.id)?.status ?? "not_started" as LessonProgressStatus, completedAt: byLesson.get(l.id)?.completedAt ?? null })) }];
   });
-  const history = ix.s.audit.filter((a) => a.objectId === e.id).sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)).map((a) => {
+  const history = [...(ix.audit.get(e.id) ?? [])].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)).map((a) => {
     const mod = modules.find((m) => m.id === a.metadata?.moduleId);
     return { id: a.id, label: `${activityLabel(a.action, a.metadata ?? {})}${mod ? `: ${mod.title}` : ""}`, createdAt: a.createdAt };
   });

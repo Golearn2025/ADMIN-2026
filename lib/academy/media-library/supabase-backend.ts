@@ -4,6 +4,7 @@ import { isAcademyHostedRepositoryEnabled } from "../gate";
 import { assertAcademyVlNewHost } from "../hosted-db";
 import { isUuid } from "../identity";
 import { nowIso } from "../ids";
+import { EXACT, readAll, readAllIn } from "../repository/read-all";
 import type { AcademyMediaCategoryRecord } from "./categories";
 import { createHostedMediaLibrary, DuplicateError, MEDIA_BUCKET, type HostedMediaLibrary, type MediaBackend, type MediaRow, type UploadRow } from "./hosted";
 import { bucketProblems, findBucket, mediaSchemaReady } from "./provision";
@@ -24,21 +25,15 @@ export function createSupabaseMediaBackend(client: SupabaseClient): MediaBackend
   const files = () => client.storage.from(MEDIA_BUCKET);
   const table = (name: string) => client.from(name);
 
-  async function all<T>(name: string, org: string, order: string, ids?: { column: string; values: string[] }) {
-    const rows: T[] = [];
-    for (let from = 0; ; from += 500) {
-      let query = table(name).select("*").eq("organization_id", org);
-      if (ids) query = query.in(ids.column, ids.values);
-      const page = check(await query.order(order).range(from, from + 499)) as T[];
-      rows.push(...page);
-      if (page.length < 500) return rows;
-    }
+  function all<T>(name: string, org: string, order: string, ids?: { column: string; values: string[] }) {
+    const from = () => table(name).select("*", EXACT).eq("organization_id", org);
+    return ids ? readAllIn<T>(ids.values, (c) => from().in(ids.column, c), order) : readAll<T>(from, order);
   }
 
   return {
     async listCategories(org) {
-      const rows = check(await table("academy_media_categories").select("*").eq("organization_id", org).order("sort_order").order("name"));
-      return (rows as CategoryRow[]).map(toCategory);
+      const rows = await all<CategoryRow & { sort_order: number }>("academy_media_categories", org, "id");
+      return rows.sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name)).map(toCategory);
     },
     async seedCategories(org) {
       check(await client.rpc("academy_seed_media_categories", { p_organization_id: org }));

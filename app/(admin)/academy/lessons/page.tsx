@@ -23,12 +23,12 @@ export default function AcademyLessonsPage() {
   const [search, setSearch] = useState("");
   const debounced = useDeferredValue(search);
   const [error, setError] = useState<string | null>(null);
+  const [shown, setShown] = useState(50);
 
   useEffect(() => {
     setLoading(true);
     const params = new URLSearchParams({
-      page: "1",
-      pageSize: "50",
+      all: "1",
       ...(debounced.trim() ? { q: debounced.trim() } : {}),
     });
     apiFetch(`/api/admin/academy/lessons?${params}`)
@@ -36,6 +36,7 @@ export default function AcademyLessonsPage() {
         const body = await response.json();
         if (!response.ok) throw new Error(body.error || "Unable to load lessons.");
         setRows(body.lessons ?? []);
+        setShown(50);
         setTotal(body.total ?? (body.lessons ?? []).length);
       })
       .catch((err: Error) => setError(err.message))
@@ -93,7 +94,7 @@ export default function AcademyLessonsPage() {
         </div>
       ) : null}
       <div className="academy-list">
-        {rows.map((row) => (
+        {rows.slice(0, shown).map((row) => (
           <button key={row.id} type="button" className="academy-studio-card academy-list-row" onClick={() => router.push(`/academy/lessons/${row.id}`)}>
             <div>
               <p className="font-semibold">{row.title}</p>
@@ -105,6 +106,11 @@ export default function AcademyLessonsPage() {
           </button>
         ))}
       </div>
+      {rows.length > shown ? (
+        <button type="button" className="academy-ghost-btn w-fit" onClick={() => setShown(shown + 50)}>
+          Show more ({shown} of {rows.length})
+        </button>
+      ) : null}
     </div>
   );
 }

@@ -12,6 +12,7 @@ export async function GET(request: NextRequest) {
         q: params.get("q") ?? undefined,
         page: Number(params.get("page") ?? "1"),
         pageSize: Number(params.get("pageSize") ?? "20"),
+        all: params.get("all") === "1",
       })
     );
   } catch (error) {

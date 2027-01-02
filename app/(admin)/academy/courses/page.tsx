@@ -32,8 +32,7 @@ export default function AcademyCoursesPage() {
     setLoading(true);
     setError(null);
     const params = new URLSearchParams({
-      page: "1",
-      pageSize: "20",
+      all: "1",
       ...(debounced.trim() ? { q: debounced.trim() } : {}),
       ...(status ? { status } : {}),
     });

@@ -8,7 +8,7 @@ import { LESSON_TEMPLATES } from "../templates";
 import { normaliseLessonContent, validateLessonWrite } from "../validation/lesson";
 import { AcademyServiceError, appendAudit, toLessonSummary } from "./helpers";
 
-export function listLessons(query?: { q?: string; page?: number; pageSize?: number }) {
+export function listLessons(query?: { q?: string; page?: number; pageSize?: number; all?: boolean }) {
   const snapshot = getAcademyRepository().read();
   const q = query?.q?.trim().toLowerCase() ?? "";
   const draftVersionIds = new Set(
@@ -27,8 +27,8 @@ export function listLessons(query?: { q?: string; page?: number; pageSize?: numb
     };
   });
   if (q) rows = rows.filter((row) => row.title.toLowerCase().includes(q) || row.courseTitle.toLowerCase().includes(q));
-  const pageSize = Math.min(50, Math.max(1, query?.pageSize ?? 20));
-  const page = Math.max(1, query?.page ?? 1);
+  const pageSize = query?.all ? Math.max(1, rows.length) : Math.min(50, Math.max(1, query?.pageSize ?? 20));
+  const page = query?.all ? 1 : Math.max(1, query?.page ?? 1);
   const total = rows.length;
   const start = (page - 1) * pageSize;
   return { lessons: rows.slice(start, start + pageSize), total, page, pageSize };

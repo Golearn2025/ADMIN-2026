@@ -112,7 +112,6 @@ drop function public.academy_text_filled(text, integer);
 drop function public.academy_int_between(jsonb, integer, integer);
 drop function public.academy_json_list(jsonb);
 drop function public.academy_lifecycle_schema_version();
-drop function public.academy_lifecycle_schema_version();
 
 drop index public.academy_versions_one_draft_uidx;
 drop index public.academy_versions_one_published_uidx;

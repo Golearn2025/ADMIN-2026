@@ -1,6 +1,7 @@
 /** Browser harness for learning-ui.test.ts. Requests reach the real services over an in-memory store. */
 import type { ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import Lessons from "../../../app/(admin)/academy/lessons/page";
 import Overview from "../../../app/(admin)/academy/page";
 import { AcademyLearnerProfile, AcademyLearners } from "../../../components/academy/admin/AcademyLearners";
 import { AcademyStudioChromeProvider } from "../../../components/academy/admin/AcademyStudioChrome";
@@ -75,6 +76,11 @@ const cases: Array<[string, () => Promise<void>]> = [
     await show("photos", { go: new URLSearchParams(href.split("?")[1]).get("go")! });
     await see("Show all photographs"); ok($$(".ap-photo").length === 1, "one photo");
     fits();
+  }],
+  ["every lesson can be listed", async () => {
+    await mount(<Lessons />);
+    await click("Show more (50 of 94)");
+    ok($$(".academy-list-row").length === 94, "all lessons");
   }],
   ["publish with confirmation", async () => {
     await call("/approve");

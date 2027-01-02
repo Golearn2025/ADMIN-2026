@@ -13,6 +13,7 @@ import { checkQuestions } from "./programme/bank";
 import { lessonsForVersion } from "./services/helpers";
 import { changeEnrolments, getLearnerProfile, getLearning, getMyCourse, listMyCourses, openMyLesson, recordMyProgress } from "./services/learning";
 import { changeLifecycle, getWorkspace } from "./services/programme";
+import { listLessons } from "./services/lessons";
 import { learningFixture } from "./testing/learning-fixture";
 
 const chrome = [process.env.CHROME_PATH, "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/usr/bin/google-chrome", "/usr/bin/chromium"].find((p) => p && existsSync(p));
@@ -69,6 +70,7 @@ it(`publishing and learning on ${viewport}`, { skip: chrome ? false : "Chrome is
       await finish("driver-cara-moss", lessons.slice(0, 30));
       return { course: enrolmentOf("driver-ada-cole"), lesson: mod[mod.length - 1].id };
     }
+    if (path === "/api/admin/academy/lessons") return listLessons({ all: q.get("all") === "1" });
     if (path.endsWith("/overview")) return academyOverview(ctx);
     if (path.endsWith("/enrolments")) return body ? changeEnrolments(ctx, body) : q.get("person") ? getLearnerProfile(ctx, q.get("person")!) : getLearning(ctx);
     if (path.endsWith("/lifecycle")) return changeLifecycle(ctx, courseId, body);
@@ -127,7 +129,7 @@ it(`publishing and learning on ${viewport}`, { skip: chrome ? false : "Chrome is
     await cdp("Page.navigate", { url: `http://127.0.0.1:${port}/` });
     const results: Array<{ name: string; error?: string }> = JSON.parse(await done);
     for (const result of results) await t.test(result.name, () => assert.equal(result.error, undefined));
-    assert.equal(results.length, 6);
+    assert.equal(results.length, 7);
     assert.equal(repo.read().versions.length, 2);
   } finally {
     clearTimeout(timer);

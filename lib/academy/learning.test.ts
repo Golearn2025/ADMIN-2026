@@ -3,14 +3,17 @@ import { readFileSync } from "node:fs";
 import { beforeEach, describe, it } from "node:test";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { academyOverview } from "./facade";
-import { filterLearners, isLearningLesson, learningCounts } from "./learning";
+import { filterLearners, indexLearning, isLearningLesson, learnerProfile, learnerRows, learningCounts } from "./learning";
 import { checkQuestions } from "./programme/bank";
 import { reviewWorkspace } from "./programme/workspace";
-import { hostedLifecycleCommand, hostedLifecycleReady } from "./repository/supabase-commands";
+import { createSupabaseAcademyCommandRepository, hostedLifecycleCommand, hostedLifecycleReady, readHostedLearnerSnapshot } from "./repository/supabase-commands";
 import { lessonsForVersion } from "./services/helpers";
 import { assertMyMedia, changeEnrolments, getLearnerProfile, getLearning, getMyCourse, listMyCourses, openMyLesson, recordMyProgress, type EnrolOutcome, type LearnerCompletion } from "./services/learning";
 import { updateLesson } from "./services/lessons";
 import { editWorkspace } from "./services/programme";
+import { createSupabaseMediaBackend } from "./media-library/supabase-backend";
+import { readAll } from "./repository/read-all";
+import { listLessons } from "./services/lessons";
 import { learningFixture } from "./testing/learning-fixture";
 
 const status = (n: number) => (e: any) => e.status === n;
@@ -169,5 +172,63 @@ describe("Academy step 2 (simulated store)", () => {
       const def = sql.slice(sql.search(new RegExp(`function public\\.${fn}\\(`, "i"))).split(")")[0];
       for (const [arg] of args.matchAll(/p_\w+/g)) assert.ok(def.includes(arg), `${fn} ${arg}`);
     }
+  });
+});
+
+describe("Academy reads above 1000 rows (simulated API)", () => {
+  const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+  const org = id(1), ver = id(2), course = id(3), mod = id(4), lesson = id(5);
+  const many = (n: number, row: (i: number) => object) => Array.from({ length: n }, (_, i) => ({ id: id(100 + i), organization_id: org, ...row(i) }));
+  /** Mimics PostgREST with a row cap. */
+  const api = (tables: Record<string, any[]>, cap: number) => ({
+    from(t: string) {
+      let rows = [...(tables[t] ?? [])];
+      const q: any = {
+        select: () => q,
+        eq: (c: string, v: any) => ((rows = rows.filter((r) => r[c] === v)), q),
+        is: (c: string, v: any) => ((rows = rows.filter((r) => (r[c] ?? null) === v)), q),
+        in: (c: string, v: any[]) => ((rows = rows.filter((r) => v.includes(r[c]))), q),
+        gt: (c: string, v: any) => ((rows = rows.filter((r) => r[c] > v)), q),
+        or: (f: string) => ((rows = rows.filter((r) => f.split(",").some((x) => { const [c, , v] = x.split("."); return r[c] === v; }))), q),
+        order: (c: string) => ((rows = rows.sort((a, b) => (a[c] < b[c] ? -1 : 1))), q),
+        limit: async (n: number) => ({ data: rows.slice(0, Math.min(n, cap)), error: null, count: rows.length }),
+      };
+      return q;
+    },
+  }) as unknown as SupabaseClient;
+  const now = "2027-01-01T00:00:00Z";
+  const tables = {
+    academy_courses: [{ id: course, organization_id: org, status: "published", current_published_version_id: ver }],
+    academy_course_versions: [{ id: ver, organization_id: org, course_id: course, status: "published", published_at: now, title: "T" }],
+    academy_modules: [{ id: mod, organization_id: org, course_version_id: ver, title: "M" }],
+    academy_lessons: [{ id: lesson, organization_id: org, course_version_id: ver, module_id: mod, template: "text", content: {} }],
+    drivers: many(2500, (i) => ({ first_name: `D${i}`, status: "approved", auth_user_id: id(i) })),
+    academy_enrolments: many(2500, (i) => ({ course_id: course, course_version_id: ver, driver_id: id(100 + i), status: "active", created_at: now })),
+    academy_lesson_progress: many(2500, (i) => ({ enrolment_id: id(100 + i), lesson_id: lesson, status: "completed", updated_at: now })),
+    academy_audit: many(2500, (i) => ({ object_id: id(100 + i), action: "enrolment.create", created_at: now })),
+    academy_media_categories: many(1200, (i) => ({ name: `C${i}`, sort_order: i })),
+  };
+
+  for (const cap of [1000, 300]) it(`keeps every row with an API cap of ${cap}`, async () => {
+    const s = await createSupabaseAcademyCommandRepository(api(tables, cap)).readSnapshot({ organizationId: org, actorUserId: null });
+    assert.deepEqual([s.drivers!.length, s.enrolments.length, s.progress.length, s.audit.length], [2500, 2500, 2500, 2500]);
+    const ix = indexLearning(s);
+    assert.deepEqual(learningCounts(learnerRows(ix)), { enrolled: 2500, started: 2500, progressing: 0, material: 2500, exam: 0 });
+    assert.equal(learnerProfile(ix, id(2599), null)!.enrolments[0].history.length, 1);
+    const mine = await readHostedLearnerSnapshot(org, id(2599), api(tables, cap));
+    assert.deepEqual([mine.enrolments.length, mine.progress.length, mine.lessons.length, mine.drivers!.length], [1, 1, 1, 0]);
+    assert.equal((await createSupabaseMediaBackend(api(tables, cap)).listCategories(org)).length, 1200);
+  });
+
+  it("fails loudly when completeness is unknown", async () => {
+    const q = (r: object): any => ({ order: () => q(r), gt: () => q(r), limit: async () => ({ error: null, ...r }) });
+    await assert.rejects(readAll(() => q({ data: [{ id: "a" }], count: null })));
+    await assert.rejects(readAll(() => q({ data: [], count: 5 })));
+    await assert.rejects(readAll(() => q({ data: [{ id: "a" }], count: 5 })));
+  });
+
+  it("lists every lesson on request", async () => {
+    await learningFixture();
+    assert.equal(listLessons({ all: true }).lessons.length, 94);
   });
 });

@@ -93,7 +93,7 @@ function EnrolForm({ data, initial, onDone, onClose }: { data: LearningOverview;
           <Select label="Status of person" value={status} onChange={setStatus} options={[["", "All statuses"], ...statuses.map((s): [string, string] => [s, nice(s)])]} />
         </div>
         <div className="academy-actions">
-          <button type="button" className="academy-link" disabled={!free.length} onClick={() => setPicked([...new Set([...picked, ...free.map((r) => r.id)])].slice(0, 200))}>Select all {free.length} shown</button>
+          <button type="button" className="academy-link" disabled={!free.length} onClick={() => setPicked([...new Set([...picked, ...free.map((r) => r.id)])].slice(0, 200))}>{free.length > 200 ? "Select the first 200" : `Select all ${free.length} shown`}</button>
           {picked.length ? <button type="button" className="academy-link" onClick={() => setPicked([])}>Clear selection</button> : null}
         </div>
         <div className="ap-pick">
@@ -113,6 +113,7 @@ function EnrolForm({ data, initial, onDone, onClose }: { data: LearningOverview;
       {asking ? <Ask label="Confirm enrolment" onYes={enrol} onNo={() => setAsking(false)}
         text={`Enrol ${chosen.length === 1 ? chosen[0].displayName : `${chosen.length} learners`} on ${course.title}, version ${course.versionNumber}? They stay on this version.${noLogin ? ` ${noLogin} of them cannot sign in yet.` : ""}`} />
         : <button type="button" className="academy-primary-btn w-fit" disabled={!picked.length || picked.length > 200} onClick={() => setAsking(true)}>{picked.length ? `Enrol ${picked.length} selected` : "Select learners"}</button>}
+      {picked.length > 200 || free.length > 200 ? <p className="academy-hint">Up to 200 learners can be enrolled at once.</p> : null}
       {error ? <p className="academy-error" role="alert">{error}</p> : null}
     </Card>
   );

@@ -74,7 +74,7 @@ async function mine(ctx: LearnerContext) {
   const store = lifecycleStore(ctx.organizationId, null);
   const reason = await store.unavailable();
   if (reason) throw new AcademyServiceError("Academy is not available yet.", 503);
-  const s = await store.read();
+  const s = await store.readFor(ctx.personId);
   const ix = indexLearning(s);
   const own = (ix.enrolments.get(ctx.personId) ?? []).filter((e) => e.status !== "withdrawn" && e.status !== "expired");
   return { store, s, ix, own };
@@ -142,7 +142,8 @@ export async function recordMyProgress(ctx: LearnerContext, enrolmentId: string,
   const { store, e, l } = await ownedLesson(ctx, enrolmentId, lessonId);
   const answerId = action === "answer" ? asTrimmedString(body.answerId) : null;
   if (action === "answer" && !checkQuestions(l.content).some((q) => q.answers.some((a) => a.id === answerId))) throw new AcademyServiceError("Choose one of the listed answers.", 422);
-  const checked = Array.isArray(body.checkedItemIds) ? body.checkedItemIds.filter((x): x is string => typeof x === "string").slice(0, 50) : [];
+  const sent = new Set(Array.isArray(body.checkedItemIds) ? body.checkedItemIds : []);
+  const checked = (l.content.checklist?.items ?? []).map((i) => i.id).filter((id) => sent.has(id));
   const r = await store.progress({ authUserId: ctx.authUserId, personId: ctx.personId, enrolmentId: e.id, lessonId: l.id, action, answerId, checked });
   if (action === "answer") {
     const feedback = evaluateLessonAnswer(l.content, answerId);

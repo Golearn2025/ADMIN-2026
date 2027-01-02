@@ -77,7 +77,7 @@ export async function academyOverview(ctx: AcademyAccessContext) {
 
 export async function academyListCourses(
   ctx: AcademyAccessContext,
-  query?: { q?: string; status?: string; page?: number; pageSize?: number }
+  query?: { q?: string; status?: string; page?: number; pageSize?: number; all?: boolean }
 ) {
   if (academyUsesDatabase()) return dbListCourses(ctx.organizationId, ctx.actorUserId, query);
   return listCourses(query);
@@ -155,7 +155,7 @@ export async function academyRemoveDraftLesson(ctx: AcademyAccessContext, course
 
 export async function academyListLessons(
   ctx: AcademyAccessContext,
-  query?: { q?: string; page?: number; pageSize?: number }
+  query?: { q?: string; page?: number; pageSize?: number; all?: boolean }
 ) {
   if (academyUsesDatabase()) return dbListLessons(ctx.organizationId, ctx.actorUserId, query);
   return listLessons(query);

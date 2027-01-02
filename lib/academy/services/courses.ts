@@ -28,7 +28,7 @@ function requireDraftVersion(version: CourseVersionRecord) {
   }
 }
 
-export function listCourses(query?: { q?: string; status?: string; page?: number; pageSize?: number }) {
+export function listCourses(query?: { q?: string; status?: string; page?: number; pageSize?: number; all?: boolean }) {
   const snapshot = getAcademyRepository().read();
   const q = query?.q?.trim().toLowerCase() ?? "";
   const status = query?.status?.trim() ?? "";
@@ -42,8 +42,8 @@ export function listCourses(query?: { q?: string; status?: string; page?: number
     );
   }
   if (status) rows = rows.filter((row) => row.status === status || row.versionStatus === status);
-  const pageSize = Math.min(50, Math.max(1, query?.pageSize ?? 20));
-  const page = Math.max(1, query?.page ?? 1);
+  const pageSize = query?.all ? Math.max(1, rows.length) : Math.min(50, Math.max(1, query?.pageSize ?? 20));
+  const page = query?.all ? 1 : Math.max(1, query?.page ?? 1);
   const total = rows.length;
   const start = (page - 1) * pageSize;
   return { courses: rows.slice(start, start + pageSize), total, page, pageSize };

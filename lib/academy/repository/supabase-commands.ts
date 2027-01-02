@@ -8,6 +8,7 @@ import type { AcademyStoreSnapshot, LearnerRecord } from "../domain";
 import { assertAcademyVlNewHost } from "../hosted-db";
 import { isUuid } from "../identity";
 import { snapshotFromRows } from "./mapping";
+import { EXACT, readAll, readAllIn } from "./read-all";
 import { focalFromObjectPosition } from "../media-library/framing";
 
 import type { AcademyDbRow } from "./types";
@@ -54,21 +55,29 @@ function getHostedClient(): SupabaseClient {
   return client;
 }
 
-async function selectOrg(
-  client: SupabaseClient,
-  table: string,
-  organizationId: string,
-  columns = "*"
-): Promise<AcademyDbRow[]> {
-  // Paged, because progress rows quickly pass the 1000-row response limit.
-  const rows: AcademyDbRow[] = [];
-  for (let from = 0; ; from += 1000) {
-    const { data, error } = await client.from(table).select(columns).eq("organization_id", organizationId).order("id").range(from, from + 999);
-    throwIfError(error, `Academy read failed for ${table}.`);
-    const page = ((data ?? []) as unknown) as AcademyDbRow[];
-    rows.push(...page);
-    if (page.length < 1000) return rows;
-  }
+async function selectOrg(client: SupabaseClient, table: string, organizationId: string): Promise<AcademyDbRow[]> {
+  return readAll<AcademyDbRow>(() => client.from(table).select("*", EXACT).eq("organization_id", organizationId), "id", `Academy read failed for ${table}.`);
+}
+
+/** Only what one learner's journey needs: their enrolments, progress and enrolled versions. */
+export async function readHostedLearnerSnapshot(organizationId: string, personId: string, client: SupabaseClient = getHostedClient()): Promise<AcademyStoreSnapshot> {
+  if (!isUuid(organizationId) || !isUuid(personId)) throw new AcademyServiceError("Academy access is incomplete.", 401);
+  const from = (table: string) => client.from(table).select("*", EXACT).eq("organization_id", organizationId);
+  const among = (table: string, column: string, ids: string[]) => readAllIn<AcademyDbRow>(ids, (c) => from(table).in(column, c));
+  const ids = (rows: AcademyDbRow[], column: string) => rows.map((r) => r[column]).filter((v): v is string => typeof v === "string");
+  const learners = await readAll<AcademyDbRow>(() => from("academy_learners").or(`id.eq.${personId},linked_driver_id.eq.${personId}`));
+  const [asDriver, asLearner] = await Promise.all([among("academy_enrolments", "driver_id", [personId]), among("academy_enrolments", "learner_id", ids(learners, "id"))]);
+  const enrolments = [...asDriver, ...asLearner];
+  const versionIds = ids(enrolments, "course_version_id");
+  const [courses, versions, modules, lessons, progress] = await Promise.all([
+    among("academy_courses", "id", ids(enrolments, "course_id")),
+    among("academy_course_versions", "id", versionIds),
+    among("academy_modules", "course_version_id", versionIds),
+    among("academy_lessons", "course_version_id", versionIds),
+    among("academy_lesson_progress", "enrolment_id", ids(enrolments, "id")),
+  ]);
+  const media = await among("academy_media", "id", [...ids(versions, "cover_media_id"), ...ids(lessons, "media_id")]);
+  return snapshotFromRows({ media, courses, versions, modules, lessons, learners, drivers: [], enrolments, progress, audit: [] });
 }
 
 async function insertAudit(client: SupabaseClient, ctx: AcademyCommandContext, audit: AcademyAuditWrite) {
@@ -302,8 +311,7 @@ async function persistCatalogRows(
   }
 }
 
-export function createSupabaseAcademyCommandRepository(): AcademyCommandRepository {
-  const client = getHostedClient();
+export function createSupabaseAcademyCommandRepository(client: SupabaseClient = getHostedClient()): AcademyCommandRepository {
 
   const repo: AcademyCommandRepository = {
     async readSnapshot(ctx) {
@@ -319,24 +327,10 @@ export function createSupabaseAcademyCommandRepository(): AcademyCommandReposito
           selectOrg(client, "academy_learners", org),
           selectOrg(client, "academy_enrolments", org),
           selectOrg(client, "academy_lesson_progress", org),
-          client
-            .from("academy_audit")
-            .select("*")
-            .eq("organization_id", org)
-            .order("created_at", { ascending: false })
-            .then(({ data, error }) => {
-              throwIfError(error, "Academy audit read failed.");
-              return ((data ?? []) as unknown) as AcademyDbRow[];
-            }),
-          client
-            .from("drivers")
-            .select("id, organization_id, auth_user_id, status, first_name, last_name, name")
-            .eq("organization_id", org)
-            .is("deleted_at", null)
-            .then(({ data, error }) => {
-              throwIfError(error, "Academy driver identity read failed.");
-              return ((data ?? []) as unknown) as AcademyDbRow[];
-            }),
+          selectOrg(client, "academy_audit", org).then((rows) => rows.sort((x, y) => Date.parse(String(y.created_at)) - Date.parse(String(x.created_at)))),
+          readAll<AcademyDbRow>(() => client.from("drivers")
+            .select("id, organization_id, auth_user_id, status, first_name, last_name, name", EXACT)
+            .eq("organization_id", org).is("deleted_at", null), "id", "Academy driver identity read failed."),
         ]);
 
       if (
