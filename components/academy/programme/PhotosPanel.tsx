@@ -73,18 +73,20 @@ function Row({ lesson, module, w, edit, saving }: PanelProps & { lesson: Workspa
 
 export function PhotosPanel(props: PanelProps) {
   const [filter, setFilter] = useState("");
-  const rows = props.w.modules.flatMap((m) => m.lessons.map((lesson) => ({ lesson, module: m.title, status: photoStatus(lesson) }))).filter((r) => r.status !== "none");
+  const [only, setOnly] = useState(props.go ?? "");
+  const rows = props.w.modules.flatMap((m) => m.lessons.map((lesson) => ({ lesson, module: m.title, status: photoStatus(lesson) }))).filter((r) => r.status !== "none" || r.lesson.id === only);
   const n = (s: PhotoStatus) => rows.filter((r) => r.status === s).length;
   return (
     <div className="ap-stack">
       <Card>
         <div className="academy-row">
           <p className="ap-text">Temporary images come from the built-in Academy set and are never uploaded. Replacing one keeps the lesson and its framing.</p>
-          <Select label="Filter photographs" value={filter} onChange={setFilter} options={[["", `All (${rows.length})`], ["permanent", `Permanent (${n("permanent")})`], ["temporary", `Temporary (${n("temporary")})`], ["missing", `Missing (${n("missing")})`]]} />
+          <Select label="Filter photographs" value={filter} onChange={(v) => { setOnly(""); setFilter(v); }} options={[["", `All (${rows.length})`], ["permanent", `Permanent (${n("permanent")})`], ["temporary", `Temporary (${n("temporary")})`], ["missing", `Missing (${n("missing")})`]]} />
         </div>
+        {only ? <button type="button" className="academy-link w-fit" onClick={() => setOnly("")}>Show all photographs</button> : null}
       </Card>
       <ul className="ap-stack-sm">
-        {rows.filter((r) => !filter || r.status === filter).map((r) => <Row key={`${r.lesson.id}-${r.lesson.mediaId}-${r.lesson.content.meta?.temporaryPhoto?.asset}`} {...props} lesson={r.lesson} module={r.module} />)}
+        {rows.filter((r) => (only ? r.lesson.id === only : !filter || r.status === filter)).map((r) => <Row key={`${r.lesson.id}-${r.lesson.mediaId}-${r.lesson.content.meta?.temporaryPhoto?.asset}`} {...props} lesson={r.lesson} module={r.module} />)}
       </ul>
       {!rows.length ? <p className="academy-hint">No lessons use photographs yet.</p> : null}
     </div>

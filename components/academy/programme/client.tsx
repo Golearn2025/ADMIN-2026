@@ -12,6 +12,14 @@ import { AcademyLessonPlayer } from "@/components/academy/chauffeur/AcademyLesso
 export const api = (courseId: string, path = "") => `/api/admin/academy/courses/${courseId}/programme${path}`;
 export const page = (courseId: string, section: string, query = "") => `/academy/courses/${courseId}/programme/${section}${query ? `?${query}` : ""}`;
 
+/** Set only while viewing a version other than the working one. */
+export function versionQuery(w: Workspace) {
+  const lc = w.lifecycle;
+  return lc && w.source === "course" && lc.versionId !== (lc.draftVersionId ?? lc.publishedVersionId) ? lc.versionId : null;
+}
+export const viewQuery = (w: Workspace) => `source=${w.source}${versionQuery(w) ? `&version=${versionQuery(w)}` : ""}`;
+export const when = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—");
+
 export async function request<T>(url: string, body?: unknown): Promise<T> {
   let response: Response;
   try {
@@ -25,7 +33,7 @@ export async function request<T>(url: string, body?: unknown): Promise<T> {
 }
 
 export async function downloadCertificate(w: Workspace, certificate?: CertificateSettings, learnerName?: string) {
-  const response = await apiFetch(api(w.courseId, "/certificate"), { method: "POST", body: JSON.stringify({ source: w.source, certificate, learnerName }) });
+  const response = await apiFetch(api(w.courseId, "/certificate"), { method: "POST", body: JSON.stringify({ source: w.source, versionId: versionQuery(w), certificate, learnerName }) });
   if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || "The PDF could not be created.");
   const url = URL.createObjectURL(await response.blob());
   const link = document.createElement("a");
@@ -36,7 +44,7 @@ export async function downloadCertificate(w: Workspace, certificate?: Certificat
 }
 
 export type Edit = (body: Record<string, unknown>) => Promise<boolean>;
-export type PanelProps = { w: Workspace; edit: Edit; saving: boolean };
+export type PanelProps = { w: Workspace; edit: Edit; saving: boolean; go?: string | null; onChange?: (w: Workspace) => void };
 
 export function Card({ title, actions, children }: { title?: string; actions?: ReactNode; children: ReactNode }) {
   return (

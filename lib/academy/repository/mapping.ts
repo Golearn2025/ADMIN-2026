@@ -153,6 +153,7 @@ export function snapshotFromRows(rows: {
       displayName: text(row.display_name, "Academy learner"),
       status: text(row.status, "active") as "invited" | "active" | "withdrawn",
       linkedDriverId: nullableText(row.linked_driver_id),
+      ...("auth_user_id" in row ? { hasLogin: Boolean(row.auth_user_id) } : {}),
       createdAt: text(row.created_at),
       updatedAt: text(row.updated_at),
     })),
@@ -165,6 +166,8 @@ export function snapshotFromRows(rows: {
         id: text(row.id),
         organizationId: text(row.organization_id),
         displayName,
+        ...(typeof row.status === "string" ? { status: row.status } : {}),
+        ...("auth_user_id" in row ? { hasLogin: Boolean(row.auth_user_id) } : {}),
       };
     }),
     enrolments: rows.enrolments.map((row): EnrolmentRecord => {
@@ -193,6 +196,7 @@ export function snapshotFromRows(rows: {
         status: text(row.status, "not_started") as LessonProgressRecord["status"],
         selectedAnswerId: nullableText(row.selected_answer_id),
         lastResultCorrect: typeof row.last_result_correct === "boolean" ? row.last_result_correct : null,
+        ...(row.answers && typeof row.answers === "object" ? { answers: row.answers as Record<string, string> } : {}),
         completedAt: nullableText(row.completed_at),
         updatedAt: text(row.updated_at),
       })

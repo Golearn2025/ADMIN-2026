@@ -1,6 +1,13 @@
 import type { AcademyStoreSnapshot } from "../domain";
 
-function activityLabel(action: string, metadata: Record<string, string | number | boolean | null>) {
+const LABELS: Record<string, string> = {
+  "course.publish": "Version published", "course.supersede": "Version superseded", "course.new_draft": "New draft created", "course.archive": "Course archived",
+  "enrolment.create": "Enrolled", "enrolment.recertify": "New cycle started", "enrolment.withdraw": "Enrolment withdrawn", "enrolment.start": "Learning started",
+  "module.complete": "Module completed", "enrolment.material_complete": "All lessons completed", "enrolment.complete": "Course completed",
+};
+
+export function activityLabel(action: string, metadata: Record<string, string | number | boolean | null>) {
+  if (LABELS[action]) return typeof metadata.versionNumber === "number" ? `${LABELS[action]} (v${metadata.versionNumber})` : LABELS[action];
   if (action === "course.create") {
     const code = typeof metadata.code === "string" ? metadata.code : "";
     return code === "VL-CF-001" ? "Foundation draft created" : "Course draft created";

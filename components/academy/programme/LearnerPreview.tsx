@@ -17,7 +17,7 @@ import { AcademyLessonRow } from "@/components/academy/chauffeur/AcademyLessonRo
 import { AcademyPrimaryButton } from "@/components/academy/chauffeur/AcademyPrimaryButton";
 import { AcademyProgress } from "@/components/academy/chauffeur/AcademyProgress";
 import { BadgeGrid, CertificateView } from "./CertificateView";
-import { api, DeviceSwitch, downloadCertificate, request } from "./client";
+import { api, DeviceSwitch, downloadCertificate, request, versionQuery } from "./client";
 import { ExamPlayer, useExam, type ExamReply } from "./ExamPlayer";
 
 type Screen = { at: "home" | "courses" | "awards" } | { at: "lesson"; id: string } | { at: "module"; id: string };
@@ -32,7 +32,8 @@ export function LearnerPreview({ w, go }: { w: Workspace; go?: string | null }) 
   const certLesson = certificateLesson(w);
   const config = examLesson?.content.assessment?.config;
   const settings = certLesson?.content.certificate;
-  const key = `academy-preview:${w.courseId}:${w.source}`;
+  const versionId = versionQuery(w);
+  const key = `academy-preview:${w.courseId}:${w.source}${versionId ? `:${versionId}` : ""}`;
   const [device, setDevice] = useState<AcademyPreviewDevice>("phone");
   const [done, setDone] = useState<string[]>([]);
   const [session, setSession] = useState("");
@@ -57,7 +58,7 @@ export function LearnerPreview({ w, go }: { w: Workspace; go?: string | null }) 
   }, [key, done, session]);
   useEffect(() => { frame.current?.querySelector(".academy-device-screen")?.scrollTo({ top: 0 }); }, [screen]);
 
-  const send = useCallback((body: Record<string, unknown>) => request<ExamReply>(api(w.courseId, "/simulation"), { ...body, session, source: w.source }), [w.courseId, w.source, session]);
+  const send = useCallback((body: Record<string, unknown>) => request<ExamReply>(api(w.courseId, "/simulation"), { ...body, session, source: w.source, versionId }), [w.courseId, w.source, session, versionId]);
   const exam = useExam(send, Boolean(session && config));
   const passed = exam.history.some((h) => h.passed);
 

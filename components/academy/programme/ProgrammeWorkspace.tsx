@@ -10,7 +10,8 @@ import { AcademyPageIntro } from "@/components/academy/admin/AcademyPageIntro";
 import { useAcademyStudioChrome } from "@/components/academy/admin/AcademyStudioChrome";
 import { AssessmentPanel, QuestionsPanel } from "./QuestionsPanel";
 import { CertificatePanel } from "./CertificatePanel";
-import { api, page, request, type Edit, type PanelProps } from "./client";
+import { STATUS_LABEL } from "@/lib/academy/programme/readiness";
+import { api, page, request, viewQuery, type Edit, type PanelProps } from "./client";
 import { ImportPanel } from "./ImportPanel";
 import { LearnerPreview } from "./LearnerPreview";
 import { PhotosPanel } from "./PhotosPanel";
@@ -26,7 +27,7 @@ const SECTIONS: Array<[string, string, ((p: PanelProps) => ReactNode) | null]> =
   ["learn", "Chauffeur preview", null],
 ];
 
-export function ProgrammeWorkspace({ courseId, section, source, go, pkg }: { courseId: string; section: string; source?: string | null; go?: string | null; pkg?: string | null }) {
+export function ProgrammeWorkspace({ courseId, section, source, go, pkg, version }: { courseId: string; section: string; version?: string | null; source?: string | null; go?: string | null; pkg?: string | null }) {
   const { setChrome } = useAcademyStudioChrome();
   const [w, setW] = useState<Workspace | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -37,8 +38,8 @@ export function ProgrammeWorkspace({ courseId, section, source, go, pkg }: { cou
 
   const load = useCallback(() => {
     setError(null);
-    request<Workspace>(api(courseId, source ? `?source=${encodeURIComponent(source)}` : "")).then(setW).catch((e: Error) => setError(e.message));
-  }, [courseId, source]);
+    request<Workspace>(api(courseId, version ? `?version=${encodeURIComponent(version)}` : source ? `?source=${encodeURIComponent(source)}` : "")).then(setW).catch((e: Error) => setError(e.message));
+  }, [courseId, source, version]);
   useEffect(load, [load]);
   useEffect(() => { setChrome({ saved: true, saving, canEdit: Boolean(w?.canEdit) }); }, [saving, w?.canEdit, setChrome]);
 
@@ -62,7 +63,7 @@ export function ProgrammeWorkspace({ courseId, section, source, go, pkg }: { cou
   };
 
   const Panel = entry?.[2];
-  const query = w ? `source=${w.source}` : "";
+  const query = w ? viewQuery(w) : "";
   return (
     <div className="ap-page">
       <Link className="academy-ghost-btn w-fit" href={`/academy/courses/${courseId}`}><ChevronLeft size={16} /> Back to Studio</Link>
@@ -81,7 +82,7 @@ export function ProgrammeWorkspace({ courseId, section, source, go, pkg }: { cou
           </div>
         ) : (
           <div className="academy-notice academy-row">
-            <span>{w.canEdit ? `Saved draft${w.hosted ? " in the live database" : ""}. Changes you save here update the draft and are not published.` : "This course version is published and read-only."}</span>
+            <span>{w.canEdit ? `Saved draft${w.hosted ? " in the live database" : ""}. Changes you save here update the draft and are not published.` : w.lifecycle ? `${STATUS_LABEL[w.lifecycle.courseStatus === "archived" ? "archived" : w.lifecycle.versionStatus]} version ${w.lifecycle.versionNumber} is read-only.` : "This course version is published and read-only."}</span>
             {w.hasPackage ? <Link className="academy-link" href={page(courseId, section, "source=package")}>Show prepared package</Link> : null}
           </div>
         )
@@ -91,7 +92,7 @@ export function ProgrammeWorkspace({ courseId, section, source, go, pkg }: { cou
       {!entry ? <Link className="academy-link" href={page(courseId, "review")}>Open course review</Link>
         : section === "import" ? <ImportPanel courseId={courseId} autoOpen={pkg} />
         : !w ? (error ? null : <p className="academy-hint">Loading…</p>)
-        : Panel ? <Panel key={w.source} w={w} edit={edit} saving={saving} />
+        : Panel ? <Panel key={`${w.source}-${go ?? ""}`} w={w} edit={edit} saving={saving} go={go} onChange={setW} />
         : <LearnerPreview key={`${w.source}-${go ?? ""}`} w={w} go={go} />}
     </div>
   );

@@ -10,6 +10,7 @@ import type {
   CourseVersionRecord,
   LessonRecord,
 } from "../domain";
+import { isProgrammeTemplate } from "../templates";
 import { resolveOptionalMedia } from "../media";
 import { calculateCourseProgress } from "../progress";
 import { playerExtras, toPlayerPractice } from "../assessment";
@@ -95,7 +96,7 @@ export function enrolmentProgress(
   enrolmentId: string,
   versionId: string
 ): CourseProgressView {
-  const lessons = lessonsForVersion(snapshot, versionId);
+  const lessons = lessonsForVersion(snapshot, versionId).filter((lesson) => !isProgrammeTemplate(lesson.template));
   const rows = snapshot.progress.filter((row) => row.enrolmentId === enrolmentId);
   return calculateCourseProgress(lessons, rows);
 }
@@ -108,7 +109,8 @@ export function toPlayerLesson(
   const version = snapshot.versions.find((item) => item.id === lesson.courseVersionId);
   const course = snapshot.courses.find((item) => item.id === version?.courseId);
   const courseModule = snapshot.modules.find((item) => item.id === lesson.moduleId);
-  const ordered = lessonsForVersion(snapshot, lesson.courseVersionId);
+  const all = lessonsForVersion(snapshot, lesson.courseVersionId);
+  const ordered = isProgrammeTemplate(lesson.template) ? all : all.filter((item) => !isProgrammeTemplate(item.template));
   const number = ordered.findIndex((item) => item.id === lesson.id) + 1;
   const content = normaliseLessonContent(lesson.content);
   return {

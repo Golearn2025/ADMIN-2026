@@ -20,6 +20,8 @@ type AcademyLessonPlayerProps = {
   onSubmitAnswer: (answerId: string) => PracticeFeedbackView | Promise<PracticeFeedbackView>;
   onComplete: (checkedItemIds?: string[]) => void | Promise<void>;
   exitLabel?: string;
+  /** Leading questions already answered correctly in an earlier visit. */
+  answered?: number;
   /** Extra content above the dock, used for assessment and certificate lessons. */
   children?: ReactNode;
   hideContinue?: boolean;
@@ -39,6 +41,7 @@ export function AcademyLessonPlayer({
   onComplete,
   preview,
   exitLabel,
+  answered = 0,
   children,
   hideContinue,
   navigating,
@@ -61,11 +64,11 @@ export function AcademyLessonPlayer({
     else window.scrollTo({ top: 0 });
   }, [lesson.id, authoring]);
   const [checkedItems, setCheckedItems] = useState<Record<string, boolean>>({});
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(answered);
   const questionRef = useRef<HTMLDivElement>(null);
   const series = lesson.practice ? [lesson.practice, ...(lesson.questions ?? [])] : [];
   const index = Math.min(step, Math.max(series.length - 1, 0));
-  const question = series[index] ?? null;
+  const question = answered > 0 && answered >= series.length ? null : series[index] ?? null;
   const needsAnswer = Boolean(question);
   const checks = lesson.checklist?.items ?? [];
   const checkedCount = checks.filter((item) => checkedItems[item.id]).length;
@@ -204,7 +207,7 @@ export function AcademyLessonPlayer({
           </section>
         ) : null}
         {children}
-        {series.length > 1 ? (
+        {series.length > 1 && question ? (
           <div ref={questionRef}>
             <AcademyProgress percent={Math.round(((index + (feedback?.correct ? 1 : 0)) / series.length) * 100)} label={`Question ${index + 1} of ${series.length}`} />
             {feedback ? <p className="academy-c-prompt academy-c-asked">{question?.prompt}</p> : null}

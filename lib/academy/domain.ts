@@ -193,6 +193,7 @@ export type LearnerRecord = {
   displayName: string;
   status: LearnerStatus;
   linkedDriverId: AcademyId | null;
+  hasLogin?: boolean;
   createdAt: string;
   updatedAt: string;
 };
@@ -201,6 +202,8 @@ export type DriverIdentityRecord = {
   id: AcademyId;
   organizationId: AcademyId;
   displayName: string;
+  status?: string;
+  hasLogin?: boolean;
 };
 
 export type EnrolmentRecord = {
@@ -225,6 +228,8 @@ export type LessonProgressRecord = {
   status: LessonProgressStatus;
   selectedAnswerId: AcademyId | null;
   lastResultCorrect: boolean | null;
+  /** Correct answers given so far, by question ID. */
+  answers?: Record<string, string>;
   completedAt?: string | null;
   updatedAt: string;
 };

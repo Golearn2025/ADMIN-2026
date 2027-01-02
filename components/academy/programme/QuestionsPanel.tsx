@@ -10,7 +10,7 @@ import { assessmentLesson, type WorkspaceLesson } from "@/lib/academy/programme/
 import { isProgrammeTemplate } from "@/lib/academy/templates";
 import type { FieldError } from "@/lib/academy/validation/shared";
 import { Field, newId } from "@/components/academy/admin/lesson-editors";
-import { Card, Check, NumberField, page, Select, Stat, Tag, type PanelProps } from "./client";
+import { Card, Check, NumberField, page, Select, Stat, Tag, type PanelProps, viewQuery } from "./client";
 
 function QuestionForm({ initial, w, edit, saving, onDone }: PanelProps & { initial: BankQuestion; onDone: () => void }) {
   const [q, setQ] = useState(initial);
@@ -60,8 +60,9 @@ const Missing = () => <p className="academy-notice">This course has no final ass
 export function QuestionsPanel(props: PanelProps) {
   const { w, edit, saving } = props;
   const [mod, setMod] = useState("");
-  const [kind, setKind] = useState("");
-  const [search, setSearch] = useState("");
+  const linked = props.go === "exam" || props.go === "critical" ? props.go : "";
+  const [kind, setKind] = useState(linked);
+  const [search, setSearch] = useState(linked ? "" : props.go ?? "");
   const [editing, setEditing] = useState<BankQuestion | null>(null);
   const a = assessmentLesson(w)?.content.assessment;
   if (!a) return <Missing />;
@@ -163,7 +164,7 @@ export function AssessmentPanel(props: PanelProps) {
         {problems.map((p) => <p key={p} className="academy-notice">{p}</p>)}
         <div className="academy-actions">
           {w.canEdit ? <AcademyButton className="academy-primary-btn" disabled={saving || errors.length > 0} onClick={() => edit({ action: "config", config })}>Save rules</AcademyButton> : null}
-          <Link className="academy-outline-btn" href={page(w.courseId, "learn", `source=${w.source}&go=exam`)}>Try the simulation</Link>
+          <Link className="academy-outline-btn" href={page(w.courseId, "learn", `${viewQuery(w)}&go=exam`)}>Try the simulation</Link>
         </div>
       </Card>
       <div className="ap-stack">

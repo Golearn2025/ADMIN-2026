@@ -10,7 +10,7 @@ import type { FieldError } from "@/lib/academy/validation/shared";
 /** Sample certificates only. Nothing is issued or stored. */
 export const POST = programmeRoute(async (ctx, id, req) => {
   const body = await readBody(req);
-  const workspace = await getWorkspace(ctx, id, typeof body.source === "string" ? body.source : null);
+  const workspace = await getWorkspace(ctx, id, typeof body.source === "string" ? body.source : null, typeof body.versionId === "string" ? body.versionId : null);
   const errors: FieldError[] = [];
   const settings = parseCertificate(body.certificate ?? certificateLesson(workspace)?.content.certificate, errors);
   if (errors.length) throw new AcademyServiceError(errors[0].message, 400, errors);

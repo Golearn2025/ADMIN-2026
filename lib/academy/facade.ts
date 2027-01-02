@@ -56,7 +56,11 @@ import { getLessonBuilder, listLessons, updateLesson } from "./services/lessons"
 import { getAcademyOverview } from "./services/overview";
 import { completePreviewLesson, evaluatePreviewAnswer, getPreviewCourse, getPreviewLesson } from "./services/preview";
 import { AcademyServiceError } from "./services/helpers";
-import { isAcademyLocalDatabaseEnabled, isAcademyLocalSimulationEnabled } from "./gate";
+import { isAcademyHostedRepositoryEnabled, isAcademyLocalDatabaseEnabled, isAcademyLocalSimulationEnabled } from "./gate";
+import { indexLearning, learnerRows, learningCounts } from "./learning";
+import { changeEnrolments, type EnrolOutcome } from "./services/learning";
+import { lifecycleStore } from "./services/lifecycle-store";
+import { draftBlockers } from "./services/programme";
 
 export type AcademyAccessContext = {
   organizationId: string;
@@ -64,8 +68,11 @@ export type AcademyAccessContext = {
 };
 
 export async function academyOverview(ctx: AcademyAccessContext) {
-  if (academyUsesDatabase()) return dbGetAcademyOverview(ctx.organizationId, ctx.actorUserId);
-  return getAcademyOverview();
+  const [overview, snapshot] = await Promise.all([
+    academyUsesDatabase() ? dbGetAcademyOverview(ctx.organizationId, ctx.actorUserId) : getAcademyOverview(),
+    lifecycleStore(ctx.organizationId, ctx.actorUserId).read(),
+  ]);
+  return { ...overview, learning: learningCounts(learnerRows(indexLearning(snapshot))), publication: draftBlockers(snapshot) };
 }
 
 export async function academyListCourses(
@@ -199,7 +206,16 @@ export async function academyConvertLearner(ctx: AcademyAccessContext, learnerId
   return convertLearnerToDriver(learnerId, driverId, ctx.actorUserId);
 }
 
+/** The original single-enrolment request, routed through the same command. */
+async function single(ctx: AcademyAccessContext, input: { courseId?: unknown; driverId?: unknown; learnerId?: unknown }, action: "enrol" | "recertify") {
+  if (Boolean(input.driverId) === Boolean(input.learnerId)) throw new AcademyServiceError("Enrolment must use either a driver or a learner identity.", 400);
+  const out = (await changeEnrolments(ctx, { action, confirmed: true, courseId: input.courseId, personIds: [input.driverId || input.learnerId] })) as EnrolOutcome;
+  if (!out.enrolled) throw new AcademyServiceError("This person already has an enrolment for this course.", 409);
+  return { id: out.results[0].enrolmentId };
+}
+
 export async function academyEnrol(ctx: AcademyAccessContext, input: { courseId?: unknown; driverId?: unknown; learnerId?: unknown }) {
+  if (isAcademyHostedRepositoryEnabled()) return single(ctx, input, "enrol");
   if (academyUsesDatabase()) return dbEnrolIdentity(ctx.organizationId, ctx.actorUserId, input);
   return enrolIdentity(input, ctx.actorUserId);
 }
@@ -208,6 +224,7 @@ export async function academyRecertify(
   ctx: AcademyAccessContext,
   input: { courseId?: unknown; driverId?: unknown; learnerId?: unknown }
 ) {
+  if (isAcademyHostedRepositoryEnabled()) return single(ctx, input, "recertify");
   if (academyUsesDatabase()) return dbStartRecertification(ctx.organizationId, ctx.actorUserId, input);
   return startRecertification(input, ctx.actorUserId);
 }

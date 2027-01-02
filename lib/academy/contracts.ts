@@ -201,6 +201,8 @@ export type OverviewView = {
   courses: CourseListItem[];
   deferred: Array<{ id: string; title: string; reason: string }>;
   recentActivity: Array<{ id: string; label: string; createdAt: string }>;
+  learning?: { enrolled: number; started: number; progressing: number; material: number; exam: number };
+  publication?: Array<{ courseId: string; title: string; versionNumber: number; blockers: Array<{ label: string; href: string }> }>;
 };
 
 export type CourseWriteInput = {

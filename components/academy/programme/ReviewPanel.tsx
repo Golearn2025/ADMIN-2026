@@ -1,11 +1,13 @@
 "use client";
 
 import { AcademyButton } from "@/components/academy/AcademySpinner";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { reviewAnchor } from "@/lib/academy/programme/readiness";
 import Link from "next/link";
 import { formatMinutes, reviewWorkspace, type Workspace, type WorkspaceLesson } from "@/lib/academy/programme/workspace";
 import { TEMPLATE_GALLERY_TITLES } from "@/components/academy/admin/TemplateCardPreview";
-import { api, Card, LessonPeek, page, Select, Stat, Tag, type PanelProps } from "./client";
+import { api, Card, LessonPeek, page, Select, Stat, Tag, versionQuery, viewQuery, type PanelProps } from "./client";
+import { focusTarget, PublicationPanel } from "./PublicationPanel";
 
 const KIND = { policy: "Policy", operational: "Operations", legal: "Legal" };
 
@@ -19,7 +21,7 @@ function ReviewRow({ item, w, edit, saving, onPeek }: PanelProps & { item: Retur
   const [note, setNote] = useState(item.resolution ?? "");
   const done = item.status === "confirmed";
   return (
-    <li className="ap-review">
+    <li className="ap-review" id={reviewAnchor(item.lesson.id, item.id)}>
       <div className="academy-actions"><Tag tone={done ? "good" : item.kind === "legal" ? "bad" : "warn"}>{done ? "Confirmed" : KIND[item.kind]}</Tag><strong>{item.lesson.title}</strong><span className="academy-hint">{item.module}</span></div>
       <p className="ap-text">{item.note}</p>
       {w.canEdit ? <input className="academy-input" aria-label={`Decision for ${item.lesson.title}`} placeholder="Decision or source checked (optional)" value={note} onChange={(e) => setNote(e.target.value)} /> : item.resolution ? <p className="academy-hint">{item.resolution}</p> : null}
@@ -38,7 +40,9 @@ export function ReviewPanel(props: PanelProps) {
   const [filter, setFilter] = useState("open");
   const [peek, setPeek] = useState<string | null>(null);
   const peeked = w.modules.flatMap((m) => m.lessons).find((l) => l.id === peek);
-  const go = (s: string) => page(w.courseId, s, `source=${w.source}`);
+  const [target, setTarget] = useState<{ id: string } | null>(props.go?.startsWith("review-") ? { id: props.go } : null);
+  useEffect(() => { if (target) focusTarget(target.id); }, [target]);
+  const go = (s: string) => page(w.courseId, s, viewQuery(w));
   const shown = r.reviews.filter((x) => (filter === "done" ? x.status === "confirmed" : x.status === "open" && (filter === "open" || (filter === "legal") === (x.kind === "legal"))));
   const list = (items: string[], ok: string) => (items.length ? <ul className="ap-bullets">{items.map((x) => <li key={x}>{x}</li>)}</ul> : <p className="ap-text">{ok}</p>);
 
@@ -56,8 +60,8 @@ export function ReviewPanel(props: PanelProps) {
         <Stat label="Unconfirmed policies" value={r.policy} tone={r.policy ? "warn" : "good"} />
         <Stat label="Legal points to verify" value={r.legal} tone={r.legal ? "warn" : "good"} />
       </div>
+      <PublicationPanel w={w} r={r.publication} go={props.go} onChange={props.onChange} onReview={(id) => { setFilter("open"); setTarget({ id }); }} />
       <div className="ap-grid">
-        <Card title="Publication blockers">{list(r.blockers, "Nothing is blocking publication.")}</Card>
         <Card title="Assessment readiness" actions={<Tag tone={r.assessmentProblems.length ? "warn" : "good"}>{r.assessmentProblems.length ? "Not ready" : "Ready"}</Tag>}>
           <p className="ap-text">{r.questions.approved} of {r.questions.total} questions approved. {r.questions.exam} reserved for the exam, {r.questions.critical} of them critical.</p>
           {list(r.assessmentProblems, "Enough approved questions for official exams.")}
@@ -92,7 +96,7 @@ export function ReviewPanel(props: PanelProps) {
                       <span className="academy-actions">
                         <button type="button" className="academy-link" aria-label={`Preview ${l.title}`} onClick={() => setPeek(l.id)}>Preview</button>
                         {w.canEdit ? <Link className="academy-link" href={editHref(w, l)}>Edit</Link> : null}
-                        {w.source === "course" ? <a className="academy-link" href={api(w.courseId, `/export?lessonId=${l.id}`)} download>Export</a> : null}
+                        {w.source === "course" ? <a className="academy-link" href={api(w.courseId, `/export?lessonId=${l.id}${versionQuery(w) ? `&version=${versionQuery(w)}` : ""}`)} download>Export</a> : null}
                       </span>
                     </li>
                   ))}

@@ -134,7 +134,7 @@ function builderFromSnapshot(snapshot: AcademyStoreSnapshot, courseId: string): 
         lessonCount: snapshot.lessons.filter((lesson) => lesson.courseVersionId === item.id).length,
       })),
     mediaLibrary: snapshot.media.map((item) => toMediaView(item)).filter((item): item is NonNullable<typeof item> => Boolean(item)),
-    canEdit: isMutableVersionStatus(version.status),
+    canEdit: isMutableVersionStatus(version.status) && course.status !== "archived",
   };
 }
 
@@ -146,7 +146,7 @@ export async function dbGetAcademyOverview(organizationId: string, actorUserId: 
     courseCount: courses.length,
     draftCount: courses.filter((course) => course.versionStatus === "draft").length,
     lessonCount: snapshot.lessons.filter((lesson) =>
-      snapshot.courses.some((course) => course.currentDraftVersionId === lesson.courseVersionId)
+      snapshot.courses.some((course) => (course.currentDraftVersionId ?? course.currentPublishedVersionId) === lesson.courseVersionId)
     ).length,
     enrolmentCount: snapshot.enrolments.length,
     learnerCount:
@@ -297,6 +297,7 @@ async function mutateCourse(
   const before = structuredClone(snapshot);
   const course = requireOwnedCourse(snapshot, courseId, organizationId);
   const version = workingVersion(snapshot, course);
+  if (course.status === "archived") throw new AcademyServiceError("Archived courses cannot be changed.", 409);
   mutator(snapshot, course, version);
   await persistCatalog(organizationId, actorUserId, before, snapshot);
   return dbGetCourseBuilder(organizationId, actorUserId, courseId);
@@ -679,7 +680,7 @@ export async function dbListLessons(
   const { snapshot } = await loadSnapshot(organizationId, actorUserId);
   const q = query?.q?.trim().toLowerCase() ?? "";
   const draftVersionIds = new Set(
-    snapshot.courses.map((course) => course.currentDraftVersionId).filter((id): id is string => Boolean(id))
+    snapshot.courses.map((course) => course.currentDraftVersionId ?? course.currentPublishedVersionId).filter((id): id is string => Boolean(id))
   );
   let rows = snapshot.lessons
     .filter((lesson) => draftVersionIds.size === 0 || draftVersionIds.has(lesson.courseVersionId))
@@ -732,7 +733,7 @@ export async function dbGetLessonBuilder(organizationId: string, actorUserId: st
     mediaLibrary: snapshot.media
       .map((item) => toMediaView(item))
       .filter((item): item is NonNullable<typeof item> => Boolean(item)),
-    canEdit: isMutableVersionStatus(version.status),
+    canEdit: isMutableVersionStatus(version.status) && course.status !== "archived",
   };
 }
 
@@ -748,7 +749,7 @@ export async function dbUpdateLesson(
   if (!lesson) throw new AcademyServiceError("Lesson not found.", 404);
   const version = snapshot.versions.find((item) => item.id === lesson.courseVersionId);
   if (!version) throw new AcademyServiceError("Course version is missing.", 404);
-  requireOwnedCourse(snapshot, version.courseId, organizationId);
+  if (requireOwnedCourse(snapshot, version.courseId, organizationId).status === "archived") throw new AcademyServiceError("Archived courses cannot be changed.", 409);
   if (!isMutableVersionStatus(version.status)) {
     throw new AcademyServiceError("Published lessons cannot be edited in place.", 409);
   }
@@ -1140,6 +1141,8 @@ export async function dbStartRecertification(
 }
 
 function previewVersion(snapshot: AcademyStoreSnapshot, course: CourseRecord): CourseVersionRecord {
+  // Studio previews the version being edited.
+  if (isAcademyHostedRepositoryEnabled()) return workingVersion(snapshot, course);
   if (course.currentPublishedVersionId) {
     const published = snapshot.versions.find((item) => item.id === course.currentPublishedVersionId);
     if (published) return published;

@@ -6,6 +6,9 @@ import { Check, FileText, Layers, Play, Users } from "lucide-react";
 import { AcademyCourseCover } from "@/components/academy/admin/AcademyMedia";
 import { apiFetch } from "@/lib/api/apiClient";
 import type { OverviewView } from "@/lib/academy/contracts";
+import { STATUS_LABEL } from "@/lib/academy/programme/readiness";
+import { LearningStats } from "@/components/academy/admin/AcademyLearners";
+import "@/components/academy/programme/programme.css";
 
 export default function AcademyOverviewPage() {
   const [data, setData] = useState<OverviewView | null>(null);
@@ -69,10 +72,25 @@ export default function AcademyOverviewPage() {
           <Users size={22} strokeWidth={1.6} />
           <div>
             <span className="academy-studio-muted text-sm">Enrolled learners</span>
-            <strong>{data?.enrolmentCount ?? "—"}</strong>
+            <strong>{data?.learning?.enrolled ?? data?.enrolmentCount ?? "—"}</strong>
           </div>
         </div>
       </section>
+      {data?.learning ? (
+        <section className="ap-embed">
+          <h2 className="text-xl">Learner progress</h2>
+          <LearningStats counts={data.learning} />
+          {(data.publication ?? []).map((d) => (
+            <div key={d.courseId} className="academy-studio-card ap-card">
+              <div className="academy-row">
+                <h2>Publication blockers · {d.title} v{d.versionNumber}</h2>
+                <Link className="academy-link" href={`/academy/courses/${d.courseId}/programme/review?source=course`}>Open review</Link>
+              </div>
+              {d.blockers.length ? <ul className="ap-bullets">{d.blockers.map((b) => <li key={b.label}><Link className="academy-link" href={b.href}>{b.label}</Link></li>)}</ul> : <p className="ap-text">Nothing is blocking publication.</p>}
+            </div>
+          ))}
+        </section>
+      ) : null}
       {course ? (
         <section>
           <h2 className="mb-2 text-xl">Continue editing</h2>
@@ -81,7 +99,7 @@ export default function AcademyOverviewPage() {
               <AcademyCourseCover cover={course.cover} />
             </div>
             <div className="flex flex-col justify-center gap-2 p-5">
-              <span className="academy-draft-pill w-fit">Draft</span>
+              <span className="academy-draft-pill w-fit">{STATUS_LABEL[course.status === "archived" ? "archived" : course.versionStatus] ?? "Draft"}</span>
               <h2 className="academy-editorial text-[30px] leading-tight">{course.title}</h2>
               <p className="academy-studio-muted text-sm">
                 {course.moduleCount} modules · {course.lessonCount} lessons · Version {course.versionNumber}

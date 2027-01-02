@@ -4,12 +4,7 @@ import { CONFLICT_MESSAGE } from "../services/revision";
 import { buildDraftChanges, changedDraft } from "./draft-changes";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type {
-  AcademyStoreSnapshot,
-  EnrolmentRecord,
-  LearnerRecord,
-  LessonProgressRecord,
-} from "../domain";
+import type { AcademyStoreSnapshot, LearnerRecord } from "../domain";
 import { assertAcademyVlNewHost } from "../hosted-db";
 import { isUuid } from "../identity";
 import { snapshotFromRows } from "./mapping";
@@ -65,9 +60,15 @@ async function selectOrg(
   organizationId: string,
   columns = "*"
 ): Promise<AcademyDbRow[]> {
-  const { data, error } = await client.from(table).select(columns).eq("organization_id", organizationId);
-  throwIfError(error, `Academy read failed for ${table}.`);
-  return ((data ?? []) as unknown) as AcademyDbRow[];
+  // Paged, because progress rows quickly pass the 1000-row response limit.
+  const rows: AcademyDbRow[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await client.from(table).select(columns).eq("organization_id", organizationId).order("id").range(from, from + 999);
+    throwIfError(error, `Academy read failed for ${table}.`);
+    const page = ((data ?? []) as unknown) as AcademyDbRow[];
+    rows.push(...page);
+    if (page.length < 1000) return rows;
+  }
 }
 
 async function insertAudit(client: SupabaseClient, ctx: AcademyCommandContext, audit: AcademyAuditWrite) {
@@ -329,7 +330,7 @@ export function createSupabaseAcademyCommandRepository(): AcademyCommandReposito
             }),
           client
             .from("drivers")
-            .select("id, organization_id, user_id, first_name, last_name, name")
+            .select("id, organization_id, auth_user_id, status, first_name, last_name, name")
             .eq("organization_id", org)
             .is("deleted_at", null)
             .then(({ data, error }) => {
@@ -414,62 +415,10 @@ export function createSupabaseAcademyCommandRepository(): AcademyCommandReposito
       throwIfError(error, "Academy learner conversion failed.");
     },
 
-    async insertEnrolment(ctx, enrolment: EnrolmentRecord, audit) {
-      assertContext(ctx);
-      if (enrolment.organizationId !== ctx.organizationId) {
-        throw new Error("Academy enrolment write is limited to the authorised organisation.");
-      }
-      const { error } = await client.from("academy_enrolments").insert({
-        id: enrolment.id,
-        organization_id: ctx.organizationId,
-        course_id: enrolment.courseId,
-        course_version_id: enrolment.courseVersionId,
-        driver_id: enrolment.driverId ?? null,
-        learner_id: enrolment.learnerId ?? null,
-        cycle_number: enrolment.cycleNumber ?? 1,
-        status: enrolment.status,
-      });
-      throwIfError(error, "Academy enrolment insert failed.");
-      await insertAudit(client, ctx, audit);
-    },
-
-    async updateEnrolmentStatus(ctx, enrolmentId, status, completedAt, audit) {
-      assertContext(ctx);
-      const { data, error } = await client
-        .from("academy_enrolments")
-        .update({
-          status,
-          completed_at: completedAt,
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", enrolmentId)
-        .eq("organization_id", ctx.organizationId)
-        .select("id");
-      throwIfError(error, "Academy enrolment update failed.");
-      if (!data || data.length === 0) throw new Error("Academy enrolment was not found.");
-      await insertAudit(client, ctx, audit);
-    },
-
-    async upsertLessonProgress(ctx, progress: LessonProgressRecord, courseVersionId, audit) {
-      assertContext(ctx);
-      const { error } = await client.from("academy_lesson_progress").upsert(
-        {
-          id: progress.id,
-          organization_id: ctx.organizationId,
-          enrolment_id: progress.enrolmentId,
-          lesson_id: progress.lessonId,
-          course_version_id: courseVersionId,
-          status: progress.status,
-          selected_answer_id: progress.selectedAnswerId,
-          last_result_correct: progress.lastResultCorrect,
-          completed_at: progress.completedAt ?? null,
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: "enrolment_id,lesson_id" }
-      );
-      throwIfError(error, "Academy progress write failed.");
-      await insertAudit(client, ctx, audit);
-    },
+    // Enrolment and progress change only through the atomic commands of migration 006.
+    async insertEnrolment() { throw new AcademyServiceError("Enrolment uses the Academy enrolment command.", 409); },
+    async updateEnrolmentStatus() { throw new AcademyServiceError("Enrolment uses the Academy enrolment command.", 409); },
+    async upsertLessonProgress() { throw new AcademyServiceError("Progress uses the Academy learning command.", 409); },
 
     async withTransaction(fn) {
       return fn(repo);
@@ -585,4 +534,41 @@ export async function applyHostedImport(
   });
   if (error) throw draftError(error);
   return data as DraftImportResult;
+}
+
+/** True once migration 006 is applied. */
+export async function hostedLifecycleReady(client: SupabaseClient = getHostedClient()): Promise<boolean> {
+  const { data, error } = await client.rpc("academy_lifecycle_schema_version");
+  if (!error) return data === 1;
+  if (error.code === "PGRST202" || error.code === "42883") return false;
+  throw new Error(error.message || "Academy schema check failed.");
+}
+
+const LIFECYCLE_STATUS: Record<string, number> = { PT404: 404, PT409: 409, PT422: 422 };
+
+/** Runs one atomic command of migration 006. */
+export async function hostedLifecycleCommand<T>(organizationId: string, fn: string, args: Record<string, unknown>, client: SupabaseClient = getHostedClient()): Promise<T> {
+  if (!isUuid(organizationId)) throw new AcademyServiceError("Academy access is incomplete.", 401);
+  const { data, error } = await client.rpc(fn, { ...args, p_organization_id: organizationId });
+  if (!error) return data as T;
+  if (error.code && LIFECYCLE_STATUS[error.code]) throw new AcademyServiceError(`${error.message}.`, LIFECYCLE_STATUS[error.code]);
+  if (error.code === "42501") throw new AcademyServiceError("You are not allowed to make this change.", 403);
+  if (error.code === "23505" || error.code === "40P01") throw new AcademyServiceError("This changed in another window. Reload the page and try again.", 409);
+  if (error.code === "PGRST202" || error.code === "42883") throw new AcademyServiceError("Publishing and enrolment are not available yet.", 503);
+  console.error("Academy command failed", fn, error.code);
+  throw new AcademyServiceError("The change could not be confirmed. Reload the page to check before trying again.", 500);
+}
+
+/** Finds the driver or external learner behind a verified sign-in. Read-only. */
+export async function findHostedLearnerIdentity(authUserId: string, client: SupabaseClient = getHostedClient()) {
+  if (!isUuid(authUserId)) return null;
+  const driver = await client.from("drivers").select("id, organization_id, status").eq("auth_user_id", authUserId).is("deleted_at", null).maybeSingle();
+  throwIfError(driver.error, "Academy identity read failed.");
+  if (driver.data) {
+    return driver.data.status === "inactive" || !driver.data.organization_id ? null : { organizationId: String(driver.data.organization_id), personId: String(driver.data.id) };
+  }
+  const learner = await client.from("academy_learners").select("id, organization_id").eq("auth_user_id", authUserId).is("linked_driver_id", null).neq("status", "withdrawn").limit(2);
+  throwIfError(learner.error, "Academy identity read failed.");
+  // An identity in several organisations is ambiguous, so it is refused.
+  return learner.data?.length === 1 ? { organizationId: String(learner.data[0].organization_id), personId: String(learner.data[0].id) } : null;
 }
