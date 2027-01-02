@@ -36,6 +36,9 @@ export type DraftChangeOptions = {
   imported?: Map<string, "replaced" | "linked">;
 };
 
+/** Import outcomes mapped to the operations accepted by academy_write_draft. */
+const IMPORT_OPS = { replaced: "replace", linked: "link" } as const;
+
 export function buildDraftChanges(before: AcademyStoreSnapshot, after: AcademyStoreSnapshot, versionId: string, opts: DraftChangeOptions = {}) {
   const oldVersion = before.versions.find((v) => v.id === versionId);
   const version = after.versions.find((v) => v.id === versionId);
@@ -57,7 +60,10 @@ export function buildDraftChanges(before: AcademyStoreSnapshot, after: AcademySt
   for (const [id, row] of now) {
     const old = was.get(id);
     if (!old) lessons.push({ ...row, op: "add" });
-    else if (!same(old, row)) lessons.push({ ...row, op: opts.imported ? opts.imported.get(id) ?? "sync" : "update" });
+    else if (!same(old, row)) {
+      const outcome = opts.imported?.get(id);
+      lessons.push({ ...row, op: !opts.imported ? "update" : outcome ? IMPORT_OPS[outcome] : "sync" });
+    }
   }
 
   const touchesBank = lessons.some((l) => [l.template, was.get(l.id)?.template].some((t) => t === "knowledge_check" || t === "final_assessment"));

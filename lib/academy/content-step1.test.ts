@@ -181,6 +181,20 @@ describe("Hosted draft commands", () => {
     }
   });
 
+  it("sends only the operations migration 005 accepts", () => {
+    const sql = readFileSync("docs/vantage-academy/proposed-sql/005-academy-content-import.sql", "utf8");
+    const accepted = (kind: string) => [...sql.match(new RegExp(`\\(${kind}p_import and v_op not in \\(([^)]*)\\)`))![1].matchAll(/'(\w+)'/g)].map((m) => m[1]);
+    const { before: empty, after: before, versionId } = imported();
+    const after = structuredClone(before);
+    for (const l of after.lessons.slice(0, 3)) l.title = "Edited";
+    const outcomes = new Map<string, "replaced" | "linked">([[after.lessons[0].id, "replaced"], [after.lessons[1].id, "linked"]]);
+    const ops = [...buildDraftChanges(empty, before, versionId, { imported: new Map() }).lessons, ...buildDraftChanges(before, after, versionId, { imported: outcomes }).lessons].map((l) => l.op);
+    assert.deepEqual([...new Set(ops)].sort(), accepted("").sort());
+    after.lessons.pop();
+    const saved = [...buildDraftChanges(empty, before, versionId).lessons, ...buildDraftChanges(before, after, versionId).lessons].map((l) => l.op);
+    assert.deepEqual([...new Set(saved)].sort(), accepted("not ").sort());
+  });
+
   it("guards only what a Studio edit touches", () => {
     const { after: before, versionId } = imported();
     const after = structuredClone(before);
@@ -259,5 +273,7 @@ describe("Derived badges", () => {
     const revoked = { ...b, status: "revoked" as const };
     assert.deepEqual(badges([open, revoked, late], "2028-06-01T00:00:00.000Z"), ["academy-certified"]);
     assert.deepEqual(badges([open, revoked], "2028-06-01T00:00:00.000Z"), []);
+    assert.equal(cert.REVOCATION_RULE_STATUS, "OWNER DECISION PENDING");
+    assert.deepEqual(r.certificates.map((x) => x.reference).sort(), ["A", "A2", "B"]);
   });
 });

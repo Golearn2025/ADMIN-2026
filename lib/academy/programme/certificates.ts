@@ -146,9 +146,15 @@ export const BADGES = [
 export const CONTINUITY_GRACE_DAYS = 0;
 
 /**
+ * OWNER DECISION PENDING: whether a revoked certificate also ends the badge continuity earned
+ * before it. The current behaviour is provisional. Certification history is never deleted.
+ */
+export const REVOCATION_RULE_STATUS = "OWNER DECISION PENDING";
+
+/**
  * Start of the unbroken certification period that covers `now`, or null when none does.
- * Expiry followed by a gap ends a period. A revoked certificate voids itself and everything
- * before it. Replaced certificates are ignored because their replacement keeps the same dates.
+ * Expiry followed by a gap ends a period. Provisionally (see REVOCATION_RULE_STATUS), a revoked
+ * certificate and everything before it stop counting for badges. This only reads history. Replaced certificates are ignored because their replacement keeps the same dates.
  */
 export function certifiedSince(certificates: IssuedCertificate[], now: string): string | null {
   const at = Date.parse(now);

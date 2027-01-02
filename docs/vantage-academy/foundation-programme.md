@@ -37,3 +37,5 @@ The old `POST /api/admin/academy/courses/[courseId]/snapshot` route returns 410.
 - Preview only: learner progress (browser tab), exam simulation (server memory), sample certificates, lifecycle demo and badges.
 
 Official exams and real certificates need the later `academy_attempts` and `academy_certificates` tables. Badges are derived by `earnedBadges` from certificate history and need no table. The first five non-critical questions of each module are practice questions and are excluded from exams.
+
+**OWNER DECISION PENDING:** whether revoking a certificate also ends the badge continuity earned before it. `certifiedSince` applies this provisionally. Certification history is never deleted.
